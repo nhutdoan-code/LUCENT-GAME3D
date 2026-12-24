@@ -6,7 +6,8 @@ namespace Lucent
     public class GameHud : MonoBehaviour
     {
         private const float PanelWidth = 270f;
-        private const float PanelHeight = 285f;
+        private const float SeatedHeight = 316f;
+        private const float WalkingHeight = 184f;
         private const float Margin = 10f;
 
         public GameController game;
@@ -15,6 +16,7 @@ namespace Lucent
         private float resetConfirmUntil;
 
         // Chỉ phóng theo số nguyên để chữ không bị nhòe.
+        private bool IsWalking { get { return game.player != null && !game.player.IsSeated; } }
         private static float Scale { get { return Mathf.Max(1f, Mathf.RoundToInt(Screen.height / 1000f)); } }
 
         public static string StageName(GrowthStage stage)
@@ -34,7 +36,7 @@ namespace Lucent
         {
             float x = Input.mousePosition.x / Scale;
             float y = (Screen.height - Input.mousePosition.y) / Scale;
-            return new Rect(Margin, Margin, PanelWidth, PanelHeight).Contains(new Vector2(x, y));
+            return !IsWalking && new Rect(Margin, Margin, PanelWidth, SeatedHeight).Contains(new Vector2(x, y));
         }
 
         private void OnGUI()
@@ -48,7 +50,7 @@ namespace Lucent
             float width = PanelWidth - 24f;
             float y = Margin + 8f;
 
-            Fill(new Rect(Margin, Margin, PanelWidth, PanelHeight), new Color(0f, 0f, 0f, 0.6f));
+            Fill(new Rect(Margin, Margin, PanelWidth, IsWalking ? WalkingHeight : SeatedHeight), new Color(0f, 0f, 0f, 0.6f));
 
             bool settingSeed = game.Plant.Growth >= 4.5f && !game.Plant.ReadyToRelease && !game.Plant.IsFading;
             GUI.Label(new Rect(x, y, width, 24f), (settingSeed ? "Hoa khép, đang kết hạt" : game.Plant.IsFading ? "Hạt đã bay" : StageName(game.Plant.Stage)) + "  (đời " + s.generation + ")", title);
@@ -65,7 +67,15 @@ namespace Lucent
             GUI.Label(new Rect(x, y, width, 20f), "Bồ công anh mới trong vườn: " + game.meadow.Count, label);
             y += 26f;
 
-            if (GUI.Button(new Rect(x, y, 119f, 26f), "Tưới nước (W)")) game.WaterPlant();
+            if (IsWalking) DrawAimDot();
+            else DrawButtons(x, y, width);
+
+            DrawMessage(s);
+        }
+
+        private void DrawButtons(float x, float y, float width)
+        {
+            if (GUI.Button(new Rect(x, y, 119f, 26f), "Tưới nước (Q)")) game.WaterPlant();
             GUI.enabled = game.Plant.ReadyToRelease;
             if (GUI.Button(new Rect(x + 127f, y, 119f, 26f), "Thả hạt (Space)")) game.ReleaseSeeds();
             GUI.enabled = true;
@@ -74,7 +84,17 @@ namespace Lucent
             DrawResetButton(new Rect(x + 127f, y, 119f, 26f));
             y += 31f;
             if (GUI.Button(new Rect(x, y, width, 26f), "Ngắm gần cây (F)")) game.ToggleCloseLook();
+            y += 31f;
+            GUI.Label(new Rect(x, y, width, 22f), "Nhấn E để đứng dậy đi dạo", label);
+        }
 
+        private static void DrawAimDot()
+        {
+            Fill(new Rect(Screen.width / Scale * 0.5f - 1.5f, Screen.height / Scale * 0.5f - 1.5f, 3f, 3f), new Color(1f, 1f, 1f, 0.55f));
+        }
+
+        private void DrawMessage(DandelionState s)
+        {
             string text = game.HasMessage ? game.Message : Hint(s);
             if (!string.IsNullOrEmpty(text))
             {
@@ -87,9 +107,18 @@ namespace Lucent
 
         private string Hint(DandelionState s)
         {
-            if (s.water < DandelionSim.ThirstyBelow) return "Cây đang khát. Bấm vào cây hoặc nhấn W để tưới.";
-            if (!game.Plant.ReadyToRelease) return null;
-            return "Hạt đã chín, gió đang thổi " + game.Wind.DirectionName() + ". Bấm vào cây hoặc nhấn Space để thả hạt.";
+            bool near = game.player == null || game.player.IsNearPlant;
+            if (IsWalking && Cursor.lockState != CursorLockMode.Locked) return "Bấm vào màn hình để đi tiếp.";
+            if (IsWalking && game.player.IsAtLockedGate) return "Cổng cài then từ phía bên kia. Trong rừng im ắng lạ thường.";
+            if (s.water < DandelionSim.ThirstyBelow)
+                return near ? "Cây đang khát. Nhấn Q để tưới." : "Cây bồ công anh đang khát. Hãy quay lại chỗ cây.";
+            if (game.Plant.ReadyToRelease)
+                return near
+                    ? "Hạt đã chín, gió đang thổi " + game.Wind.DirectionName() + ". Nhấn Space để thả hạt."
+                    : "Hạt đã chín. Hãy quay lại chỗ cây.";
+            if (IsWalking && near) return "Nhấn E để ngồi xuống ngắm cây.";
+            if (game.player != null && !game.player.HasStoodUp) return "Nhấn E để đứng dậy. Đi bằng W A S D, nhìn bằng chuột.";
+            return null;
         }
 
         private void DrawWind(float x, float y, float width)

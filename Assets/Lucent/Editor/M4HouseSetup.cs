@@ -134,6 +134,12 @@ namespace Lucent.EditorTools
 
         private static float Number(string text) { return float.Parse(text, CultureInfo.InvariantCulture); }
 
+        /// <summary>Thêm một model lẻ, dùng chung vật liệu với nhà và rừng.</summary>
+        public static Transform AddModel(Transform root, string name, string file)
+        {
+            return PrepareMaterials() ? Part(root, name, file, true) : null;
+        }
+
         private static Model Load(string file)
         {
             string[] names;

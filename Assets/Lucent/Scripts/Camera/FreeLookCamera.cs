@@ -3,8 +3,9 @@ using UnityEngine;
 namespace Lucent
 {
     /// <summary>
-    /// Camera đứng tại chỗ, xoay nhìn 360 độ.
-    /// Giữ chuột trái hoặc phải rồi kéo: nhìn quanh. Lăn chuột: phóng to. R: đặt lại. F: ngắm gần cây.
+    /// Xoay nhìn 360 độ. Vị trí do PlayerWalk quyết định.
+    /// Khi ngồi: giữ chuột rồi kéo để nhìn quanh, R đặt lại, F ngắm gần cây. Khi đi bộ: rê chuột là nhìn.
+    /// Lăn chuột: phóng to.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class FreeLookCamera : MonoBehaviour
@@ -16,6 +17,8 @@ namespace Lucent
         [Header("Xoay")]
         [SerializeField] private float sensitivity = 3f;
         [SerializeField] private float smoothing = 14f;
+        [SerializeField] private float walkSensitivity = 1.8f;
+        [SerializeField] private float walkSmoothing = 28f;
         [SerializeField] private float minPitch = -60f;
         [SerializeField] private float maxPitch = 75f;
 
@@ -28,7 +31,9 @@ namespace Lucent
         private Camera cam;
         private float targetYaw, targetPitch, targetFov;
         private float yaw, pitch;
-        private bool focused;
+        private bool focused, freeLook;
+
+        public float Yaw { get { return yaw; } }
 
         private void Awake()
         {
@@ -42,12 +47,15 @@ namespace Lucent
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.R)) ResetView();
+            if (Input.GetKeyDown(KeyCode.R) && !freeLook) ResetView();
 
-            if (Input.GetMouseButton(0) || Input.GetMouseButton(1))
+            bool turning = freeLook
+                ? Cursor.lockState == CursorLockMode.Locked
+                : Input.GetMouseButton(0) || Input.GetMouseButton(1);
+            if (turning)
             {
                 // Khi đang phóng to thì xoay chậm lại cho dễ ngắm.
-                float zoomFactor = cam.fieldOfView / normalFov;
+                float zoomFactor = cam.fieldOfView / normalFov * (freeLook ? walkSensitivity / sensitivity : 1f);
                 targetYaw += Input.GetAxisRaw("Mouse X") * sensitivity * zoomFactor;
                 targetPitch -= Input.GetAxisRaw("Mouse Y") * sensitivity * zoomFactor;
                 targetPitch = Mathf.Clamp(targetPitch, minPitch, maxPitch);
@@ -56,11 +64,25 @@ namespace Lucent
             targetFov -= Input.GetAxisRaw("Mouse ScrollWheel") * zoomSpeed;
             targetFov = Mathf.Clamp(targetFov, Mathf.Min(closestFov, focusFov), normalFov);
 
-            float t = 1f - Mathf.Exp(-smoothing * Time.unscaledDeltaTime);
+            float t = 1f - Mathf.Exp(-(freeLook ? walkSmoothing : smoothing) * Time.unscaledDeltaTime);
             yaw = Mathf.Lerp(yaw, targetYaw, t);
             pitch = Mathf.Lerp(pitch, targetPitch, t);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, t);
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+        }
+
+        /// <param name="on">true khi đi bộ, false khi ngồi xuống cạnh cây.</param>
+        public void SetFreeLook(bool on)
+        {
+            freeLook = on;
+            if (!on)
+            {
+                ResetView();
+                return;
+            }
+            focused = false;
+            targetPitch = 4f;
+            targetFov = normalFov;
         }
 
         /// <summary>Lần đầu: nhìn thẳng vào một điểm và phóng to. Lần sau: trở về góc nhìn thường.</summary>

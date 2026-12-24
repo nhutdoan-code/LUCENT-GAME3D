@@ -17,6 +17,7 @@ namespace Lucent
         public Collider plantCollider;
         public GameHud hud;
         public GrassField grass;
+        public PlayerWalk player;
 
         private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
@@ -61,8 +62,16 @@ namespace Lucent
 
         private void OnDestroy() { Time.timeScale = 1f; }
 
+        private bool IsPlantInReach()
+        {
+            if (player == null || player.IsNearPlant) return true;
+            Say("Lại gần cây bồ công anh hơn.");
+            return false;
+        }
+
         public void WaterPlant()
         {
+            if (!IsPlantInReach()) return;
             if (Plant.State.water > 90f)
             {
                 Say("Đất còn ẩm, chưa cần tưới thêm.");
@@ -74,6 +83,7 @@ namespace Lucent
 
         public void ReleaseSeeds()
         {
+            if (!IsPlantInReach()) return;
             if (!Plant.ReadyToRelease)
             {
                 Say(Plant.IsFading ? "Hạt đã bay hết rồi." : "Cây chưa có hạt để thả.");
@@ -98,6 +108,11 @@ namespace Lucent
 
         public void ToggleCloseLook()
         {
+            if (player != null && !player.IsSeated)
+            {
+                Say(player.IsNearPlant ? "Nhấn E để ngồi xuống ngắm cây." : "Lại gần cây bồ công anh hơn.");
+                return;
+            }
             FreeLookCamera look = Camera.main.GetComponent<FreeLookCamera>();
             if (look != null) look.ToggleFocus(plantView.HeadPosition);
         }
@@ -115,7 +130,7 @@ namespace Lucent
 
         private void HandleInput()
         {
-            if (Input.GetKeyDown(KeyCode.W)) WaterPlant();
+            if (Input.GetKeyDown(KeyCode.Q)) WaterPlant();
             if (Input.GetKeyDown(KeyCode.Space)) ReleaseSeeds();
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
             if (Input.GetKeyDown(KeyCode.F)) ToggleCloseLook();
@@ -126,6 +141,9 @@ namespace Lucent
                 mouseDownTime = Time.unscaledTime;
                 mouseDownOnHud = hud.IsPointerOverPanel();
             }
+
+            // Khi đi bộ không có con trỏ chuột, dùng phím thay cho bấm vào cây.
+            if (player != null && !player.IsSeated) return;
 
             // Bấm nhanh mới là chọn cây; giữ và kéo là xoay camera.
             if (Input.GetMouseButtonUp(0) && !mouseDownOnHud
@@ -145,7 +163,7 @@ namespace Lucent
         private void OnStageChanged()
         {
             Say(Plant.Stage == GrowthStage.Seed
-                ? "Một hạt còn sót lại trong bồn. Vòng mới bắt đầu."
+                ? "Một hạt còn sót lại trên ụ đất. Vòng mới bắt đầu."
                 : "Giai đoạn mới: " + GameHud.StageName(Plant.Stage) + ".");
             // Dừng tua nhanh để kịp ngắm và chọn hướng gió.
             if (Plant.ReadyToRelease) SetFastForward(false);

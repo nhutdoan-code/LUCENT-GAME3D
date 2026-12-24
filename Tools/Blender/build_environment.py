@@ -476,6 +476,29 @@ def fence():
     return b
 
 
+def gate():
+    """Canh cong go dong kin loi vao rung. Goc ban le o (0, 0, 0), canh cong doc theo +X, dai 1.84 m."""
+    rng = random.Random(41)
+    b = Builder()
+    tones = [(134, 116, 94), (122, 108, 92), (146, 126, 100)]
+    log(b, rng, (0.02, 0.10, 0), (0.02, 1.14, 0), 0.040, 0.038, 11, 9, rng.choice(tones), 0.004)
+    log(b, rng, (1.80, 0.10, 0), (1.80, 1.12, 0), 0.036, 0.034, 11, 9, rng.choice(tones), 0.004)
+    for y in (0.28, 0.98):
+        log(b, rng, (-0.02, y, 0.0), (1.84, y, 0.0), 0.034, 0.032, 11, 12, rng.choice(tones), 0.008)
+    log(b, rng, (0.05, 0.26, 0.036), (1.76, 0.96, 0.036), 0.026, 0.025, 9, 10, rng.choice(tones), 0.006)
+    for k in range(9):
+        x = 0.21 + 0.172 * k + rng.uniform(-0.012, 0.012)
+        log(b, rng, (x, 0.12 + rng.uniform(0, 0.03), -0.034), (x + rng.uniform(-0.012, 0.012), 1.10 + rng.uniform(-0.05, 0.06), -0.034),
+            rng.uniform(0.022, 0.029), rng.uniform(0.019, 0.025), 9, 8, rng.choice(tones), 0.006)
+    iron = flat_color(rng, (58, 52, 48))
+    for y in (0.28, 0.98):  # ban le
+        b.box((0.14, y, -0.040), (0.30, 0.045, 0.012), iron)
+        b.box((-0.03, y, 0), (0.05, 0.07, 0.05), iron)
+    # Then cai nam o phia rung, tu trong vuon khong mo duoc
+    b.box((1.74, 0.70, 0.062), (0.44, 0.055, 0.035), flat_color(rng, (104, 88, 70)))
+    return b
+
+
 # ---------------------------------------------------------------- Rung Bac Au
 def path_center(z):  # phai khop voi GrassGenerator.PathCenter
     return -2 + 0.10 * math.sin(z * 0.9) + 0.010 * max(z - 10, 0) ** 2
@@ -836,6 +859,7 @@ def main():
     save(walls, "env_house")
     save(glass, "env_house_glass")
     save(fence(), "env_fence")
+    save(gate(), "env_gate")
     save(spruce(1, 13.0, 44, 8, 4, 3, 1.0), "env_spruce_0")
     save(spruce(2, 13.0, 30, 7, 2, 1, 1.25), "env_spruce_1")
     save(spruce(3, 13.0, 17, 6, 1, 1, 1.75), "env_spruce_2")

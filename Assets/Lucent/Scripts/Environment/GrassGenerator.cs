@@ -13,24 +13,32 @@ namespace Lucent
     }
 
     /// <summary>
-    /// Sinh các lá cỏ quanh gốc tọa độ, nơi người chơi đứng. Không phụ thuộc Unity.
-    /// Camera không di chuyển nên cỏ gần thì dày và mảnh, cỏ xa thì thưa và to bản.
+    /// Sinh các lá cỏ theo từng ô vuông. Không phụ thuộc Unity.
+    /// Mật độ tính theo khoảng cách tới khu vườn, nơi người chơi đi lại, chứ không theo vị trí camera.
     /// </summary>
     public class GrassGenerator
     {
-        public struct Ring
+        public struct Layer
         {
-            public float from, to, perSquareMeter, width;
+            public string name;
+            public float from, to;        // khoảng cách tới mép vườn, mét
+            public float perSquareMeter, width, cell;
             public int segments;
         }
 
-        public static readonly Ring[] Rings =
+        /// <summary>Cỏ nền, luôn hiện.</summary>
+        public static readonly Layer[] Base =
         {
-            new Ring { from = 0.35f, to = 5f, perSquareMeter = 800f, width = 0.0048f, segments = 3 },
-            new Ring { from = 5f, to = 12f, perSquareMeter = 260f, width = 0.010f, segments = 2 },
-            new Ring { from = 12f, to = 28f, perSquareMeter = 72f, width = 0.026f, segments = 1 },
-            new Ring { from = 28f, to = 62f, perSquareMeter = 14f, width = 0.075f, segments = 1 }
+            new Layer { name = "Vuon", from = 0f, to = 4f, perSquareMeter = 330f, width = 0.0070f, segments = 2, cell = 6f },
+            new Layer { name = "BaiCo", from = 4f, to = 17f, perSquareMeter = 85f, width = 0.022f, segments = 1, cell = 10f },
+            new Layer { name = "Xa", from = 17f, to = 50f, perSquareMeter = 14f, width = 0.075f, segments = 1, cell = 20f }
         };
+
+        /// <summary>Lá mảnh thêm vào quanh chân người chơi.</summary>
+        public static readonly Layer Detail =
+            new Layer { name = "GanChan", from = 0f, to = 1f, perSquareMeter = 480f, width = 0.0046f, segments = 3, cell = 3f };
+
+        public const float Extent = 60f;
 
         public readonly List<GrassVertex> vertices = new List<GrassVertex>();
         public readonly List<int> indices = new List<int>();
@@ -46,22 +54,24 @@ namespace Lucent
             return -2f + 0.10f * (float)Math.Sin(z * 0.9f) + 0.010f * beyondGate * beyondGate;
         }
 
-        public void AddSector(Ring ring, float angleFrom, float angleTo)
+        /// <summary>Khoảng cách tới khu vườn, 0 nếu ở trong vườn.</summary>
+        public static float DistanceToGarden(float x, float z)
+        {
+            float dx = Math.Max(0f, Math.Abs(x) - 9f), dz = Math.Max(0f, Math.Abs(z) - 10f);
+            return (float)Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        public void BuildCell(Layer layer, float x0, float z0)
         {
             vertices.Clear();
             indices.Clear();
-            float area = 0.5f * (angleTo - angleFrom) * (ring.to * ring.to - ring.from * ring.from);
-            int count = (int)(area * ring.perSquareMeter);
+            int count = (int)(layer.cell * layer.cell * layer.perSquareMeter);
             for (int i = 0; i < count; i++)
             {
-                float angle = Range(angleFrom, angleTo);
-                float r = (float)Math.Sqrt(Range(ring.from * ring.from, ring.to * ring.to));
-                float x = r * (float)Math.Sin(angle);
-                float z = r * (float)Math.Cos(angle);
-
-                float y = PlantBed.HeightAt(x, z);
-                if (IsBare(x, z)) continue;
-                AddBlade(x, y, z, ring.width, ring.segments, BladeHeight(x, z, r));
+                float x = x0 + Range(0f, layer.cell), z = z0 + Range(0f, layer.cell);
+                float d = DistanceToGarden(x, z);
+                if (d < layer.from || d >= layer.to || IsBare(x, z)) continue;
+                AddBlade(x, PlantBed.HeightAt(x, z), z, layer.width, layer.segments, BladeHeight(x, z));
             }
         }
 
@@ -102,7 +112,7 @@ namespace Lucent
             return random.NextDouble() > 0.35 + 1.1 * cover;
         }
 
-        private float BladeHeight(float x, float z, float r)
+        private float BladeHeight(float x, float z)
         {
             // Trong vườn cỏ được cắt, ngoài hàng rào mọc cao và lộn xộn hơn.
             bool inGarden = Math.Abs(x) < 9f && z > -10f && z < 10f;
@@ -118,8 +128,7 @@ namespace Lucent
 
         private void AddBlade(float x, float y, float z, float width, int segments, float height)
         {
-            // Xoay mặt lá tương đối về phía người chơi để lá nào cũng góp phần che phủ.
-            float yaw = (float)Math.Atan2(-x, -z) + Range(-1.1f, 1.1f);
+            float yaw = Range(0f, (float)(2 * Math.PI));
             float sideX = (float)Math.Cos(yaw), sideZ = -(float)Math.Sin(yaw);
             float leanAngle = Range(0f, (float)(2 * Math.PI));
             float lean = height * Range(0.10f, 0.65f);

@@ -6,6 +6,8 @@ Shader "Lucent/Grass"
         _Tint ("Tint", Color) = (1, 1, 1, 1)
         _Grow ("Muc do moc", Range(0, 1)) = 1
         _Translucency ("Anh sang xuyen la", Range(0, 1)) = 0.5
+        _FadeStart ("Bat dau thap dan (m)", Float) = 0
+        _FadeEnd ("Bien mat tai (m), 0 la khong dung", Float) = 0
     }
 
     SubShader
@@ -20,6 +22,8 @@ Shader "Lucent/Grass"
             half4 _Tint;
             float _Grow;
             half _Translucency;
+            float _FadeStart;
+            float _FadeEnd;
         CBUFFER_END
 
         float4 _LucentWind; // xy: hướng gió, zw: quãng đường gió đã đi
@@ -34,6 +38,15 @@ Shader "Lucent/Grass"
             p.xz += _LucentWind.xy * bend;
             p.y -= abs(bend) * 0.35;
             return p;
+        }
+
+        // Cỏ chưa mọc, hoặc lớp cỏ mảnh ở xa người chơi, thì chìm dần xuống đất.
+        float SinkDepth(float3 p)
+        {
+            float sink = (1.0 - _Grow) * 0.45;
+            if (_FadeEnd > 0.0)
+                sink = max(sink, 0.20 * smoothstep(_FadeStart, _FadeEnd, distance(p.xz, _WorldSpaceCameraPos.xz)));
+            return sink;
         }
         ENDHLSL
 
@@ -63,8 +76,7 @@ Shader "Lucent/Grass"
             {
                 Varyings o;
                 float3 p = TransformObjectToWorld(positionOS.xyz);
-                // Khi chưa mọc, lá cỏ chìm xuống dưới mặt đất.
-                p.y -= (1.0 - _Grow) * 0.45;
+                p.y -= SinkDepth(p);
                 o.positionWS = Sway(p, color.a);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 half3 c = color.rgb;
@@ -107,7 +119,7 @@ Shader "Lucent/Grass"
             float4 Vert(float4 positionOS : POSITION, half4 color : COLOR) : SV_POSITION
             {
                 float3 p = TransformObjectToWorld(positionOS.xyz);
-                p.y -= (1.0 - _Grow) * 0.45;
+                p.y -= SinkDepth(p);
                 return TransformWorldToHClip(Sway(p, color.a));
             }
 
@@ -128,7 +140,7 @@ Shader "Lucent/Grass"
             float4 Vert(float4 positionOS : POSITION, half4 color : COLOR) : SV_POSITION
             {
                 float3 p = TransformObjectToWorld(positionOS.xyz);
-                p.y -= (1.0 - _Grow) * 0.45;
+                p.y -= SinkDepth(p);
                 return TransformWorldToHClip(Sway(p, color.a));
             }
 

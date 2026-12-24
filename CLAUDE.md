@@ -6,13 +6,18 @@ Trả lời người dùng bằng tiếng Việt, dễ hiểu cho người mới
 
 ## 1. Game là gì
 
-Game 3D bán chân thực, nhịp chậm. Người chơi ngồi trong khu vườn của một ngôi nhà gỗ
-giữa rừng Bắc Âu, chăm một cây bồ công anh từ hạt đến khi hạt bay đi, rồi những hạt đó
-mọc thành bồ công anh mới quanh vườn.
+Game 3D bán chân thực, nhịp chậm, góc nhìn thứ nhất. Người chơi ở trong khu vườn của một
+ngôi nhà gỗ giữa rừng Bắc Âu, chăm một cây bồ công anh từ hạt đến khi hạt bay đi, rồi đi theo
+những hạt đó để khám phá khu rừng.
 
 ### Đã chốt với người dùng
 - Nền tảng: PC Windows.
-- Người chơi ở một chỗ (ngồi trên cỏ, tầm mắt 0,95 m), xoay nhìn 360 độ. Không đi bộ.
+- Người chơi ngồi ngắm cây (tầm mắt 0,95 m) hoặc đứng dậy đi bộ (tầm mắt 1,62 m).
+  Nhịp đi như người thật: không giật, không trơn tuột. Không chạy, không nhảy, không chiến đấu.
+- Mở khóa vùng nào thì chỉ đi được trong vùng đó.
+- Bí ẩn của truyện là chính khu rừng, theo hướng huyền ảo. Đây chưa phải đáp án cuối:
+  không giải thích trong game, để người chơi tự khám phá thêm.
+- Không có nhân vật người khác, không kể về người chủ cũ hay người quen cũ.
 - Bối cảnh Bắc Âu: nhà gỗ tròn, rừng vân sam, thông và bạch dương bao quanh nhà và vườn.
 - Bồ công anh mọc trên ụ đất thấp, ít cỏ, sỏi đá đủ cỡ xung quanh nhưng nhỏ hơn cây.
 - Lối chơi: chăm cây, ngắm cảnh thư giãn, thả hạt theo gió, sưu tầm thực vật.
@@ -20,7 +25,7 @@ mọc thành bồ công anh mới quanh vườn.
 
 ### Mặc định, đổi được nếu người dùng muốn
 - Unity 2022.3 LTS + URP, C#. Không tự nâng phiên bản.
-- Hạt mọc ở nơi gió đưa tới, luôn trong tầm nhìn từ chỗ người chơi. Đã bỏ hai đồi thấp.
+- Hạt mọc ở nơi gió đưa tới. Đã bỏ hai đồi thấp.
 - Nhà gỗ chỉ có bên ngoài, không có nội thất.
 - Mục tiêu: 60 FPS ở 1920x1080 trên máy của người dùng
   (tài liệu cũ ghi RTX 3050 4 GB VRAM, 16 GB RAM; cần kiểm tra lại).
@@ -34,7 +39,8 @@ mọc thành bồ công anh mới quanh vườn.
 4. Hạt bay theo hướng gió và rơi xuống vườn hoặc bãi cỏ.
 5. Bồ công anh mới mọc ở chỗ hạt rơi, vườn nở vàng dần. Khi vườn đủ hoa, loài mới
    xuất hiện và được ghi vào sổ sưu tầm.
-6. Gieo lại một hạt trong vườn và bắt đầu vòng tiếp theo.
+6. Đi theo hướng hạt bay, tìm ra nơi mới, loài mới và dấu hiệu lạ của khu rừng.
+7. Về nhà, gieo lại một hạt trong vườn và bắt đầu vòng tiếp theo.
 
 Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phục.
 
@@ -42,12 +48,12 @@ Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phụ
 
 | Có | Chưa làm |
 |---|---|
-| 1 khu vườn, 1 ngôi nhà, hàng rào | Nội thất, đi bộ |
+| 1 khu vườn, 1 ngôi nhà, hàng rào, đi bộ | Nội thất |
 | 1 cây bồ công anh, 6 giai đoạn | Nhiều cây chính cùng lúc |
 | Chỉ số: nước, nắng, sức khỏe | Nhiệm vụ, tiền tệ, cửa hàng |
 | Nắng, mưa, gió đổi hướng | Tuyết, bão, cầu vồng, dự báo |
 | Ngày và đêm | Bốn mùa |
-| Vườn và bãi cỏ để hạt mọc, rừng bao quanh | Đi vào trong rừng |
+| Vài vùng rừng mở khóa dần | Thế giới mở, đi lại tự do khắp rừng |
 | 3 loài trong sổ sưu tầm | Backend, tài khoản, chơi mạng |
 | Lưu game trên máy | Bản Android |
 
@@ -64,8 +70,13 @@ Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, ch�
 | M2 | Trọn vòng chơi bằng hình khối tạm | Chơi được từ hạt đến gieo hạt, có lưu game |
 | M3 | Bồ công anh thật, cả 6 giai đoạn | Đẹp trong camera và ánh sáng của game |
 | M4 | Nhà, hàng rào, đất, cỏ, ánh sáng, thời tiết | Đạt 60 FPS, người dùng duyệt ảnh trong game |
-| M5 | Vườn nở hoa, 3 loài mới, sổ sưu tầm | Mở được cả 3 loài |
+| M5 | Đi bộ và truyện: bước 1 đi bộ trong vườn, bước 2 hai chương đầu, bước 3 các chương sau | Duyệt từng bước; sau bước 2 người dùng chơi thử rồi mới làm tiếp |
 | M6 | Âm thanh, menu, bản Windows | File .exe chạy ngoài Unity |
+
+Mưa, gió và đo FPS của M4 chưa làm, sẽ xen vào giữa các bước của M5.
+
+Bố cục các chương mới là đề xuất, chưa chốt: vườn và hiên nhà, rừng bạch dương, con suối,
+đồi thông, trở về nhà.
 
 ## 5. Quy tắc
 
@@ -106,7 +117,7 @@ Assets/Lucent/
   Art/        model, texture, material
   Prefabs/
   Scenes/     Garden.unity
-  Scripts/    Core, Plant, Weather, Camera, Seeds, Collection, UI, Save
+  Scripts/    Core, Plant, Weather, Camera, Player, Environment, Seeds, UI, Save
   Tests/
 Docs/         TIEN_DO.md, Y_TUONG_SAU.md
 SourceArt/    file .blend

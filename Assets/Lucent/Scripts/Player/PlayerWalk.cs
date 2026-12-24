@@ -1,0 +1,139 @@
+using UnityEngine;
+
+namespace Lucent
+{
+    /// <summary>
+    /// Người chơi góc nhìn thứ nhất: ngồi ngắm cây hoặc đứng dậy đi dạo.
+    /// WASD: đi. Chuột: nhìn. E: ngồi xuống cạnh cây hoặc đứng dậy.
+    /// </summary>
+    [RequireComponent(typeof(FreeLookCamera))]
+    public class PlayerWalk : MonoBehaviour
+    {
+        private const float StandingEye = 1.62f;
+        private const float SitDistance = 2.3f;
+        private const float SitSeconds = 1.15f;
+
+        [Header("Chỗ ngồi: vị trí mắt")]
+        public Vector3 seat = new Vector3(0f, 0.95f, 0f);
+
+        private FreeLookCamera look;
+        private WalkMotion motion;
+        private float x, z, ground;
+        private Vector3 moveFrom;
+        private float moving = 1f; // 0..1 khi đang ngồi xuống hoặc đứng lên
+
+        public WalkMap Map { get; private set; }
+        public bool IsSeated { get; private set; }
+        public bool HasStoodUp { get; private set; }
+        public bool IsAtLockedGate { get { return !IsSeated && WalkMap.IsAtGate(x, z); } }
+
+        /// <summary>Đủ gần để tưới, thả hạt hoặc ngồi xuống.</summary>
+        public bool IsNearPlant
+        {
+            get { return IsSeated || (PlantBed.Distance(x, z) < SitDistance && ground < 0.2f); }
+        }
+
+        private void Awake()
+        {
+            look = GetComponent<FreeLookCamera>();
+            Map = new WalkMap();
+            motion = new WalkMotion(System.Environment.TickCount);
+            IsSeated = true;
+            transform.position = seat;
+        }
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.E) && moving >= 1f)
+            {
+                if (IsSeated) StandUp();
+                else if (IsNearPlant) SitDown();
+            }
+
+            // Esc trả lại con trỏ chuột, bấm vào màn hình để đi tiếp.
+            if (!IsSeated && Input.GetMouseButtonDown(0)) SetCursorLocked(true);
+            if (Input.GetKeyDown(KeyCode.Escape)) SetCursorLocked(false);
+        }
+
+        // Chạy sau khi camera đã xoay, để bước đi theo đúng hướng nhìn mới nhất.
+        private void LateUpdate()
+        {
+            // Tua nhanh thời gian không làm người chơi đi nhanh hơn. Chặn khung hình quá dài để không nhảy xa.
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+            if (moving < 1f)
+            {
+                moving = Mathf.Min(1f, moving + dt / SitSeconds);
+                float t = moving * moving * (3f - 2f * moving);
+                Vector3 to = IsSeated ? seat : new Vector3(x, ground + StandingEye, z);
+                Vector3 p = Vector3.Lerp(moveFrom, to, t);
+                // Người hơi chúi tới lúc đứng lên hoặc ngồi xuống.
+                p.y -= 0.035f * Mathf.Sin(Mathf.PI * t);
+                transform.position = p;
+                return;
+            }
+
+            if (IsSeated)
+            {
+                motion.Advance(dt, 0f);
+                transform.position = seat + Vector3.up * motion.OffsetY;
+                return;
+            }
+
+            bool active = Cursor.lockState == CursorLockMode.Locked;
+            motion.Steer(dt, active ? Axis(KeyCode.W, KeyCode.S) : 0f, active ? Axis(KeyCode.D, KeyCode.A) : 0f, look.Yaw);
+
+            float oldX = x, oldZ = z;
+            Map.Move(ref x, ref z, motion.VelocityX * dt, motion.VelocityZ * dt);
+            float moved = Mathf.Sqrt((x - oldX) * (x - oldX) + (z - oldZ) * (z - oldZ));
+            motion.Advance(dt, moved);
+
+            // Lên xuống bậc thang trong khoảng một phần tư giây, vừa đủ thấy từng bậc.
+            ground = Mathf.Lerp(ground, WalkMap.HeightAt(x, z), 1f - Mathf.Exp(-dt / 0.09f));
+
+            Vector3 right = Quaternion.Euler(0f, look.Yaw, 0f) * Vector3.right;
+            transform.position = new Vector3(x, ground + StandingEye + motion.OffsetY, z) + right * motion.OffsetSide;
+            transform.rotation = transform.rotation * Quaternion.Euler(motion.Pitch, 0f, motion.Roll);
+        }
+
+        private void StandUp()
+        {
+            IsSeated = false;
+            HasStoodUp = true;
+            x = seat.x;
+            z = seat.z;
+            ground = WalkMap.HeightAt(x, z);
+            BeginMove();
+            look.SetFreeLook(true);
+            SetCursorLocked(true);
+        }
+
+        private void SitDown()
+        {
+            IsSeated = true;
+            BeginMove();
+            look.SetFreeLook(false);
+            SetCursorLocked(false);
+        }
+
+        private void BeginMove()
+        {
+            motion.Stop();
+            moveFrom = transform.position;
+            moving = 0f;
+        }
+
+        private void OnDisable() { SetCursorLocked(false); }
+
+        private static float Axis(KeyCode plus, KeyCode minus)
+        {
+            return (Input.GetKey(plus) ? 1f : 0f) - (Input.GetKey(minus) ? 1f : 0f);
+        }
+
+        private static void SetCursorLocked(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+    }
+}
