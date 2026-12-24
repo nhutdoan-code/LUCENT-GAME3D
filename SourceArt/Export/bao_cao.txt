@@ -1,0 +1,19 @@
+267 bo phan
+Render bong hoa goc
+Nuong mau va giam luoi 1/267
+Nuong mau va giam luoi 26/267
+Nuong mau va giam luoi 51/267
+Nuong mau va giam luoi 76/267
+Nuong mau va giam luoi 101/267
+Nuong mau va giam luoi 126/267
+Nuong mau va giam luoi 151/267
+Nuong mau va giam luoi 176/267
+Nuong mau va giam luoi 201/267
+Nuong mau va giam luoi 226/267
+Nuong mau va giam luoi 251/267
+Nuong bong khuat
+Render ban nhe
+Tam giac: goc 5016696 -> game 118616
+Dinh: 61669  cao tu -0.0066 den 0.0172 m
+Mau trung binh (sRGB): [221, 202, 37]  AO trung binh 0.25
+File: 3.2 MB

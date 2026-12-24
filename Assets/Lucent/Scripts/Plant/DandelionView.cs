@@ -10,6 +10,21 @@ namespace Lucent
     {
         public Material leafMaterial, flowerMaterial, seedMaterial, puffMaterial;
 
+        [Header("Do menu Lucent > M3 gán. Để trống thì dùng hình tạm")]
+        public Mesh realFlowerMesh;
+        public Mesh[] realLeafMeshes;
+        public Mesh realStemMesh, realBudMesh;
+        public Material realFlowerMaterial, realPlantMaterial;
+
+        private static readonly int CloseId = Shader.PropertyToID("_Close");
+        private static readonly int TintId = Shader.PropertyToID("_Tint");
+
+        // Lá thật: mỗi lá mọc lệch lá trước một góc vàng 137.5 độ cộng sai số, như ngoài tự nhiên.
+        private static readonly float[] RealYawOffset = { 0f, 12f, -14f, 6f, 17f, -9f, -5f, 14f, -17f, 8f, 3f, -12f, 9f, -6f, 11f, -8f, 4f, -13f };
+        private static readonly float[] RealLength = { 0.150f, 0.128f, 0.168f, 0.138f, 0.158f, 0.120f, 0.146f, 0.112f, 0.130f, 0.104f, 0.118f, 0.092f, 0.100f, 0.080f, 0.088f, 0.070f, 0.076f, 0.060f };
+        private static readonly float[] RealRoll = { 8f, -12f, 5f, 14f, -9f, -4f, 11f, -15f, 6f, 10f, -7f, 13f, -11f, 4f, 9f, -14f, 7f, -6f };
+        private const float FlowerScale = 1.3f; // hoa gốc rộng khoảng 4 cm, thành hơn 5 cm
+
         // Góc và chiều dài lệch nhau để cụm lá không thành hình sao biển.
         private static readonly float[] LeafAngles = { 5f, 141f, 262f, 82f, 325f, 200f, 48f, 176f, 293f, 112f };
         private static readonly float[] LeafLengths = { 0.18f, 0.15f, 0.14f, 0.20f, 0.17f, 0.19f, 0.13f, 0.12f, 0.16f, 0.14f };
@@ -17,6 +32,10 @@ namespace Lucent
 
         private Transform seed, stemPivot, stem, head, bud, flower, puff;
         private Transform[] leaves;
+        private Transform realFlower;
+        private Transform[] realLeaves;
+        private Transform realStem, realBud;
+        private Material realFlowerInstance, realPlantInstance;
         private Material greenInstance;
         private Color healthyColor;
         private float openAmount = 1f;
@@ -45,6 +64,8 @@ namespace Lucent
             bud = Part(PrimitiveType.Sphere, "Nu", head, greenInstance);
             flower = Part(PrimitiveType.Sphere, "Hoa", head, flowerMaterial);
             puff = Part(PrimitiveType.Sphere, "CauHat", head, puffMaterial);
+            CreateRealFlower();
+            CreateRealPlant();
         }
 
         /// <param name="growth">0..5 từ DandelionSim.Growth</param>
@@ -63,9 +84,16 @@ namespace Lucent
             seed.localPosition = new Vector3(0f, 0.004f, 0f);
             seed.gameObject.SetActive(seedSize > 0.01f);
 
+            if (HasRealPlant) ShowRealLeaves(growth, wilt);
+
             // Lá mọc lần lượt, không mọc cùng lúc.
             for (int i = 0; i < leaves.Length; i++)
             {
+                if (HasRealPlant)
+                {
+                    leaves[i].gameObject.SetActive(false);
+                    continue;
+                }
                 float start = 0.75f + i * 0.13f;
                 float size = Step(start, start + 1.1f, growth);
                 leaves[i].gameObject.SetActive(size > 0.01f);
@@ -75,14 +103,20 @@ namespace Lucent
                 leaves[i].localPosition = new Vector3(0f, 0.006f + i * 0.0008f, 0f);
             }
 
-            float height = 0.10f * Step(2.7f, 3.2f, growth)
-                         + 0.18f * Step(3.2f, 4.1f, growth)
-                         + 0.05f * Step(4.6f, 5f, growth);
+            float height = 0.05f * Step(2.7f, 3.2f, growth)
+                         + 0.12f * Step(3.2f, 4.1f, growth)
+                         + 0.07f * Step(4.6f, 5f, growth);
             bool hasStem = height > 0.003f;
             stemPivot.gameObject.SetActive(hasStem);
             stem.localScale = new Vector3(0.010f, Mathf.Max(height, 0.002f) * 0.5f, 0.010f);
             stem.localPosition = new Vector3(0f, height * 0.5f, 0f);
             head.localPosition = new Vector3(0f, height, 0f);
+            stem.gameObject.SetActive(!HasRealPlant);
+            if (HasRealPlant)
+            {
+                float thickness = Mathf.Lerp(0.75f, 1f, Step(3f, 4f, growth));
+                realStem.localScale = new Vector3(thickness, Mathf.Max(height, 0.002f), thickness);
+            }
 
             // Đung đưa theo gió, cúi xuống khi héo.
             float sway = 4f + 2.5f * Mathf.Sin(Time.time * 1.7f) + 1.2f * Mathf.Sin(Time.time * 3.9f);
@@ -103,13 +137,97 @@ namespace Lucent
             puff.localScale = Vector3.one * (0.075f * puffSize);
             puff.localPosition = new Vector3(0f, 0.02f, 0f);
 
-            bud.gameObject.SetActive(budSize > 0.01f);
-            flower.gameObject.SetActive(bloom > 0.01f);
+            // Hoa thật đã có sẵn lá bắc xanh, nên lúc nở không cần nụ tạm.
+            bool budHidden = realFlower != null && IsBlooming(growth);
+            bool budVisible = budSize > 0.01f && !budHidden;
+            bud.gameObject.SetActive(budVisible && !HasRealPlant);
+            if (HasRealPlant)
+            {
+                realBud.gameObject.SetActive(budVisible);
+                realBud.localScale = Vector3.one * Mathf.Max(budSize, 0.001f);
+            }
+            flower.gameObject.SetActive(realFlower == null && bloom > 0.01f);
+            if (realFlower != null) ShowRealFlower(growth);
             puff.gameObject.SetActive(puffSize > 0.01f);
+        }
+
+        private void CreateRealFlower()
+        {
+            if (realFlowerMesh == null || realFlowerMaterial == null) return;
+            GameObject go = new GameObject("HoaThat");
+            go.transform.SetParent(head, false);
+            // Đế hoa nằm trên đầu cuống, hoa hơi nghiêng về phía người chơi.
+            go.transform.localPosition = new Vector3(0f, 0.0045f, 0f);
+            go.transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+            realFlowerInstance = new Material(realFlowerMaterial);
+            go.AddComponent<MeshFilter>().sharedMesh = realFlowerMesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = realFlowerInstance;
+            realFlower = go.transform;
+        }
+
+        private bool HasRealPlant { get { return realLeaves != null; } }
+
+        private void CreateRealPlant()
+        {
+            if (realPlantMaterial == null || realStemMesh == null || realBudMesh == null
+                || realLeafMeshes == null || realLeafMeshes.Length == 0) return;
+
+            realPlantInstance = new Material(realPlantMaterial);
+            realStem = MeshPart("CuongThat", stemPivot, realStemMesh);
+            realBud = MeshPart("NuThat", head, realBudMesh);
+            realLeaves = new Transform[RealLength.Length];
+            for (int i = 0; i < realLeaves.Length; i++)
+                realLeaves[i] = MeshPart("LaThat_" + (i + 1), transform, realLeafMeshes[i % realLeafMeshes.Length]);
+        }
+
+        // Lá non dựng đứng ở giữa, lá già ngả dần ra ngoài. Khi héo thì xẹp xuống và ngả nâu.
+        private void ShowRealLeaves(float growth, float wilt)
+        {
+            realPlantInstance.SetColor(TintId, Color.Lerp(Color.white, new Color(1f, 0.68f, 0.50f), wilt));
+            for (int i = 0; i < realLeaves.Length; i++)
+            {
+                float start = 0.75f + i * 0.15f;
+                float size = Step(start, start + 1.1f, growth);
+                realLeaves[i].gameObject.SetActive(size > 0.01f);
+                if (size <= 0.01f) continue;
+
+                float age = Step(start + 0.2f, start + 2.4f, growth);
+                float lift = Mathf.Lerp(62f, 4f + i * 5 % 9, age);
+                lift = Mathf.Lerp(lift, 1f, wilt * 0.85f);
+                float flutter = Mathf.Sin(Time.time * 1.3f + i * 1.9f) * 1.2f * (1f - wilt);
+                Quaternion rotation = Quaternion.Euler(-lift - flutter, i * 137.5f + RealYawOffset[i], RealRoll[i]);
+                realLeaves[i].localRotation = rotation;
+                realLeaves[i].localPosition = new Vector3(0f, 0.004f + i * 0.0005f, 0f) + rotation * Vector3.forward * 0.003f;
+                // Lá héo mất nước nên mỏng và xẹp.
+                float length = RealLength[i] * size;
+                realLeaves[i].localScale = new Vector3(length * (1f - 0.25f * wilt), length * (1f - 0.45f * wilt), length);
+            }
+        }
+
+        private Transform MeshPart(string name, Transform parent, Mesh mesh)
+        {
+            Transform t = Pivot(name, parent);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = realPlantInstance;
+            return t;
+        }
+
+        private static bool IsBlooming(float growth) { return growth > 3.85f && growth < 4.85f; }
+
+        // Nở: cánh từ khép mở dần ra. Cuối đời hoa khép lại trước khi thành cầu hạt.
+        private void ShowRealFlower(float growth)
+        {
+            realFlower.gameObject.SetActive(IsBlooming(growth));
+            float opened = Step(3.88f, 4.2f, growth) * (1f - Step(4.6f, 4.83f, growth));
+            float night = Mathf.InverseLerp(0.35f, 1f, openAmount);
+            realFlowerInstance.SetFloat(CloseId, 1f - opened * Mathf.Lerp(0.25f, 1f, night));
+            realFlower.localScale = Vector3.one * (FlowerScale * Mathf.Lerp(0.6f, 1f, opened));
         }
 
         private void OnDestroy()
         {
+            if (realFlowerInstance != null) Destroy(realFlowerInstance);
+            if (realPlantInstance != null) Destroy(realPlantInstance);
             if (greenInstance != null) Destroy(greenInstance);
         }
 

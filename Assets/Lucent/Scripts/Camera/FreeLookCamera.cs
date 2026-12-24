@@ -4,7 +4,7 @@ namespace Lucent
 {
     /// <summary>
     /// Camera đứng tại chỗ, xoay nhìn 360 độ.
-    /// Giữ chuột trái hoặc phải rồi kéo: nhìn quanh. Lăn chuột: phóng to. R: đặt lại.
+    /// Giữ chuột trái hoặc phải rồi kéo: nhìn quanh. Lăn chuột: phóng to. R: đặt lại. F: ngắm gần cây.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class FreeLookCamera : MonoBehaviour
@@ -23,10 +23,12 @@ namespace Lucent
         [SerializeField] private float normalFov = 60f;
         [SerializeField] private float closestFov = 25f;
         [SerializeField] private float zoomSpeed = 30f;
+        [SerializeField] private float focusFov = 6f;
 
         private Camera cam;
         private float targetYaw, targetPitch, targetFov;
         private float yaw, pitch;
+        private bool focused;
 
         private void Awake()
         {
@@ -52,7 +54,7 @@ namespace Lucent
             }
 
             targetFov -= Input.GetAxisRaw("Mouse ScrollWheel") * zoomSpeed;
-            targetFov = Mathf.Clamp(targetFov, closestFov, normalFov);
+            targetFov = Mathf.Clamp(targetFov, Mathf.Min(closestFov, focusFov), normalFov);
 
             float t = 1f - Mathf.Exp(-smoothing * Time.unscaledDeltaTime);
             yaw = Mathf.Lerp(yaw, targetYaw, t);
@@ -61,8 +63,25 @@ namespace Lucent
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
+        /// <summary>Lần đầu: nhìn thẳng vào một điểm và phóng to. Lần sau: trở về góc nhìn thường.</summary>
+        public void ToggleFocus(Vector3 worldPoint)
+        {
+            if (focused)
+            {
+                ResetView();
+                return;
+            }
+
+            Vector3 angles = Quaternion.LookRotation(worldPoint - transform.position).eulerAngles;
+            targetYaw = yaw + Mathf.DeltaAngle(yaw, angles.y);
+            targetPitch = Mathf.Clamp(Mathf.DeltaAngle(0f, angles.x), minPitch, maxPitch);
+            targetFov = focusFov;
+            focused = true;
+        }
+
         private void ResetView()
         {
+            focused = false;
             // Quay về hướng ban đầu theo đường ngắn nhất, không quay nhiều vòng.
             targetYaw = yaw + Mathf.DeltaAngle(yaw, startYaw);
             targetPitch = startPitch;

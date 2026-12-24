@@ -6,7 +6,7 @@ namespace Lucent
     public class GameHud : MonoBehaviour
     {
         private const float PanelWidth = 270f;
-        private const float PanelHeight = 254f;
+        private const float PanelHeight = 285f;
         private const float Margin = 10f;
 
         public GameController game;
@@ -71,6 +71,8 @@ namespace Lucent
             y += 31f;
             if (GUI.Button(new Rect(x, y, 119f, 26f), game.FastForward ? "Tắt tua (T)" : "Tua x10 (T)")) game.ToggleFastForward();
             DrawResetButton(new Rect(x + 127f, y, 119f, 26f));
+            y += 31f;
+            if (GUI.Button(new Rect(x, y, width, 26f), "Ngắm gần cây (F)")) game.ToggleCloseLook();
 
             string text = game.HasMessage ? game.Message : Hint(s);
             if (!string.IsNullOrEmpty(text))

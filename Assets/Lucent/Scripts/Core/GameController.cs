@@ -121,6 +121,12 @@ namespace Lucent
             SaveNow();
         }
 
+        public void ToggleCloseLook()
+        {
+            FreeLookCamera look = Camera.main.GetComponent<FreeLookCamera>();
+            if (look != null) look.ToggleFocus(plantView.HeadPosition);
+        }
+
         public void ToggleFastForward() { SetFastForward(!FastForward); }
 
         public void ResetGame()
@@ -137,6 +143,7 @@ namespace Lucent
             if (Input.GetKeyDown(KeyCode.W)) WaterPlant();
             if (Input.GetKeyDown(KeyCode.Space)) ReleaseSeeds();
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
+            if (Input.GetKeyDown(KeyCode.F)) ToggleCloseLook();
 
             if (Input.GetMouseButtonDown(0))
             {

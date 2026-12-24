@@ -1865,6 +1865,7 @@ MonoBehaviour:
   normalFov: 60
   closestFov: 25
   zoomSpeed: 30
+  focusFov: 6
 --- !u!1 &330787574
 GameObject:
   m_ObjectHideFlags: 0
@@ -2630,6 +2631,16 @@ MonoBehaviour:
   flowerMaterial: {fileID: 2100000, guid: 34de373b00a4d2040b8fb02eeb1ac51e, type: 2}
   seedMaterial: {fileID: 2100000, guid: 9a196c53d56a8eb4189c59d145ce5050, type: 2}
   puffMaterial: {fileID: 2100000, guid: 25bde582d31c36743bbe320e5edea502, type: 2}
+  realFlowerMesh: {fileID: 4300000, guid: 7cfccf1f850cf214486e7e02ac2e84ed, type: 2}
+  realLeafMeshes:
+  - {fileID: 4300000, guid: e0764fe3f38e36549b388e61e1bbc2a8, type: 2}
+  - {fileID: 4300000, guid: 7471b79fbd5f3cd44936ebe6dd7d849b, type: 2}
+  - {fileID: 4300000, guid: 31c34317cc3d6c94b814be15c42bd909, type: 2}
+  - {fileID: 4300000, guid: bd167cd50c295314fbc5841222bf4e99, type: 2}
+  realStemMesh: {fileID: 4300000, guid: 843a3cb53f000884e8e6c3c3ad77776a, type: 2}
+  realBudMesh: {fileID: 4300000, guid: 689a0963dc0f25f42955df02a27bf6f4, type: 2}
+  realFlowerMaterial: {fileID: 2100000, guid: e38f99e180016d64488bd04a75484feb, type: 2}
+  realPlantMaterial: {fileID: 2100000, guid: 56739591c8c0bf34f82c16bebdeaf7bc, type: 2}
 --- !u!4 &424691843
 Transform:
   m_ObjectHideFlags: 0
