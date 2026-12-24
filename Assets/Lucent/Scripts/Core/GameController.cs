@@ -17,6 +17,7 @@ namespace Lucent
         public Transform windFlag;
         public Collider plantCollider;
         public GameHud hud;
+        public GrassField grass;
 
         private float[] zoneProgress;
         private float saveTimer, messageUntil, releaseConfirmUntil;
@@ -48,6 +49,7 @@ namespace Lucent
             GrowthStage before = Plant.Stage;
             Wind.Tick(dt);
             day.Tick(dt, Wind.Yaw);
+            if (grass != null) grass.SetWind(Wind.Yaw, dt);
             Plant.Tick(dt, day.Sunlight);
             if (Plant.Stage != before) OnStageChanged();
 

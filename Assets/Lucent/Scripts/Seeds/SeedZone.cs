@@ -7,13 +7,15 @@ namespace Lucent
     {
         public string displayName = "Vùng";
         public Renderer patch;
+        public GrassField grass;
         public Material leafMaterial, flowerMaterial;
         public Color aliveColor = new Color(0.33f, 0.50f, 0.20f);
         public int plantCount = 26;
         public float revealSeconds = 8f;
 
         private Material patchInstance;
-        private Color dryColor;
+        private Color dryColor, drySecondColor;
+        private bool hasSecondColor;
         private Transform[] plants;
         private float shown, target;
 
@@ -27,6 +29,8 @@ namespace Lucent
         {
             patchInstance = patch.material;
             dryColor = patchInstance.GetColor("_BaseColor");
+            hasSecondColor = patchInstance.HasProperty("_SecondColor");
+            if (hasSecondColor) drySecondColor = patchInstance.GetColor("_SecondColor");
 
             plants = new Transform[plantCount];
             for (int i = 0; i < plantCount; i++) plants[i] = CreatePlant(i);
@@ -65,6 +69,8 @@ namespace Lucent
         {
             if (plants == null) return;
             patchInstance.SetColor("_BaseColor", Color.Lerp(dryColor, aliveColor, shown));
+            if (hasSecondColor) patchInstance.SetColor("_SecondColor", Color.Lerp(drySecondColor, aliveColor * 0.85f, shown));
+            if (grass != null) grass.SetZoneGrowth(patch, Mathf.SmoothStep(0f, 1f, shown));
             for (int i = 0; i < plants.Length; i++)
             {
                 float start = 0.7f * i / plants.Length;

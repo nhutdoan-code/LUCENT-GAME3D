@@ -1,0 +1,139 @@
+// Cỏ: màu và độ cao lấy từ đỉnh, đung đưa thành từng đợt sóng theo hướng gió của game.
+Shader "Lucent/Grass"
+{
+    Properties
+    {
+        _Tint ("Tint", Color) = (1, 1, 1, 1)
+        _Grow ("Muc do moc", Range(0, 1)) = 1
+        _Translucency ("Anh sang xuyen la", Range(0, 1)) = 0.5
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" }
+        Cull Off
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _Tint;
+            float _Grow;
+            half _Translucency;
+        CBUFFER_END
+
+        float4 _LucentWind; // xy: hướng gió, zw: quãng đường gió đã đi
+
+        // Lưới cỏ ghi sẵn tọa độ thế giới. tip: 0 ở gốc, 1 ở ngọn.
+        float3 Sway(float3 p, float tip)
+        {
+            float2 q = p.xz - _LucentWind.zw;
+            float gust = sin(q.x * 0.9 + q.y * 0.5) + sin(q.y * 1.1 - q.x * 0.4 + 1.7);
+            float flutter = sin((q.x + q.y) * 5.0 + p.x * 9.0);
+            float bend = (0.030 + 0.020 * gust + 0.006 * flutter) * tip * tip;
+            p.xz += _LucentWind.xy * bend;
+            p.y -= abs(bend) * 0.35;
+            return p;
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fog
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                half4 color : TEXCOORD1;
+                float fogFactor : TEXCOORD2;
+            };
+
+            Varyings Vert(float4 positionOS : POSITION, half4 color : COLOR)
+            {
+                Varyings o;
+                float3 p = TransformObjectToWorld(positionOS.xyz);
+                // Khi chưa mọc, lá cỏ chìm xuống dưới mặt đất.
+                p.y -= (1.0 - _Grow) * 0.45;
+                o.positionWS = Sway(p, color.a);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                half3 c = color.rgb;
+                o.color = half4(c * (c * (c * 0.305306011h + 0.682171111h) + 0.012522878h), color.a);
+                o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                half tip = i.color.a;
+                half3 albedo = i.color.rgb * _Tint.rgb;
+                float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS + float3(0, 0.03, 0)));
+
+                // Thảm cỏ nhận sáng như mặt đất, lá nhìn ngược nắng thì sáng rực lên.
+                half diffuse = saturate(sun.direction.y * 0.75 + 0.25);
+                half back = pow(saturate(dot(viewDir, -sun.direction)), 3.0) * _Translucency;
+                half depth = lerp(0.42h, 1.0h, tip);
+
+                half3 color = albedo * sun.color * sun.shadowAttenuation * (diffuse + back) * depth;
+                color += albedo * SampleSH(float3(0, 1, 0)) * depth;
+                color = MixFog(color, i.fogFactor);
+                return half4(color, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            float4 Vert(float4 positionOS : POSITION, half4 color : COLOR) : SV_POSITION
+            {
+                float3 p = TransformObjectToWorld(positionOS.xyz);
+                p.y -= (1.0 - _Grow) * 0.45;
+                return TransformWorldToHClip(Sway(p, color.a));
+            }
+
+            half4 Frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            float4 Vert(float4 positionOS : POSITION, half4 color : COLOR) : SV_POSITION
+            {
+                float3 p = TransformObjectToWorld(positionOS.xyz);
+                p.y -= (1.0 - _Grow) * 0.45;
+                return TransformWorldToHClip(Sway(p, color.a));
+            }
+
+            half4 Frag() : SV_Target { return half4(0, 1, 0, 0); }
+            ENDHLSL
+        }
+    }
+}
