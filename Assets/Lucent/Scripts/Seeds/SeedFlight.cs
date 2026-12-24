@@ -134,7 +134,9 @@ namespace Lucent
             {
                 GameObject go = new GameObject("HatBay_" + (i + 1));
                 seeds[i].filter = go.AddComponent<MeshFilter>();
-                go.AddComponent<MeshRenderer>().sharedMaterial = plant.realSeedMaterial;
+                MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = plant.realSeedMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 go.transform.SetParent(transform, false);
                 seeds[i].body = go.transform;
             }

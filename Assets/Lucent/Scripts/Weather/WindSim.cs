@@ -35,15 +35,15 @@ namespace Lucent
             if (holdSeconds <= 0f) PickTarget();
         }
 
-        /// <summary>Tên hướng gió thổi tới, nói theo chỗ người chơi ngồi quay mặt ra cổng.</summary>
+        /// <summary>Tên hướng gió thổi tới, gọi theo nơi chốn nên đúng cả khi người chơi đi lại. Mặt trời mọc ở phía đông.</summary>
         public string DirectionName()
         {
             float a = Math.Abs(Yaw);
-            string side = Yaw < 0f ? "trái" : "phải";
-            if (a < 22f) return "ra cổng";
-            if (a < 67f) return "ra trước, bên " + side;
-            if (a < 112f) return "sang " + side;
-            return "ra sau, bên " + side;
+            string side = Yaw < 0f ? "tây" : "đông";
+            if (a < 22f) return "về phía cổng";
+            if (a < 67f) return "về phía cổng, chếch " + side;
+            if (a < 112f) return "về phía " + side;
+            return "về phía nhà, chếch " + side;
         }
 
         private void PickTarget()

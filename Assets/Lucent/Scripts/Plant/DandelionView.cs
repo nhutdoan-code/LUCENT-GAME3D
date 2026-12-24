@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Lucent
 {
@@ -39,6 +40,7 @@ namespace Lucent
         private Transform soilSeed, stemPivot, stem, head, bud, closedHead, flower, receptacle, seedHead;
         private Transform[] cotyledons, leaves, seeds;
         private Material plantInstance, cotyledonInstance, flowerInstance;
+        private Mesh seedHeadMesh;
         private float openAmount = 1f;
 
         public Vector3 HeadPosition { get { return head.position; } }
@@ -195,6 +197,7 @@ namespace Lucent
             seedHead = Pivot("CauHat", head);
             seedHead.localPosition = new Vector3(0f, 0.0022f, 0f);
             seeds = new Transform[SeedsPerHead];
+            CombineInstance[] parts = new CombineInstance[SeedsPerHead];
             float lowest = Mathf.Cos(142f * Mathf.Deg2Rad); // chừa chỗ cho cuống
             for (int i = 0; i < SeedsPerHead; i++)
             {
@@ -206,15 +209,25 @@ namespace Lucent
                 dir += new Vector3(Random.Range(-0.05f, 0.05f), Random.Range(-0.05f, 0.05f), Random.Range(-0.05f, 0.05f));
                 dir.Normalize();
 
-                seeds[i] = Part("Hat_" + (i + 1), seedHead, realSeedMesh, realSeedMaterial);
+                // Chỉ là điểm đánh dấu chỗ hạt đậu, SeedFlight cần biết để hạt bay ra từ đúng chỗ.
+                seeds[i] = Pivot("Hat_" + (i + 1), seedHead);
                 seeds[i].localPosition = new Vector3(dir.x * 0.0050f, dir.y * 0.0038f, dir.z * 0.0050f);
                 seeds[i].localRotation = Quaternion.FromToRotation(Vector3.up, dir)
                                          * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                parts[i].mesh = realSeedMesh;
+                parts[i].transform = Matrix4x4.TRS(seeds[i].localPosition, seeds[i].localRotation, Vector3.one);
             }
+
+            // Gộp 120 hạt thành một lưới để máy chỉ phải vẽ một lần.
+            seedHeadMesh = new Mesh { name = "CauHat", indexFormat = IndexFormat.UInt32 };
+            seedHeadMesh.CombineMeshes(parts, true, true);
+            seedHead.gameObject.AddComponent<MeshFilter>().sharedMesh = seedHeadMesh;
+            seedHead.gameObject.AddComponent<MeshRenderer>().sharedMaterial = realSeedMaterial;
         }
 
         private void OnDestroy()
         {
+            if (seedHeadMesh != null) Destroy(seedHeadMesh);
             if (plantInstance != null) Destroy(plantInstance);
             if (cotyledonInstance != null) Destroy(cotyledonInstance);
             if (flowerInstance != null) Destroy(flowerInstance);

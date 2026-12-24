@@ -668,6 +668,41 @@ def birch(seed, height, limbs, per_limb, size, detail):
     return b
 
 
+def shadow_of(tree, keep, rows, widen):
+    """Ban nhe chi dung de do bong: giu nguyen than, bo canh go nho, bot canh la va lam canh con lai rong hon."""
+    b = Builder()
+    cards = 0
+    names = {}
+    for mat, faces in tree.F.items():
+        for f in faces:
+            names[int(f.min())] = (mat, f)
+    start = 0
+    trunk_done = False
+    for P, N, C, U in zip(tree.P, tree.N, tree.C, tree.U):
+        mat, f = names[start]
+        if mat != "Foliage":
+            if not trunk_done:
+                b.add(P, N, C, f - start, U, mat)
+                trunk_done = True
+        else:
+            if cards % keep == 0:
+                pick = [r for r in rows if r < len(P) // 2]
+                if pick[-1] != len(P) // 2 - 1:
+                    pick.append(len(P) // 2 - 1)
+                idx = np.array([[2 * r, 2 * r + 1] for r in pick]).ravel()
+                q = P[idx].copy()
+                mid = (q[0::2] + q[1::2]) / 2
+                q[0::2] = mid + (q[0::2] - mid) * widen
+                q[1::2] = mid + (q[1::2] - mid) * widen
+                faces = []
+                for k in range(len(pick) - 1):
+                    faces += [(2 * k, 2 * k + 1, 2 * k + 3), (2 * k, 2 * k + 3, 2 * k + 2)]
+                b.add(q, N[idx], C[idx], faces, U[idx], "Foliage")
+            cards += 1
+        start += len(P)
+    return b
+
+
 KINDS = ["spruce", "pine", "birch"]
 
 
@@ -869,6 +904,12 @@ def main():
     save(birch(7, 11.0, 78, 20, 0.70, True), "env_birch_0")
     save(birch(8, 11.0, 54, 12, 0.98, True), "env_birch_1")
     save(birch(9, 11.0, 30, 8, 1.40, False), "env_birch_2")
+    # Ban do bong cua cac cay gan. Cung hat giong nen than trung khop voi cay nhin thay.
+    save(shadow_of(spruce(1, 13.0, 44, 8, 4, 3, 1.0), 3, (0, 2, 4), 1.2), "env_spruce_0_shadow")
+    save(shadow_of(pine(4, 13.5, 46, 13, 0.95, True), 2, (0, 2), 1.35), "env_pine_0_shadow")
+    save(shadow_of(pine(5, 13.5, 30, 7, 1.35, True), 1, (0, 2), 1.0), "env_pine_1_shadow")
+    save(shadow_of(birch(7, 11.0, 78, 20, 0.70, True), 2, (0, 2, 3), 1.35), "env_birch_0_shadow")
+    save(shadow_of(birch(8, 11.0, 54, 12, 0.98, True), 2, (0, 2, 3), 1.35), "env_birch_1_shadow")
     save(forest_floor(), "env_forest_floor")
     save(undergrowth(), "env_undergrowth")
     save(far_forest(), "env_far_forest")

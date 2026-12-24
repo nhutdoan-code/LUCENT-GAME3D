@@ -114,16 +114,26 @@ namespace Lucent.EditorTools
             Transform forest = new GameObject("Rung").transform;
             forest.SetParent(root, false);
             Dictionary<string, Model> models = new Dictionary<string, Model>();
+            Dictionary<string, Model> shadows = new Dictionary<string, Model>();
             int count = 0;
             foreach (string line in File.ReadAllLines(TreeList))
             {
                 string[] p = line.Split(' ');
                 if (p.Length != 5) continue;
                 Model model;
-                if (!models.TryGetValue(p[0], out model)) models[p[0]] = model = Load(p[0]);
+                if (!models.TryGetValue(p[0], out model))
+                {
+                    models[p[0]] = model = Load(p[0]);
+                    string light = p[0] + "_shadow";
+                    shadows[p[0]] = File.Exists(Source + light + ".lmesh") ? Load(light) : null;
+                }
                 if (model == null) continue;
+                Model shadow = shadows[p[0]];
 
-                Transform t = Place(forest, p[0], model, !p[0].EndsWith("_2"));
+                Transform t = Place(forest, p[0], model, shadow == null && !p[0].EndsWith("_2"));
+                // Cây nhìn thấy giữ đủ chi tiết, còn bóng đổ dùng một bản nhẹ hơn nhiều.
+                if (shadow != null)
+                    Place(t, "Bong", shadow, true).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
                 t.localPosition = new Vector3(Number(p[1]), 0f, Number(p[2]));
                 t.localScale = Vector3.one * Number(p[3]);
                 t.localRotation = Quaternion.Euler(0f, Number(p[4]), 0f);
