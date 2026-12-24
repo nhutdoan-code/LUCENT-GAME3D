@@ -95,14 +95,13 @@ namespace Lucent
             releaseConfirmUntil = 0f;
 
             SetFastForward(false);
-            Vector3 from = plantView.HeadPosition;
             if (zone >= 0)
             {
                 // Ghi kết quả ngay để thoát game lúc hạt đang bay cũng không mất.
                 bool alreadyGreen = zoneProgress[zone] >= 1f;
                 zoneProgress[zone] = 1f;
                 SeedZone target = zones[zone];
-                seedFlight.Launch(from, Wind.Yaw, target, delegate
+                seedFlight.Launch(plantView, Wind.Yaw, target, delegate
                 {
                     target.SetProgress(1f, false);
                     Say(alreadyGreen
@@ -113,7 +112,7 @@ namespace Lucent
             }
             else
             {
-                seedFlight.Launch(from, Wind.Yaw, null, null);
+                seedFlight.Launch(plantView, Wind.Yaw, null, null);
                 Say("Hạt bay ra cánh đồng.");
             }
 

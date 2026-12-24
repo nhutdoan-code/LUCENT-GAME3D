@@ -33,8 +33,12 @@ namespace Lucent.EditorTools
             Mesh flower = Import("dandelion_flower", "Flower");
             Mesh stem = Import("dandelion_stem", "Stem");
             Mesh bud = Import("dandelion_bud", "Bud");
+            Mesh receptacle = Import("dandelion_receptacle", "Receptacle");
+            Mesh seed = Import("dandelion_seed", "Seed");
+            Mesh seedFar = Import("dandelion_seed_far", "SeedFar");
             Mesh[] leaves = new Mesh[LeafVariants];
-            bool complete = flower != null && stem != null && bud != null;
+            bool complete = flower != null && stem != null && bud != null
+                            && receptacle != null && seed != null && seedFar != null;
             for (int i = 0; i < LeafVariants; i++)
             {
                 leaves[i] = Import("dandelion_leaf_" + (i + 1), "Leaf_" + (i + 1));
@@ -46,13 +50,17 @@ namespace Lucent.EditorTools
             view.realStemMesh = stem;
             view.realBudMesh = bud;
             view.realLeafMeshes = leaves;
+            view.realReceptacleMesh = receptacle;
+            view.realSeedMesh = seed;
+            view.realSeedFarMesh = seedFar;
             view.realFlowerMaterial = GetMaterial(shader, "M_Flower", 0.55f, 0.15f);
             view.realPlantMaterial = GetMaterial(shader, "M_Plant", 0.40f, 0.30f);
+            view.realSeedMaterial = GetMaterial(shader, "M_Seed", 0.85f, 0.05f);
             EditorUtility.SetDirty(view);
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("Lucent M3: đã gắn hoa, cuống, nụ và lá thật.");
+            Debug.Log("Lucent M3: đã gắn hoa, cuống, nụ, lá và cầu hạt thật.");
         }
 
         private static Mesh Import(string fileName, string assetName)

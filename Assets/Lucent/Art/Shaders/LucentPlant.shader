@@ -77,8 +77,9 @@ Shader "Lucent/Plant"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
-                float3 normalWS : TEXCOORD1;
-                half4 color : TEXCOORD2;
+                // centroid: tránh giá trị sai ở mép tam giác, gây chấm sáng li ti.
+                centroid float3 normalWS : TEXCOORD1;
+                centroid half4 color : TEXCOORD2;
                 float fogFactor : TEXCOORD3;
             };
 
@@ -101,7 +102,7 @@ Shader "Lucent/Plant"
             half4 Frag(Varyings i) : SV_Target
             {
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
-                float3 n = normalize(i.normalWS);
+                float3 n = i.normalWS / max(length(i.normalWS), 0.0001);
                 n = dot(n, viewDir) < 0.0 ? -n : n;
 
                 half3 albedo = i.color.rgb * _Tint.rgb;
@@ -122,9 +123,12 @@ Shader "Lucent/Plant"
                 half3 color = albedo * light * (front + through) * directAo;
                 color += albedo * SampleSH(n) * ambientAo;
 
-                float3 halfway = normalize(toSun + viewDir);
+                float3 halfway = toSun + viewDir;
+                halfway /= max(length(halfway), 0.0001);
                 color += light * pow(saturate(dot(n, halfway)), 24.0) * _Gloss * 0.35 * saturate(facing) * ao;
 
+                // Chặn giá trị hỏng hoặc quá sáng trước khi qua hiệu ứng bloom.
+                color = clamp(color, 0.0, 4.0);
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1);
             }

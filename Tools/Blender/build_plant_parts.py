@@ -191,6 +191,71 @@ def bud():
     return np.concatenate(P), np.concatenate(C), F
 
 
+# --- Mot hat: goc o cho dinh vao de hoa, truc +Y huong ra ngoai, du long o dau. ---
+def achene(hairs, hair_width):
+    rng = random.Random(5)
+    P, C, F = [], [], []
+
+    def tube(ys, rs, sides, colors):
+        off = sum(len(x) for x in P)
+        a = np.linspace(0, 2 * math.pi, sides + 1)
+        ys, rs = np.asarray(ys), np.asarray(rs)
+        P.append(np.stack([np.outer(rs, np.cos(a)), np.repeat(ys[:, None], sides + 1, 1), np.outer(rs, np.sin(a))], -1).reshape(-1, 3))
+        C.append(np.repeat(np.asarray(colors, float)[:, None], sides + 1, 1).reshape(-1, 3))
+        F.extend((x + off, z + off, y + off) for x, y, z in grid_faces(len(ys), sides + 1))
+
+    brown, dark, cream = (134, 104, 64), (104, 78, 48), (206, 196, 158)
+    tube([0, 0.0010, 0.0024, 0.0034, 0.0040], [0.0002, 0.00055, 0.00075, 0.0005, 0.00018], 7, [dark, brown, brown, dark, cream])
+    top = 0.0145
+    tube([0.0040, top], [0.00014, 0.00011], 4, [cream, (232, 230, 214)])
+
+    # Moi soi long la hai dai mong bat cheo, vong nhe len tren.
+    for k in range(hairs):
+        yaw = 2 * math.pi * k / hairs + rng.uniform(-0.07, 0.07)
+        length = 0.0068 * rng.uniform(0.88, 1.06)
+        pitch = math.radians(rng.uniform(14, 34))
+        out = np.array([math.cos(yaw), 0, math.sin(yaw)])
+        side = np.array([-math.sin(yaw), 0, math.cos(yaw)])
+        base = np.array([0, top, 0.0])
+        mid = base + (out * math.cos(pitch) + np.array([0, math.sin(pitch), 0])) * length * 0.55
+        end = mid + (out * math.cos(pitch * 1.5) + np.array([0, math.sin(pitch * 1.5), 0])) * length * 0.45
+        for across in (side, np.array([0, 1.0, 0])):
+            off = sum(len(x) for x in P)
+            w = across * hair_width / 2
+            P.append(np.array([base - w * 0.6, base + w * 0.6, mid - w, mid + w, end - w * 0.35, end + w * 0.35]))
+            C.append(np.array([(238, 238, 230)] * 4 + [(250, 250, 246)] * 2, float))
+            F.extend((off + i, off + j, off + l) for i, j, l in ((0, 2, 3), (0, 3, 1), (2, 4, 5), (2, 5, 3)))
+    return np.concatenate(P), np.concatenate(C), F
+
+
+# --- De hoa sau khi hat bay: vom trang co vet lom, la bac cup xuong. ---
+def receptacle():
+    rng = random.Random(4)
+    rows, sides = 22, 40
+    v, a = np.meshgrid(np.linspace(0, 1, rows), np.linspace(0, 2 * math.pi, sides), indexing="ij")
+    ang = v * math.pi * 0.62
+    pits = 0.5 + 0.5 * np.cos(a * 13) * np.cos(v * 26)
+    r = 0.0052 * (1 - 0.04 * pits * np.sin(np.clip(v * 1.2, 0, 1) * math.pi))
+    P = [np.stack([np.cos(a) * np.sin(ang) * r, 0.0022 + np.cos(ang) * r * 0.75, np.sin(a) * np.sin(ang) * r], -1).reshape(-1, 3)]
+    C = [mix(mix((226, 222, 196), (172, 160, 120), pits), (150, 160, 104), smooth(0.75, 1, v)).reshape(-1, 3)]
+    F = [(x, y, z) for x, y, z in grid_faces(rows, sides)]
+    for k in range(15):
+        yaw = 2 * math.pi * k / 15 + rng.uniform(-0.12, 0.12)
+        n, length = 12, rng.uniform(0.011, 0.014)
+        t, s = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, 5), indexing="ij")
+        direction = 0.25 - (1.5 + rng.uniform(0, 0.35)) * np.linspace(0, 1, n) ** 0.6
+        out = 0.0036 + np.concatenate([[0], np.cumsum(np.cos(direction[:-1]) * length / (n - 1))])
+        up = 0.0010 + np.concatenate([[0], np.cumsum(np.sin(direction[:-1]) * length / (n - 1))])
+        tang = s * 0.0012 * (1 - 0.85 * t ** 1.6)
+        o = out[:, None] + 0 * s
+        off = sum(len(x) for x in P)
+        P.append(np.stack([math.cos(yaw) * o - math.sin(yaw) * tang, up[:, None] + 0.0004 * s * s,
+                           math.sin(yaw) * o + math.cos(yaw) * tang], -1).reshape(-1, 3))
+        C.append(mix((134, 150, 96), (116, 104, 78), t).reshape(-1, 3))
+        F.extend((x + off, y + off, z + off) for x, y, z in grid_faces(n, 5))
+    return np.concatenate(P), np.concatenate(C), F
+
+
 def normals(P, F):
     F = np.asarray(F)
     # Dinh trung vi tri (duong noi) dung chung phap tuyen.
@@ -226,6 +291,13 @@ def main():
     write(os.path.join(out, "dandelion_stem.lmesh"), P, C, F, ao=0.45 + 0.55 * smooth(0, 0.15, P[:, 1]))
     P, C, F = bud()
     write(os.path.join(out, "dandelion_bud.lmesh"), P, C, F, ao=0.6 + 0.4 * smooth(0.0, 0.009, P[:, 1]))
+    P, C, F = achene(30, 0.00022)
+    write(os.path.join(out, "dandelion_seed.lmesh"), P, C, F)
+    # Ban nhin xa: it soi, soi rong, de khong bi nhap nhay khi hat chi con vai pixel.
+    P, C, F = achene(9, 0.0017)
+    write(os.path.join(out, "dandelion_seed_far.lmesh"), P, C, F)
+    P, C, F = receptacle()
+    write(os.path.join(out, "dandelion_receptacle.lmesh"), P, C, F)
     print("LUCENT_PARTS_OK", out)
 
 

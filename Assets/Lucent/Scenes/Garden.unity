@@ -2639,8 +2639,12 @@ MonoBehaviour:
   - {fileID: 4300000, guid: bd167cd50c295314fbc5841222bf4e99, type: 2}
   realStemMesh: {fileID: 4300000, guid: 843a3cb53f000884e8e6c3c3ad77776a, type: 2}
   realBudMesh: {fileID: 4300000, guid: 689a0963dc0f25f42955df02a27bf6f4, type: 2}
+  realReceptacleMesh: {fileID: 4300000, guid: b789fae18254b944cb722d90697349a5, type: 2}
+  realSeedMesh: {fileID: 4300000, guid: 009cc2cbc51c9d149b5b718842a0202d, type: 2}
+  realSeedFarMesh: {fileID: 4300000, guid: 0bafd10d5e74c314bbf49b034cd9f94e, type: 2}
   realFlowerMaterial: {fileID: 2100000, guid: e38f99e180016d64488bd04a75484feb, type: 2}
   realPlantMaterial: {fileID: 2100000, guid: 56739591c8c0bf34f82c16bebdeaf7bc, type: 2}
+  realSeedMaterial: {fileID: 2100000, guid: 417924e1d535727418b7c0c373d7b7b9, type: 2}
 --- !u!4 &424691843
 Transform:
   m_ObjectHideFlags: 0

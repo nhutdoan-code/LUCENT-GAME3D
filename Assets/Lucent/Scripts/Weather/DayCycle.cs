@@ -12,7 +12,7 @@ namespace Lucent
         public float noonIntensity = 1.6f;
 
         private static readonly Color DayAmbient = new Color(0.42f, 0.46f, 0.52f);
-        private static readonly Color NightAmbient = new Color(0.15f, 0.18f, 0.28f);
+        private static readonly Color NightAmbient = new Color(0.27f, 0.32f, 0.46f);
 
         /// <summary>0 là bình minh, 0.35 là giữa trưa, 0.7 là hoàng hôn.</summary>
         public float TimeOfDay { get; set; }
