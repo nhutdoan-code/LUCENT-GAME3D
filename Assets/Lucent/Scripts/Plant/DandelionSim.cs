@@ -22,7 +22,7 @@ namespace Lucent
     {
         // Số giây để qua từng giai đoạn khi điều kiện hoàn hảo.
         // Chăm bình thường thì cả vòng khoảng 10 phút.
-        private static readonly float[] StageSeconds = { 50f, 80f, 130f, 90f, 130f };
+        private static readonly float[] StageSeconds = { 40f, 75f, 110f, 80f, 175f };
 
         public const float WaterPerClick = 35f;
         public const float ThirstyBelow = 30f;

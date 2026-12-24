@@ -10,10 +10,7 @@ namespace Lucent
     /// </summary>
     public class SeedFlight : MonoBehaviour
     {
-        private const int PlaceholderCount = 40;
         private const float FarMeshDistance = 4f;
-
-        public Material seedMaterial;
 
         private struct Seed
         {
@@ -27,7 +24,6 @@ namespace Lucent
 
         private Seed[] seeds;
         private DandelionView plant;
-        private bool useRealSeeds;
         private float elapsed, firstLanding;
         private Action onFirstLanding;
 
@@ -130,54 +126,30 @@ namespace Lucent
 
             // Phóng to dần theo khoảng cách để vẫn thấy hạt khi bay xa.
             float distance = (p - eye).magnitude;
-            if (useRealSeeds)
-            {
-                s.body.localScale = Vector3.one * Mathf.Max(1f, distance * 0.36f);
-                s.filter.sharedMesh = distance > FarMeshDistance ? plant.realSeedFarMesh : plant.realSeedMesh;
-            }
-            else
-            {
-                s.body.localScale = Vector3.one * Mathf.Max(0.012f, distance * 0.006f);
-            }
+            s.body.localScale = Vector3.one * Mathf.Max(1f, distance * 0.36f);
+            s.filter.sharedMesh = distance > FarMeshDistance ? plant.realSeedFarMesh : plant.realSeedMesh;
             return true;
         }
 
         private void StayOnPlant(int i)
         {
             Seed s = seeds[i];
-            if (useRealSeeds) plant.GetSeedPose(i, out s.start, out s.startRotation);
-            else
-            {
-                s.start = plant.HeadPosition;
-                s.startRotation = Quaternion.identity;
-            }
+            plant.GetSeedPose(i, out s.start, out s.startRotation);
             s.body.position = s.start;
             s.body.rotation = s.startRotation;
-            s.body.localScale = Vector3.one * (useRealSeeds ? 1f : 0.012f);
-            if (useRealSeeds) s.filter.sharedMesh = plant.realSeedMesh;
+            s.body.localScale = Vector3.one;
+            s.filter.sharedMesh = plant.realSeedMesh;
             seeds[i] = s;
         }
 
         private void CreateSeeds()
         {
-            useRealSeeds = plant.SeedCount > 0 && plant.realSeedFarMesh != null;
-            seeds = new Seed[useRealSeeds ? plant.SeedCount : PlaceholderCount];
+            seeds = new Seed[plant.SeedCount];
             for (int i = 0; i < seeds.Length; i++)
             {
-                GameObject go;
-                if (useRealSeeds)
-                {
-                    go = new GameObject();
-                    seeds[i].filter = go.AddComponent<MeshFilter>();
-                    go.AddComponent<MeshRenderer>().sharedMaterial = plant.realSeedMaterial;
-                }
-                else
-                {
-                    go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    Destroy(go.GetComponent<Collider>());
-                    go.GetComponent<Renderer>().sharedMaterial = seedMaterial;
-                }
-                go.name = "HatBay_" + (i + 1);
+                GameObject go = new GameObject("HatBay_" + (i + 1));
+                seeds[i].filter = go.AddComponent<MeshFilter>();
+                go.AddComponent<MeshRenderer>().sharedMaterial = plant.realSeedMaterial;
                 go.transform.SetParent(transform, false);
                 seeds[i].body = go.transform;
             }

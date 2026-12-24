@@ -1,18 +1,82 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Lucent
 {
-    /// <summary>Ngày và đêm đơn giản: xoay mặt trời, đổi ánh sáng môi trường.</summary>
+    /// <summary>
+    /// Ngày và đêm: mặt trời, mặt trăng, màu trời, ánh sáng môi trường và sương xa.
+    /// Chỉ dùng một đèn: ban ngày là mặt trời, ban đêm là mặt trăng.
+    /// </summary>
     public class DayCycle : MonoBehaviour
     {
         private const float DayShare = 0.7f; // 70% thời gian là ban ngày
 
+        private const float CloudSpeed = 0.022f;
+
         public Light sun;
+        [Header("Do menu Lucent > M4.1 gán")]
+        public Material skyMaterial;
+
         public float secondsPerDay = 240f;
         public float noonIntensity = 1.6f;
+        public float moonIntensity = 0.55f;
+        [Range(0f, 1f)] public float cloudCover = 0.45f;
 
-        private static readonly Color DayAmbient = new Color(0.42f, 0.46f, 0.52f);
-        private static readonly Color NightAmbient = new Color(0.27f, 0.32f, 0.46f);
+        private static readonly int ZenithId = Shader.PropertyToID("_Zenith");
+        private static readonly int HorizonId = Shader.PropertyToID("_Horizon");
+        private static readonly int SunColorId = Shader.PropertyToID("_SunColor");
+        private static readonly int CloudColorId = Shader.PropertyToID("_CloudColor");
+        private static readonly int SunDirId = Shader.PropertyToID("_SunDir");
+        private static readonly int MoonDirId = Shader.PropertyToID("_MoonDir");
+        private static readonly int NightId = Shader.PropertyToID("_Night");
+        private static readonly int CloudCoverId = Shader.PropertyToID("_CloudCover");
+        private static readonly int CloudOffsetId = Shader.PropertyToID("_CloudOffset");
+
+        private struct Palette
+        {
+            public Color zenith, horizon, cloud, skyLight, sideLight, groundLight;
+
+            public static Palette Mix(Palette a, Palette b, float t)
+            {
+                return new Palette
+                {
+                    zenith = Color.Lerp(a.zenith, b.zenith, t),
+                    horizon = Color.Lerp(a.horizon, b.horizon, t),
+                    cloud = Color.Lerp(a.cloud, b.cloud, t),
+                    skyLight = Color.Lerp(a.skyLight, b.skyLight, t),
+                    sideLight = Color.Lerp(a.sideLight, b.sideLight, t),
+                    groundLight = Color.Lerp(a.groundLight, b.groundLight, t)
+                };
+            }
+        }
+
+        private static readonly Palette Noon = new Palette
+        {
+            zenith = new Color(0.27f, 0.50f, 0.82f), horizon = new Color(0.72f, 0.83f, 0.91f),
+            cloud = new Color(0.97f, 0.98f, 1f),
+            skyLight = new Color(0.52f, 0.60f, 0.70f), sideLight = new Color(0.47f, 0.50f, 0.48f),
+            groundLight = new Color(0.30f, 0.29f, 0.22f)
+        };
+
+        private static readonly Palette Twilight = new Palette
+        {
+            zenith = new Color(0.30f, 0.36f, 0.58f), horizon = new Color(0.97f, 0.68f, 0.46f),
+            cloud = new Color(0.98f, 0.72f, 0.58f),
+            skyLight = new Color(0.44f, 0.42f, 0.52f), sideLight = new Color(0.46f, 0.38f, 0.36f),
+            groundLight = new Color(0.24f, 0.21f, 0.19f)
+        };
+
+        private static readonly Palette Midnight = new Palette
+        {
+            zenith = new Color(0.07f, 0.11f, 0.23f), horizon = new Color(0.19f, 0.27f, 0.42f),
+            cloud = new Color(0.21f, 0.27f, 0.40f),
+            skyLight = new Color(0.27f, 0.34f, 0.52f), sideLight = new Color(0.22f, 0.27f, 0.40f),
+            groundLight = new Color(0.13f, 0.15f, 0.20f)
+        };
+
+        private Material sky;
+        private Vector3 cloudOffset;   // x, y: quãng đường mây đã trôi; z: độ biến dạng
+        private Vector3 cloudVelocity;
 
         /// <summary>0 là bình minh, 0.35 là giữa trưa, 0.7 là hoàng hôn.</summary>
         public float TimeOfDay { get; set; }
@@ -29,25 +93,78 @@ namespace Lucent
             }
         }
 
-        public void Tick(float dt)
+        /// <param name="windYaw">Hướng gió thổi tới, mây trôi theo hướng này.</param>
+        public void Tick(float dt, float windYaw)
         {
             TimeOfDay = Mathf.Repeat(TimeOfDay + dt / secondsPerDay, 1f);
+            // Gió trên cao đổi hướng chậm hơn gió mặt đất.
+            float yaw = windYaw * Mathf.Deg2Rad;
+            Vector3 wind = new Vector3(Mathf.Sin(yaw), Mathf.Cos(yaw), 0f) * CloudSpeed;
+            cloudVelocity = Vector3.Lerp(cloudVelocity, wind, 1f - Mathf.Exp(-dt / 12f));
+            cloudOffset += cloudVelocity * dt + new Vector3(0f, 0f, 0.012f * dt);
             Apply();
         }
 
         public void Apply()
         {
-            float angle = IsNight
-                ? 180f + 180f * (TimeOfDay - DayShare) / (1f - DayShare)
-                : 180f * TimeOfDay / DayShare;
+            float day = Mathf.Clamp01(TimeOfDay / DayShare);
+            float night = Mathf.Clamp01((TimeOfDay - DayShare) / (1f - DayShare));
 
-            float light = Sunlight;
-            sun.transform.rotation = Quaternion.Euler(angle, -30f, 0f);
-            sun.intensity = noonIntensity * light;
-            sun.color = Color.Lerp(new Color(1f, 0.72f, 0.48f), new Color(1f, 0.96f, 0.88f), light);
+            // Mặt trời mọc bên phải, đi qua sau lưng người chơi, lặn bên trái:
+            // mặt trước của cây luôn được chiếu sáng.
+            float sunHeight = 56f * Mathf.Sin(Mathf.PI * day) - 1f;
+            Vector3 toSun = Direction(Mathf.Cos(Mathf.PI * day), -0.15f - 0.55f * Mathf.Sin(Mathf.PI * day), sunHeight);
+            // Mặt trăng đi qua phía trước vườn, trên hai gò đất.
+            float moonHeight = 17f + 15f * Mathf.Sin(Mathf.PI * night);
+            Vector3 toMoon = Direction(Mathf.Cos(Mathf.PI * night) * 0.75f, 0.8f, moonHeight);
 
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = Color.Lerp(NightAmbient, DayAmbient, light);
+            float dayAmount = IsNight ? 0f : Step(3f, 24f, sunHeight);
+            float nightAmount = IsNight ? Step(0f, 0.16f, night) * (1f - Step(0.84f, 1f, night)) : 0f;
+            Palette p = Palette.Mix(Palette.Mix(Twilight, Midnight, nightAmount), Noon, dayAmount);
+
+            Color sunColor = Color.Lerp(new Color(1f, 0.62f, 0.36f), new Color(1f, 0.95f, 0.86f), dayAmount);
+            sun.transform.rotation = Quaternion.LookRotation(IsNight ? -toMoon : -toSun);
+            sun.intensity = IsNight ? moonIntensity * nightAmount : noonIntensity * Step(0f, 16f, sunHeight);
+            sun.color = IsNight ? new Color(0.62f, 0.74f, 1f) : sunColor;
+
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = p.skyLight;
+            RenderSettings.ambientEquatorColor = p.sideLight;
+            RenderSettings.ambientGroundColor = p.groundLight;
+            RenderSettings.fogColor = p.horizon;
+
+            if (skyMaterial == null) return;
+            if (sky == null)
+            {
+                sky = new Material(skyMaterial);
+                RenderSettings.skybox = sky;
+            }
+            sky.SetColor(ZenithId, p.zenith);
+            sky.SetColor(HorizonId, p.horizon);
+            sky.SetColor(CloudColorId, p.cloud);
+            sky.SetColor(SunColorId, sunColor);
+            sky.SetVector(SunDirId, toSun);
+            sky.SetVector(MoonDirId, toMoon);
+            sky.SetFloat(NightId, nightAmount);
+            sky.SetFloat(CloudCoverId, cloudCover);
+            sky.SetVector(CloudOffsetId, cloudOffset);
+        }
+
+        private void OnDestroy()
+        {
+            if (sky != null) Destroy(sky);
+        }
+
+        private static Vector3 Direction(float x, float z, float heightDegrees)
+        {
+            float h = heightDegrees * Mathf.Deg2Rad;
+            Vector3 flat = new Vector3(x, 0f, z).normalized * Mathf.Cos(h);
+            return new Vector3(flat.x, Mathf.Sin(h), flat.z);
+        }
+
+        private static float Step(float from, float to, float x)
+        {
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, x));
         }
     }
 }

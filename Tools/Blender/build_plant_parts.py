@@ -6,6 +6,8 @@ Hinh dang theo mo ta thuc vat hoc:
   Flora of New Zealand IV: la hinh mui mac nguoc, thuy ben tam giac cong nguoc ve goc, mep xa co rang,
     thuy dinh tam giac; cuong rong, cao 3-35 cm; dau hoa 3-5 cm.
   VicFlora: cuong la do; la bac ngoai 8-12 mm, cong nguoc.
+  Cornell Weed Science: la mam dai 5-10 mm, bau duc, tron; la that dau tien hinh thia, mep luon rang thua,
+    bat dau xe thuy tu la thu ba.
 """
 import math
 import os
@@ -123,6 +125,37 @@ def leaf(seed, lobes, depth):
     return np.concatenate(P), np.concatenate(C), faces
 
 
+# --- La mam va la non: hinh thia, chua xe thuy. teeth = do sau rang mep. ---
+def young_leaf(seed, half_width, teeth, petiole, light, dark):
+    rng = random.Random(seed)
+    rows, half = 90, 9
+    t = np.linspace(0, 1, rows)
+    u = np.clip((t - petiole) / (1 - petiole), 0, 1)
+    # Trung nguoc: rong nhat gan ngon, ngon tron.
+    blade = np.sin(math.pi * u ** 1.45) ** 0.62
+    P, C = [], []
+    bend = rng.uniform(-0.08, 0.08)
+    for side in (-1, 1):
+        phase = rng.uniform(0, 6.28)
+        count = rng.uniform(4.2, 5.4)
+        saw = np.maximum(0, np.sin(u * count * 2 * math.pi + phase)) ** 1.5
+        width = 0.016 * (1 - smooth(0.9, 1, t)) + half_width * blade * (1 + teeth * saw * smooth(0.1, 0.35, u))
+        S, T = np.meshgrid(np.linspace(0, 1, half), t)
+        X = S * width[:, None]
+        Z = T - 0.35 * teeth * saw[:, None] * X * S
+        Y = 0.16 * X + 0.22 * T * (1 - T) - 0.05 * T ** 3 + 0.012 * np.sin(S * math.pi) * blade[:, None]
+        midrib = np.exp(-(X / 0.012) ** 2)
+        Y = Y - 0.006 * midrib
+        col = mix(light, dark, 0.5 + 0.5 * np.sin(T * 9 + S * 3 + phase) * 0.6)
+        col = mix(col, np.asarray(light) * 0.6 + 80, 0.55 * midrib * (1 - 0.6 * T))
+        col = mix((158, 150, 104), col, smooth(0.0, petiole + 0.12, T))
+        P.append(np.stack([side * X + bend * Z * Z, Y, Z], -1).reshape(-1, 3))
+        C.append(col.reshape(-1, 3))
+    F = grid_faces(rows, half)
+    n = rows * half
+    return np.concatenate(P), np.concatenate(C), [(a, c, b) for a, b, c in F] + [(a + n, b + n, c + n) for a, b, c in F]
+
+
 # --- Cuong: cao 1 don vi theo Y, be ngang tinh bang met. ---
 def scape():
     rows, sides = 48, 28
@@ -140,8 +173,9 @@ def scape():
 
 
 # --- Nu: than bau duc, la bac trong ap sat, la bac ngoai cong nguoc, chop vang he ra. ---
-def bud():
-    rng = random.Random(11)
+def bud(closed=False):
+    # closed: dau hoa da tan, la bac khep lai quanh hat dang chin, long trang nho o chop.
+    rng = random.Random(12 if closed else 11)
     P, C, F = [], [], []
 
     def add(p, c, f):
@@ -152,10 +186,11 @@ def bud():
     def profile(h):  # ban kinh theo do cao 0..1
         return 0.0068 * np.sin(np.clip(0.16 + h * 0.80, 0, 1) * math.pi) ** 0.62
 
-    H = 0.0165
+    H = 0.0215 if closed else 0.0165
+    tip = (232, 226, 206) if closed else (228, 186, 30)
     h, a = np.meshgrid(np.linspace(0, 1, 16), np.linspace(0, 2 * math.pi, 24), indexing="ij")
     r = profile(h) * 0.93
-    add(np.stack([np.cos(a) * r, h * H, np.sin(a) * r], -1), mix((86, 112, 52), (228, 186, 30), smooth(0.80, 0.92, h)),
+    add(np.stack([np.cos(a) * r, h * H, np.sin(a) * r], -1), mix((86, 112, 52), tip, smooth(0.80, 0.92, h)),
         [(x, z, y) for x, y, z in grid_faces(16, 24)])
 
     def bract(yaw, length, width, inner):
@@ -184,6 +219,14 @@ def bud():
             col = mix(col, (118, 88, 90), 0.8 * smooth(0.7, 1, v))
         add(p, col, grid_faces(rows, cols))
 
+    if closed:  # tum long trang va canh kho sot lai
+        for k in range(46):
+            yaw, spread = rng.uniform(0, 6.28), rng.uniform(0.0, 0.0030)
+            base = np.array([math.cos(yaw) * spread * 0.6, H * 0.90, math.sin(yaw) * spread * 0.6])
+            end = np.array([math.cos(yaw) * spread * 1.5, H * rng.uniform(1.12, 1.30), math.sin(yaw) * spread * 1.5])
+            w = np.array([-math.sin(yaw), 0, math.cos(yaw)]) * 0.00022
+            c = (176, 132, 62) if k % 6 == 0 else (240, 238, 228)
+            add(np.array([base - w, base + w, end - w * 0.4, end + w * 0.4]), np.array([c] * 4, float), [(0, 2, 3), (0, 3, 1)])
     for k in range(17):
         bract(k / 17 * 2 * math.pi + rng.uniform(-0.08, 0.08), H * rng.uniform(0.90, 0.98), 0.0016, True)
     for k in range(13):
@@ -291,6 +334,16 @@ def main():
     write(os.path.join(out, "dandelion_stem.lmesh"), P, C, F, ao=0.45 + 0.55 * smooth(0, 0.15, P[:, 1]))
     P, C, F = bud()
     write(os.path.join(out, "dandelion_bud.lmesh"), P, C, F, ao=0.6 + 0.4 * smooth(0.0, 0.009, P[:, 1]))
+    P, C, F = bud(closed=True)
+    write(os.path.join(out, "dandelion_closed.lmesh"), P, C, F, ao=0.6 + 0.4 * smooth(0.0, 0.009, P[:, 1]))
+    P, C, F = young_leaf(2, 0.19, 0.0, 0.22, (150, 176, 84), (134, 164, 72))
+    write(os.path.join(out, "dandelion_cotyledon.lmesh"), P, C, F)
+    P, C, F = young_leaf(5, 0.165, 0.10, 0.34, (122, 156, 72), (104, 140, 60))
+    write(os.path.join(out, "dandelion_young_1.lmesh"), P, C, F)
+    P, C, F = young_leaf(9, 0.140, 0.34, 0.30, (112, 148, 64), (92, 128, 52))
+    write(os.path.join(out, "dandelion_young_2.lmesh"), P, C, F)
+    P, C, F = leaf(13, 4, 0.40)
+    write(os.path.join(out, "dandelion_young_3.lmesh"), P, C, F, ao=0.5 + 0.5 * smooth(0.0, 0.3, P[:, 2]))
     P, C, F = achene(30, 0.00022)
     write(os.path.join(out, "dandelion_seed.lmesh"), P, C, F)
     # Ban nhin xa: it soi, soi rong, de khong bi nhap nhay khi hat chi con vai pixel.

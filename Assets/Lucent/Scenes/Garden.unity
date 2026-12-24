@@ -14,10 +14,10 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 9
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_Fog: 1
+  m_FogColor: {r: 0.72, g: 0.83, b: 0.91, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.01
+  m_FogDensity: 0.0065
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 7ab34f454ba0e604799a511a1ba680e6, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -37,7 +37,7 @@ RenderSettings:
   m_ReflectionBounces: 1
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
-  m_Sun: {fileID: 0}
+  m_Sun: {fileID: 410087040}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -1326,8 +1326,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sun: {fileID: 410087040}
+  skyMaterial: {fileID: 2100000, guid: 7ab34f454ba0e604799a511a1ba680e6, type: 2}
   secondsPerDay: 240
   noonIntensity: 1.6
+  moonIntensity: 0.55
+  cloudCover: 0.45
 --- !u!4 &237766586
 Transform:
   m_ObjectHideFlags: 0
@@ -2627,21 +2630,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1bb6d5b7d2009ab4c944e42afeed4f6b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  leafMaterial: {fileID: 2100000, guid: b089de943baf9d24c8055bc26cbe1b0e, type: 2}
-  flowerMaterial: {fileID: 2100000, guid: 34de373b00a4d2040b8fb02eeb1ac51e, type: 2}
-  seedMaterial: {fileID: 2100000, guid: 9a196c53d56a8eb4189c59d145ce5050, type: 2}
-  puffMaterial: {fileID: 2100000, guid: 25bde582d31c36743bbe320e5edea502, type: 2}
   realFlowerMesh: {fileID: 4300000, guid: 7cfccf1f850cf214486e7e02ac2e84ed, type: 2}
+  realStemMesh: {fileID: 4300000, guid: 843a3cb53f000884e8e6c3c3ad77776a, type: 2}
+  realBudMesh: {fileID: 4300000, guid: 689a0963dc0f25f42955df02a27bf6f4, type: 2}
+  realClosedMesh: {fileID: 4300000, guid: aec7625f8f40c53498cc43ff46c4b77c, type: 2}
+  realReceptacleMesh: {fileID: 4300000, guid: b789fae18254b944cb722d90697349a5, type: 2}
+  realCotyledonMesh: {fileID: 4300000, guid: 5b0587b15baff3c42bf16a38d97e2ba3, type: 2}
+  realSeedMesh: {fileID: 4300000, guid: 009cc2cbc51c9d149b5b718842a0202d, type: 2}
+  realSeedFarMesh: {fileID: 4300000, guid: 0bafd10d5e74c314bbf49b034cd9f94e, type: 2}
+  realYoungLeafMeshes:
+  - {fileID: 4300000, guid: 575c4af05da13be42bda39f8b1f7bb51, type: 2}
+  - {fileID: 4300000, guid: f5d74c34cfa78f7408e9a35c3885298d, type: 2}
+  - {fileID: 4300000, guid: d2686b60853438b47ace4529026fef52, type: 2}
   realLeafMeshes:
   - {fileID: 4300000, guid: e0764fe3f38e36549b388e61e1bbc2a8, type: 2}
   - {fileID: 4300000, guid: 7471b79fbd5f3cd44936ebe6dd7d849b, type: 2}
   - {fileID: 4300000, guid: 31c34317cc3d6c94b814be15c42bd909, type: 2}
   - {fileID: 4300000, guid: bd167cd50c295314fbc5841222bf4e99, type: 2}
-  realStemMesh: {fileID: 4300000, guid: 843a3cb53f000884e8e6c3c3ad77776a, type: 2}
-  realBudMesh: {fileID: 4300000, guid: 689a0963dc0f25f42955df02a27bf6f4, type: 2}
-  realReceptacleMesh: {fileID: 4300000, guid: b789fae18254b944cb722d90697349a5, type: 2}
-  realSeedMesh: {fileID: 4300000, guid: 009cc2cbc51c9d149b5b718842a0202d, type: 2}
-  realSeedFarMesh: {fileID: 4300000, guid: 0bafd10d5e74c314bbf49b034cd9f94e, type: 2}
   realFlowerMaterial: {fileID: 2100000, guid: e38f99e180016d64488bd04a75484feb, type: 2}
   realPlantMaterial: {fileID: 2100000, guid: 56739591c8c0bf34f82c16bebdeaf7bc, type: 2}
   realSeedMaterial: {fileID: 2100000, guid: 417924e1d535727418b7c0c373d7b7b9, type: 2}
@@ -9408,7 +9413,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6d91ec6094ac264782454b8ac140062, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  seedMaterial: {fileID: 2100000, guid: 25bde582d31c36743bbe320e5edea502, type: 2}
 --- !u!4 &1919894372
 Transform:
   m_ObjectHideFlags: 0

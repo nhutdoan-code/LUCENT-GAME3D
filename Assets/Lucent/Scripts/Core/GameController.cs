@@ -46,8 +46,8 @@ namespace Lucent
 
             float dt = Time.deltaTime;
             GrowthStage before = Plant.Stage;
-            day.Tick(dt);
             Wind.Tick(dt);
+            day.Tick(dt, Wind.Yaw);
             Plant.Tick(dt, day.Sunlight);
             if (Plant.Stage != before) OnStageChanged();
 

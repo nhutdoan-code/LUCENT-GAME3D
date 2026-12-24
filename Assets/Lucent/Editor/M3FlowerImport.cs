@@ -14,6 +14,7 @@ namespace Lucent.EditorTools
     {
         private const string SourceFolder = "SourceArt/Export/";
         private const int LeafVariants = 4;
+        private const int YoungVariants = 3;
         private const string Folder = "Assets/Lucent/Art/Dandelion";
 
         [MenuItem("Lucent/M3 - Đưa cây thật vào game")]
@@ -36,9 +37,18 @@ namespace Lucent.EditorTools
             Mesh receptacle = Import("dandelion_receptacle", "Receptacle");
             Mesh seed = Import("dandelion_seed", "Seed");
             Mesh seedFar = Import("dandelion_seed_far", "SeedFar");
+            Mesh closed = Import("dandelion_closed", "ClosedHead");
+            Mesh cotyledon = Import("dandelion_cotyledon", "Cotyledon");
+            Mesh[] young = new Mesh[YoungVariants];
             Mesh[] leaves = new Mesh[LeafVariants];
             bool complete = flower != null && stem != null && bud != null
-                            && receptacle != null && seed != null && seedFar != null;
+                            && receptacle != null && seed != null && seedFar != null
+                            && closed != null && cotyledon != null;
+            for (int i = 0; i < YoungVariants; i++)
+            {
+                young[i] = Import("dandelion_young_" + (i + 1), "YoungLeaf_" + (i + 1));
+                complete &= young[i] != null;
+            }
             for (int i = 0; i < LeafVariants; i++)
             {
                 leaves[i] = Import("dandelion_leaf_" + (i + 1), "Leaf_" + (i + 1));
@@ -53,6 +63,9 @@ namespace Lucent.EditorTools
             view.realReceptacleMesh = receptacle;
             view.realSeedMesh = seed;
             view.realSeedFarMesh = seedFar;
+            view.realClosedMesh = closed;
+            view.realCotyledonMesh = cotyledon;
+            view.realYoungLeafMeshes = young;
             view.realFlowerMaterial = GetMaterial(shader, "M_Flower", 0.55f, 0.15f);
             view.realPlantMaterial = GetMaterial(shader, "M_Plant", 0.40f, 0.30f);
             view.realSeedMaterial = GetMaterial(shader, "M_Seed", 0.85f, 0.05f);

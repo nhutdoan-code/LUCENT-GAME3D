@@ -50,7 +50,8 @@ namespace Lucent
 
             Fill(new Rect(Margin, Margin, PanelWidth, PanelHeight), new Color(0f, 0f, 0f, 0.6f));
 
-            GUI.Label(new Rect(x, y, width, 24f), (game.Plant.IsFading ? "Hạt đã bay" : StageName(game.Plant.Stage)) + "  (đời " + s.generation + ")", title);
+            bool settingSeed = game.Plant.Growth >= 4.5f && !game.Plant.ReadyToRelease && !game.Plant.IsFading;
+            GUI.Label(new Rect(x, y, width, 24f), (settingSeed ? "Hoa khép, đang kết hạt" : game.Plant.IsFading ? "Hạt đã bay" : StageName(game.Plant.Stage)) + "  (đời " + s.generation + ")", title);
             y += 26f;
             string growth = game.Plant.IsFading ? "Cây tàn dần" : game.Plant.ReadyToRelease ? "Sẵn sàng thả hạt" : "Lớn lên";
             float amount = game.Plant.IsFading ? 1f - game.Plant.FadeAmount : game.Plant.ReadyToRelease ? 1f : s.progress;

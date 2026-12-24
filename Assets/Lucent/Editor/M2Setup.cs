@@ -34,13 +34,12 @@ namespace Lucent.EditorTools
                 return;
             }
 
-            Material leaf = Load("BO_La"), flower = Load("BO_HoaVang"), soil = Load("BO_Dat"), wood = Load("BO_Go");
-            if (leaf == null || flower == null || soil == null || wood == null)
+            Material leaf = Load("BO_La"), flower = Load("BO_HoaVang"), wood = Load("BO_Go");
+            if (leaf == null || flower == null || wood == null)
             {
                 Warn("Thiếu vật liệu khối thô. Hãy chạy lại menu M1.");
                 return;
             }
-            Material white = LoadOrCreateWhite();
 
             GameObject old = GameObject.Find(RootName);
             if (old != null) Object.DestroyImmediate(old);
@@ -51,10 +50,6 @@ namespace Lucent.EditorTools
             GameObject plant = Child(root.transform, "BoCongAnh");
             plant.transform.position = planter.TransformPoint(new Vector3(0f, 0.765f, 0f));
             DandelionView view = plant.AddComponent<DandelionView>();
-            view.leafMaterial = leaf;
-            view.flowerMaterial = flower;
-            view.seedMaterial = wood;
-            view.puffMaterial = white;
 
             GameObject clickArea = Child(root.transform, "VungBamVaoCay");
             clickArea.transform.position = planter.position;
@@ -63,7 +58,6 @@ namespace Lucent.EditorTools
             box.size = new Vector3(1.2f, 1.24f, 0.7f);
 
             SeedFlight flight = Child(root.transform, "HatBay").AddComponent<SeedFlight>();
-            flight.seedMaterial = white;
 
             DayCycle day = Child(root.transform, "NgayDem").AddComponent<DayCycle>();
             day.sun = sun;
@@ -85,7 +79,7 @@ namespace Lucent.EditorTools
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("Lucent M2: đã gắn vòng chơi và lưu scene Garden.");
+            Debug.Log("Lucent M2: đã gắn vòng chơi. Chạy tiếp menu M3 và M4.1 để gắn lại cây và bầu trời.");
         }
 
         private static SeedZone SetupZone(Transform zone, string displayName, Material leaf, Material flower)
@@ -129,17 +123,6 @@ namespace Lucent.EditorTools
         private static Material Load(string name)
         {
             return AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/" + name + ".mat");
-        }
-
-        private static Material LoadOrCreateWhite()
-        {
-            Material m = Load("BO_HatTrang");
-            if (m != null) return m;
-            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            m.SetColor("_BaseColor", new Color(0.93f, 0.93f, 0.90f));
-            m.SetFloat("_Smoothness", 0.1f);
-            AssetDatabase.CreateAsset(m, MaterialFolder + "/BO_HatTrang.mat");
-            return m;
         }
 
         private static GameObject Child(Transform parent, string name)
