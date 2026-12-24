@@ -1,0 +1,109 @@
+# LUCENT (project mới)
+
+Lập ngày 2026-12-24. File này là nguồn quy định duy nhất của project mới.
+Tài liệu của project cũ chỉ để tham khảo, không có hiệu lực ở đây.
+Trả lời người dùng bằng tiếng Việt, dễ hiểu cho người mới, ghi rõ đường dẫn file.
+
+## 1. Game là gì
+
+Game 3D bán chân thực, nhịp chậm. Người chơi đứng trong một khu vườn miền quê
+châu Âu, chăm một cây bồ công anh từ hạt đến khi hạt bay đi, rồi dùng những hạt đó
+để làm vùng đất xung quanh sống lại.
+
+### Đã chốt với người dùng
+- Nền tảng: PC Windows.
+- Người chơi đứng tại chỗ, xoay nhìn 360 độ. Không đi bộ.
+- Lối chơi: chăm cây, ngắm cảnh thư giãn, thả hạt theo gió, sưu tầm thực vật.
+- Chỉ mang một thứ từ project cũ: bông hoa vàng đã duyệt.
+
+### Mặc định, đổi được nếu người dùng muốn
+- Unity 2022.3 LTS + URP, C#. Không tự nâng phiên bản.
+- Các vùng đất mới đều nhìn thấy từ chỗ đứng, không có cảnh riêng để đi tới.
+- Một ngôi nhà nhỏ khung gỗ kiểu nông thôn, chỉ có bên ngoài, không có nội thất.
+- Mục tiêu: 60 FPS ở 1920x1080 trên máy của người dùng
+  (tài liệu cũ ghi RTX 3050 4 GB VRAM, 16 GB RAM; cần kiểm tra lại).
+
+## 2. Vòng chơi
+
+1. Chăm cây: tưới nước, để ý nắng và thời tiết.
+2. Cây lớn qua 6 giai đoạn:
+   hạt -> cây con -> cụm lá -> nụ -> hoa vàng -> cầu hạt trắng.
+3. Chờ gió thuận, chọn lúc thả hạt.
+4. Hạt bay theo hướng gió, rơi xuống một vùng đất trống trong tầm nhìn.
+5. Vùng đó xanh lại và xuất hiện loài cây mới, được ghi vào sổ sưu tầm.
+6. Gieo lại một hạt trong vườn và bắt đầu vòng tiếp theo.
+
+Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phục.
+
+## 3. Phạm vi bản đầu tiên
+
+| Có | Chưa làm |
+|---|---|
+| 1 khu vườn, 1 ngôi nhà, hàng rào | Nội thất, đi bộ |
+| 1 cây bồ công anh, 6 giai đoạn | Nhiều cây chính cùng lúc |
+| Chỉ số: nước, nắng, sức khỏe | Nhiệm vụ, tiền tệ, cửa hàng |
+| Nắng, mưa, gió đổi hướng | Tuyết, bão, cầu vồng, dự báo |
+| Ngày và đêm | Bốn mùa |
+| 2 vùng đất để gieo hạt | Rừng và núi chi tiết |
+| 3 loài trong sổ sưu tầm | Backend, tài khoản, chơi mạng |
+| Lưu game trên máy | Bản Android |
+
+Ý tưởng mới ghi vào Docs/Y_TUONG_SAU.md, không làm ngay.
+
+## 4. Các mốc
+
+Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, chờ người dùng duyệt.
+
+| Mốc | Làm gì | Đạt khi |
+|---|---|---|
+| M0 | Khung project, Git, scene trống | Mở và bấm Play không có lỗi |
+| M1 | Vườn bằng khối thô, camera xoay 360 độ | Người dùng ưng bố cục khi nhìn quanh |
+| M2 | Trọn vòng chơi bằng hình khối tạm | Chơi được từ hạt đến gieo hạt, có lưu game |
+| M3 | Bồ công anh thật, cả 6 giai đoạn | Đẹp trong camera và ánh sáng của game |
+| M4 | Nhà, hàng rào, đất, cỏ, ánh sáng, thời tiết | Đạt 60 FPS, người dùng duyệt ảnh trong game |
+| M5 | 2 vùng gieo hạt, 3 loài, sổ sưu tầm | Hoàn thành được cả hai vùng |
+| M6 | Âm thanh, menu, bản Windows | File .exe chạy ngoài Unity |
+
+## 5. Quy tắc
+
+### Tránh lặp lại sự lộn xộn cũ
+- Mỗi lúc chỉ một phiên Claude Code làm việc trên repo.
+- Mỗi lúc chỉ một mốc. Không bắt đầu mốc sau khi mốc trước chưa được duyệt.
+- Mỗi tài sản 3D phải vào Unity ngay trong mốc tạo ra nó.
+  Nghiệm thu bằng ảnh chụp trong game, không chỉ bằng ảnh render Blender.
+- Sau 2 lần sửa mà một tài sản vẫn chưa đạt thì dừng và đề xuất cách khác.
+- Chỉ có 3 tài liệu: CLAUDE.md, Docs/TIEN_DO.md, Docs/Y_TUONG_SAU.md.
+  Không tạo thêm báo cáo hay kế hoạch riêng.
+- Script Blender đặt trong Tools/Blender/. Không tạo thư mục scratch.
+
+### Hình ảnh
+- Bán chân thực: đúng hình dáng thực vật, vật liệu và ánh sáng tự nhiên.
+- Tránh: hoa lá đều tăm tắp, gân lá kẻ sọc song song, lá xếp tròn như sao biển,
+  màu quá bão hòa, phát sáng quá mức.
+- Dựng theo ảnh thật. Ghi nguồn, tác giả và giấy phép của ảnh tham khảo.
+
+### Bông hoa đã duyệt
+- Tên file: Dandelion_Cluster_v8_FullFlower_Rev1.blend
+- Sao chép sang project mới, so mã SHA-256 để chắc chắn bản sao giống bản gốc.
+- Giữ bản sao gốc nguyên vẹn. Tối ưu lưới và LOD làm trên một file khác.
+- Thân, lá, nụ và cầu hạt dựng mới.
+
+### An toàn
+- Không sửa, xóa hay di chuyển bất cứ thứ gì trong project cũ.
+- Commit trước khi thay đổi lớn. Không xóa thay đổi chưa commit.
+- Không nói "đã xong" nếu chưa chạy thử. Ghi rõ: đã làm, đã kiểm tra, chưa kiểm tra.
+- Render Blender lần lượt, không song song.
+
+## 6. Thư mục
+
+```text
+Assets/Lucent/
+  Art/        model, texture, material
+  Prefabs/
+  Scenes/     Garden.unity
+  Scripts/    Core, Plant, Weather, Camera, Seeds, Collection, UI, Save
+  Tests/
+Docs/         TIEN_DO.md, Y_TUONG_SAU.md
+SourceArt/    file .blend
+Tools/Blender/
+```
