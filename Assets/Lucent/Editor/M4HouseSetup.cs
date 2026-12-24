@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -5,39 +8,16 @@ using UnityEngine.Rendering;
 
 namespace Lucent.EditorTools
 {
-    /// <summary>M4 bước 3: nhà, hàng rào, cây to và rừng xa. Menu: Lucent > M4.3. Chạy lại được.</summary>
+    /// <summary>M4 bước 3: nhà gỗ, hàng rào và rừng Bắc Âu quanh vườn. Menu: Lucent > M4.3. Chạy lại được.</summary>
     public static class M4HouseSetup
     {
         private const string Source = "SourceArt/Export/";
         private const string Folder = "Assets/Lucent/Art/Environment";
         private const string RootName = "NhaVaCay";
 
-        private struct TreeSpot
-        {
-            public int kind;
-            public float x, z, scale, yaw;
-            public TreeSpot(int kind, float x, float z, float scale, float yaw)
-            {
-                this.kind = kind; this.x = x; this.z = z; this.scale = scale; this.yaw = yaw;
-            }
-        }
+        private const string TreeList = Source + "env_trees.txt";
 
-        // Loại 0: cây táo trong vườn. Loại 1 và 2: hai dáng cây đoạn ngoài hàng rào.
-        private static readonly string[] TreeFiles = { "env_tree_apple", "env_tree_linden_1", "env_tree_linden_2" };
-        private static readonly TreeSpot[] Trees =
-        {
-            new TreeSpot(0, 6.3f, 3f, 1f, 40f),
-            new TreeSpot(1, -13f, 3f, 0.88f, 10f),
-            new TreeSpot(2, -12f, -9f, 1f, 80f),
-            new TreeSpot(2, 13f, -5f, 0.94f, 200f),
-            new TreeSpot(1, 8f, -14f, 1.06f, 150f),
-            new TreeSpot(2, 25f, 13f, 1.12f, 300f),
-            new TreeSpot(1, -3f, 34f, 1.12f, 60f),
-            new TreeSpot(2, 2f, 38f, 0.94f, 120f),
-            new TreeSpot(1, -32f, 16f, 1.12f, 220f)
-        };
-
-        [MenuItem("Lucent/M4.3 - Nhà, hàng rào và cây to")]
+        [MenuItem("Lucent/M4.3 - Nhà gỗ và rừng Bắc Âu")]
         public static void Build()
         {
             if (EditorApplication.isPlaying) { Warn("Hãy tắt Play trước."); return; }
@@ -52,15 +32,14 @@ namespace Lucent.EditorTools
             if (solid == null || leafy == null || glassShader == null) { Warn("Không tìm thấy shader của nhà hoặc cây."); return; }
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Lucent/Art", "Environment");
 
-            Mesh house = Load("env_house"), glass = Load("env_house_glass"), fence = Load("env_fence"), forest = Load("env_far_forest");
-            Mesh[] trees = new Mesh[TreeFiles.Length];
-            bool complete = house != null && glass != null && fence != null && forest != null;
-            for (int i = 0; i < trees.Length; i++)
+            Mesh house = Load("env_house"), glass = Load("env_house_glass"), fence = Load("env_fence");
+            Mesh floor = Load("env_forest_floor"), undergrowth = Load("env_undergrowth"), hills = Load("env_far_forest");
+            if (house == null || glass == null || fence == null || floor == null || undergrowth == null || hills == null
+                || !File.Exists(TreeList))
             {
-                trees[i] = Load(TreeFiles[i]);
-                complete &= trees[i] != null;
+                Warn("Thiếu file trong " + Source + ". Xem Console để biết file nào.");
+                return;
             }
-            if (!complete) { Warn("Thiếu file trong " + Source + ". Xem Console để biết file nào."); return; }
 
             Material houseMaterial = GetMaterial(solid, "M_House");
             houseMaterial.SetFloat("_Grain", 14f);
@@ -72,11 +51,16 @@ namespace Lucent.EditorTools
             fenceMaterial.SetFloat("_GrainDistance", 20f);
             fenceMaterial.SetFloat("_GrainAmount", 0.7f);
             fenceMaterial.SetFloat("_Bump", 0.35f);
+            Material floorMaterial = GetMaterial(solid, "M_ForestFloor");
+            floorMaterial.SetFloat("_Grain", 9f);
+            floorMaterial.SetFloat("_GrainDistance", 30f);
+            floorMaterial.SetFloat("_GrainAmount", 0.9f);
+            floorMaterial.SetFloat("_Bump", 0.4f);
             Material treeMaterial = GetMaterial(leafy, "M_Tree");
             Material forestMaterial = GetMaterial(leafy, "M_FarForest");
             forestMaterial.SetFloat("_Sway", 0f);
             Material glassMaterial = GetMaterial(glassShader, "M_WindowGlass");
-            foreach (Material m in new[] { houseMaterial, fenceMaterial, treeMaterial, forestMaterial, glassMaterial })
+            foreach (Material m in new[] { houseMaterial, fenceMaterial, floorMaterial, treeMaterial, forestMaterial, glassMaterial })
                 EditorUtility.SetDirty(m);
 
             foreach (string name in new[] { "Nha", "HangRao", "Cay" })
@@ -92,20 +76,43 @@ namespace Lucent.EditorTools
             Part(root, "Nha", house, houseMaterial, true);
             Part(root, "KinhCuaSo", glass, glassMaterial, false);
             Part(root, "HangRao", fence, fenceMaterial, true);
-            Part(root, "RungXa", forest, forestMaterial, false);
-            foreach (TreeSpot spot in Trees)
-            {
-                Transform t = Part(root, "Cay", trees[spot.kind], treeMaterial, true);
-                t.localPosition = new Vector3(spot.x, 0f, spot.z);
-                t.localRotation = Quaternion.Euler(0f, spot.yaw, 0f);
-                t.localScale = Vector3.one * spot.scale;
-            }
+            Part(root, "NenRung", floor, floorMaterial, false);
+            Part(root, "DuongXiVaBuiThap", undergrowth, treeMaterial, false);
+            Part(root, "RungTrenDoiXa", hills, forestMaterial, false);
+            int count = PlantForest(root, treeMaterial);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("Lucent M4.3: đã gắn nhà, hàng rào, cây to và rừng xa.");
+            Debug.Log("Lucent M4.3: đã gắn nhà gỗ, hàng rào và rừng " + count + " cây.");
         }
+
+        // Mỗi dòng: tên model, x, z, tỉ lệ, góc xoay. Đuôi _0, _1, _2 của tên là mức chi tiết gần, vừa, xa.
+        private static int PlantForest(Transform root, Material material)
+        {
+            Transform forest = new GameObject("Rung").transform;
+            forest.SetParent(root, false);
+            Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
+            int count = 0;
+            foreach (string line in File.ReadAllLines(TreeList))
+            {
+                string[] p = line.Split(' ');
+                if (p.Length != 5) continue;
+                Mesh mesh;
+                if (!meshes.TryGetValue(p[0], out mesh)) meshes[p[0]] = mesh = Load(p[0]);
+                if (mesh == null) continue;
+
+                bool castShadow = !p[0].EndsWith("_2");
+                Transform t = Part(forest, p[0], mesh, material, castShadow);
+                t.localPosition = new Vector3(Number(p[1]), 0f, Number(p[2]));
+                t.localScale = Vector3.one * Number(p[3]);
+                t.localRotation = Quaternion.Euler(0f, Number(p[4]), 0f);
+                count++;
+            }
+            return count;
+        }
+
+        private static float Number(string text) { return float.Parse(text, CultureInfo.InvariantCulture); }
 
         private static Mesh Load(string file)
         {

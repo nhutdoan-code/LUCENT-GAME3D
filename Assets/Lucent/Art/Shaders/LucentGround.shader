@@ -120,7 +120,7 @@ Shader "Lucent/Ground"
 
                 float width = 0.60 + 0.20 * (Noise(p * 1.7) - 0.5);
                 float fromPath = abs(i.positionWS.x - PathCenter(i.positionWS.z));
-                float onPath = (1.0 - smoothstep(width - 0.08, width + 0.16, fromPath)) * step(-8.0, i.positionWS.z) * _PathAmount;
+                float onPath = (1.0 - smoothstep(width - 0.08, width + 0.16, fromPath)) * step(-7.2, i.positionWS.z) * _PathAmount;
                 float pebble = smoothstep(0.72, 0.80, Noise(p * 26.0)) * detail;
                 half3 pathColor = _PathColor.rgb * (0.78 + 0.44 * fine) + pebble * 0.07;
                 albedo = lerp(albedo, pathColor, onPath);

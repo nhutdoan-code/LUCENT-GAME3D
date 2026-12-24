@@ -119,11 +119,14 @@ namespace Lucent
                 if (random.NextDouble() > chance) return true;
             }
 
-            // Nhà.
-            if (x > -5.02f && x < 1.02f && z > -13.02f && z < -7.98f) return true;
+            // Nhà chính cùng hiên, và cánh bên trái.
+            if (x > -5.7f && x < 2.5f && z > -17.7f && z < -7.2f) return true;
+            if (x > -9.8f && x < -5.4f && z > -15.7f && z < -10.3f) return true;
+            // Dưới tán rừng cỏ mọc rất thưa.
+            if (!ForestClearing.Contains(x, z) && random.NextDouble() > 0.05) return true;
 
             // Lối đi, mép không thẳng và cỏ thưa dần về phía mép.
-            if (z > -8f)
+            if (z > -7.2f)
             {
                 float edge = 0.52f + 0.16f * Noise(x * 1.7f, z * 1.7f);
                 float d = Math.Abs(x - PathCenter(z)) - edge;
@@ -139,13 +142,13 @@ namespace Lucent
         private float BladeHeight(float x, float z, float r)
         {
             // Trong vườn cỏ được cắt, ngoài hàng rào mọc cao và lộn xộn hơn.
-            bool inGarden = Math.Abs(x) < 9f && z > -8f && z < 10f;
+            bool inGarden = Math.Abs(x) < 9f && z > -10f && z < 10f;
             float patch = Noise(x * 0.55f, z * 0.55f);
             float h = inGarden
                 ? Range(0.022f, 0.048f) + 0.030f * patch
                 : Range(0.06f, 0.13f) + 0.08f * patch;
             // Cỏ sát hàng rào không bị cắt tới.
-            float toFence = Math.Min(9f - Math.Abs(x), Math.Min(10f - z, z + 8f));
+            float toFence = Math.Min(9f - Math.Abs(x), Math.Min(10f - z, z + 10f));
             if (inGarden && toFence < 0.3f) h *= 1.9f;
             return h;
         }

@@ -112,10 +112,10 @@ namespace Lucent
             float day = Mathf.Clamp01(TimeOfDay / DayShare);
             float night = Mathf.Clamp01((TimeOfDay - DayShare) / (1f - DayShare));
 
-            // Mặt trời mọc bên phải, đi qua sau lưng người chơi, lặn bên trái:
-            // mặt trước của cây luôn được chiếu sáng.
+            // Mặt trời mọc ở phía trước bên phải nên buổi sáng chiếu thẳng vào mặt nhà,
+            // trưa đi qua sau lưng người chơi, chiều lặn phía sau bên trái.
             float sunHeight = 56f * Mathf.Sin(Mathf.PI * day) - 1f;
-            Vector3 toSun = Direction(Mathf.Cos(Mathf.PI * day), -0.15f - 0.55f * Mathf.Sin(Mathf.PI * day), sunHeight);
+            Vector3 toSun = Direction(Mathf.Cos(Mathf.PI * day), 0.55f * Mathf.Cos(Mathf.PI * day) - 0.55f * Mathf.Sin(Mathf.PI * day), sunHeight);
             // Mặt trăng đi qua phía trước vườn, trên hai gò đất.
             float moonHeight = 17f + 15f * Mathf.Sin(Mathf.PI * night);
             Vector3 toMoon = Direction(Mathf.Cos(Mathf.PI * night) * 0.75f, 0.8f, moonHeight);

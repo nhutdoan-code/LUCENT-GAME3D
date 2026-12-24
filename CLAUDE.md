@@ -6,20 +6,22 @@ Trả lời người dùng bằng tiếng Việt, dễ hiểu cho người mới
 
 ## 1. Game là gì
 
-Game 3D bán chân thực, nhịp chậm. Người chơi đứng trong một khu vườn miền quê
-châu Âu, chăm một cây bồ công anh từ hạt đến khi hạt bay đi, rồi dùng những hạt đó
+Game 3D bán chân thực, nhịp chậm. Người chơi ngồi trong khu vườn của một ngôi nhà gỗ
+giữa rừng Bắc Âu, chăm một cây bồ công anh từ hạt đến khi hạt bay đi, rồi dùng những hạt đó
 để làm vùng đất xung quanh sống lại.
 
 ### Đã chốt với người dùng
 - Nền tảng: PC Windows.
-- Người chơi đứng tại chỗ, xoay nhìn 360 độ. Không đi bộ.
+- Người chơi ở một chỗ (ngồi trên cỏ, tầm mắt 0,95 m), xoay nhìn 360 độ. Không đi bộ.
+- Bối cảnh Bắc Âu: nhà gỗ tròn, rừng vân sam, thông và bạch dương bao quanh nhà và vườn.
+- Bồ công anh mọc trên ụ đất thấp, ít cỏ, sỏi đá đủ cỡ xung quanh nhưng nhỏ hơn cây.
 - Lối chơi: chăm cây, ngắm cảnh thư giãn, thả hạt theo gió, sưu tầm thực vật.
 - Chỉ mang một thứ từ project cũ: bông hoa vàng đã duyệt.
 
 ### Mặc định, đổi được nếu người dùng muốn
 - Unity 2022.3 LTS + URP, C#. Không tự nâng phiên bản.
 - Các vùng đất mới đều nhìn thấy từ chỗ đứng, không có cảnh riêng để đi tới.
-- Một ngôi nhà nhỏ khung gỗ kiểu nông thôn, chỉ có bên ngoài, không có nội thất.
+- Nhà gỗ chỉ có bên ngoài, không có nội thất.
 - Mục tiêu: 60 FPS ở 1920x1080 trên máy của người dùng
   (tài liệu cũ ghi RTX 3050 4 GB VRAM, 16 GB RAM; cần kiểm tra lại).
 
@@ -44,7 +46,7 @@ Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phụ
 | Chỉ số: nước, nắng, sức khỏe | Nhiệm vụ, tiền tệ, cửa hàng |
 | Nắng, mưa, gió đổi hướng | Tuyết, bão, cầu vồng, dự báo |
 | Ngày và đêm | Bốn mùa |
-| 2 vùng đất để gieo hạt | Rừng và núi chi tiết |
+| 2 vùng đất để gieo hạt, rừng bao quanh | Đi vào trong rừng |
 | 3 loài trong sổ sưu tầm | Backend, tài khoản, chơi mạng |
 | Lưu game trên máy | Bản Android |
 
