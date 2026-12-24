@@ -1,10 +1,13 @@
-// Đá: màu lấy từ đỉnh, thêm hạt sần và đốm nhỏ tính theo tọa độ thế giới.
+// Đá, gỗ, vữa, ngói: màu lấy từ đỉnh, thêm hạt sần và đốm nhỏ tính theo tọa độ thế giới.
 Shader "Lucent/Stone"
 {
     Properties
     {
         _BaseColor ("Tint", Color) = (1, 1, 1, 1)
         _Bump ("Do san", Range(0, 1)) = 0.5
+        _Grain ("Do min cua hat", Float) = 110
+        _GrainDistance ("Thay hat trong khoang (m)", Float) = 4
+        _GrainAmount ("Do dam cua hat", Range(0, 1)) = 1
     }
 
     SubShader
@@ -17,6 +20,9 @@ Shader "Lucent/Stone"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
             half _Bump;
+            float _Grain;
+            float _GrainDistance;
+            half _GrainAmount;
         CBUFFER_END
         ENDHLSL
 
@@ -83,14 +89,14 @@ Shader "Lucent/Stone"
                 // Chiếu hoa văn theo hướng mặt đá quay về nhiều nhất.
                 float3 w = abs(n);
                 float2 p = w.y > w.x && w.y > w.z ? i.positionWS.xz : (w.x > w.z ? i.positionWS.zy : i.positionWS.xy);
-                float close = saturate(1.0 - length(i.positionWS - _WorldSpaceCameraPos) / 4.0);
+                float close = saturate(1.0 - length(i.positionWS - _WorldSpaceCameraPos) / _GrainDistance) * _GrainAmount;
 
-                float grain = Fractal(p * 110.0);
-                float speck = Noise(p * 620.0);
+                float grain = Fractal(p * _Grain);
+                float speck = Noise(p * _Grain * 5.6);
                 half3 albedo = i.color.rgb * _BaseColor.rgb * lerp(1.0, (0.76 + 0.48 * grain) * (0.86 + 0.28 * speck), close);
 
-                float2 e = float2(0.0014, 0);
-                float2 slope = float2(Fractal((p + e.xy) * 110.0) - grain, Fractal((p + e.yx) * 110.0) - grain);
+                float2 e = float2(0.15 / _Grain, 0);
+                float2 slope = float2(Fractal((p + e.xy) * _Grain) - grain, Fractal((p + e.yx) * _Grain) - grain);
                 n = normalize(n - (slope.x * float3(1, 0, 0.3) + slope.y * float3(0.3, 0, 1)) * _Bump * 1.6 * close);
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));

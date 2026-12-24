@@ -2,7 +2,6 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Lucent.EditorTools
 {
@@ -81,15 +80,7 @@ namespace Lucent.EditorTools
             string source = SourceFolder + fileName + ".lmesh";
             if (!File.Exists(source)) { Debug.LogError("Lucent M3: thiếu file " + source); return null; }
 
-            string assetPath = Folder + "/" + assetName + ".asset";
-            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
-            bool isNew = mesh == null;
-            if (isNew) mesh = new Mesh();
-            if (!Read(source, mesh)) { Debug.LogError("Lucent M3: sai định dạng " + source); return null; }
-            mesh.name = assetName;
-            if (isNew) AssetDatabase.CreateAsset(mesh, assetPath);
-            EditorUtility.SetDirty(mesh);
-            return mesh;
+            return LMeshImporter.Import(source, Folder + "/" + assetName + ".asset");
         }
 
         private static Material GetMaterial(Shader shader, string name, float translucency, float gloss)
@@ -102,46 +93,6 @@ namespace Lucent.EditorTools
             material.SetFloat("_Gloss", gloss);
             AssetDatabase.CreateAsset(material, assetPath);
             return material;
-        }
-
-        private static bool Read(string source, Mesh mesh)
-        {
-            using (BinaryReader r = new BinaryReader(File.OpenRead(source)))
-            {
-                string magic = new string(r.ReadChars(4));
-                int version = r.ReadInt32();
-                if (magic != "LMSH" || version != 1) return false;
-
-                int vertexCount = r.ReadInt32();
-                int indexCount = r.ReadInt32();
-                Vector3[] vertices = ReadVectors(r, vertexCount);
-                Vector3[] normals = ReadVectors(r, vertexCount);
-                Color32[] colors = new Color32[vertexCount];
-                for (int i = 0; i < vertexCount; i++)
-                    colors[i] = new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte());
-                int[] indices = new int[indexCount];
-                for (int i = 0; i < indexCount; i++) indices[i] = r.ReadInt32();
-
-                mesh.Clear();
-                mesh.indexFormat = IndexFormat.UInt32;
-                mesh.vertices = vertices;
-                mesh.normals = normals;
-                mesh.colors32 = colors;
-                mesh.triangles = indices;
-                mesh.RecalculateBounds();
-                // Khi khép, cánh dựng đứng lên cao hơn khung bao ban đầu.
-                Bounds b = mesh.bounds;
-                b.Expand(0.03f);
-                mesh.bounds = b;
-                return true;
-            }
-        }
-
-        private static Vector3[] ReadVectors(BinaryReader r, int count)
-        {
-            Vector3[] a = new Vector3[count];
-            for (int i = 0; i < count; i++) a[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-            return a;
         }
 
         private static void Warn(string text) { EditorUtility.DisplayDialog("Lucent", text, "OK"); }

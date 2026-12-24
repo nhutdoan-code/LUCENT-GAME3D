@@ -32,6 +32,8 @@ namespace Lucent
         private static readonly int CloudCoverId = Shader.PropertyToID("_CloudCover");
         private static readonly int CloudOffsetId = Shader.PropertyToID("_CloudOffset");
 
+        private static readonly int LampId = Shader.PropertyToID("_LucentLamp");
+
         private struct Palette
         {
             public Color zenith, horizon, cloud, skyLight, sideLight, groundLight;
@@ -126,6 +128,10 @@ namespace Lucent
             sun.transform.rotation = Quaternion.LookRotation(IsNight ? -toMoon : -toSun);
             sun.intensity = IsNight ? moonIntensity * nightAmount : noonIntensity * Step(0f, 16f, sunHeight);
             sun.color = IsNight ? new Color(0.62f, 0.74f, 1f) : sunColor;
+
+            // Đèn trong nhà bật lúc trời nhá nhem, tắt khi mặt trời lên.
+            float lamp = IsNight ? 1f - Step(0.93f, 1f, night) : 1f - Step(4f, 9f, sunHeight);
+            Shader.SetGlobalFloat(LampId, IsNight || day > 0.5f ? lamp : 0f);
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = p.skyLight;
