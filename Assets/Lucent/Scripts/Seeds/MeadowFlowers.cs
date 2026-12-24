@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lucent
+{
+    [Serializable]
+    public struct MeadowFlower
+    {
+        public float x, z;
+        public float age; // giây; âm nghĩa là hạt còn đang bay tới
+    }
+
+    /// <summary>Những cây bồ công anh mới mọc lên ở nơi hạt rơi xuống, làm khu vườn nở vàng dần.</summary>
+    public class MeadowFlowers : MonoBehaviour
+    {
+        private const int Capacity = 240;
+        private const float GrowSeconds = 75f;
+        private const float MinSpacing = 0.32f;
+
+        [Header("Do menu Lucent > M4.3 gán")]
+        public Mesh flowerMesh;
+        public Material flowerMaterial;
+
+        private readonly List<MeadowFlower> flowers = new List<MeadowFlower>();
+        private readonly List<Transform> bodies = new List<Transform>();
+
+        /// <summary>Số cây đã nhú lên khỏi mặt đất.</summary>
+        public int Count { get; private set; }
+
+        public MeadowFlower[] Snapshot() { return flowers.ToArray(); }
+
+        public void Restore(MeadowFlower[] saved)
+        {
+            foreach (Transform t in bodies) Destroy(t.gameObject);
+            bodies.Clear();
+            flowers.Clear();
+            if (saved != null)
+                foreach (MeadowFlower f in saved) Add(f);
+            Refresh();
+        }
+
+        /// <param name="secondsToLand">Số giây nữa hạt mới chạm đất.</param>
+        /// <returns>false nếu chỗ này không mọc được.</returns>
+        public bool Sow(float x, float z, float secondsToLand)
+        {
+            if (flowers.Count >= Capacity || !ForestClearing.CanGrowFlower(x, z)) return false;
+            foreach (MeadowFlower f in flowers)
+                if ((f.x - x) * (f.x - x) + (f.z - z) * (f.z - z) < MinSpacing * MinSpacing) return false;
+            Add(new MeadowFlower { x = x, z = z, age = -secondsToLand });
+            return true;
+        }
+
+        public void Tick(float dt)
+        {
+            for (int i = 0; i < flowers.Count; i++)
+            {
+                if (flowers[i].age >= GrowSeconds) continue;
+                MeadowFlower f = flowers[i];
+                f.age += dt;
+                flowers[i] = f;
+            }
+            Refresh();
+        }
+
+        private void Add(MeadowFlower f)
+        {
+            GameObject go = new GameObject("BoCongAnhMoi_" + (flowers.Count + 1));
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(f.x, 0f, f.z);
+            // Góc xoay lấy từ vị trí nên mở lại game cây vẫn y như cũ.
+            float yaw = Mathf.Repeat(f.x * 137.3f + f.z * 71.9f, 360f);
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = flowerMesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = flowerMaterial;
+            go.SetActive(false);
+            flowers.Add(f);
+            bodies.Add(go.transform);
+        }
+
+        private void Refresh()
+        {
+            Count = 0;
+            for (int i = 0; i < flowers.Count; i++)
+            {
+                float size = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(flowers[i].age / GrowSeconds));
+                bool visible = size > 0.02f;
+                if (visible) Count++;
+                if (bodies[i].gameObject.activeSelf != visible) bodies[i].gameObject.SetActive(visible);
+                float full = 0.85f + 0.35f * Mathf.Repeat(flowers[i].x * 5.7f + flowers[i].z * 3.1f, 1f);
+                if (visible) bodies[i].localScale = Vector3.one * (size * full);
+            }
+        }
+    }
+}

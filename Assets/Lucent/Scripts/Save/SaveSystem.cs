@@ -7,9 +7,9 @@ namespace Lucent
     [Serializable]
     public class SaveData
     {
-        public int version = 1;
+        public int version = 2;
         public DandelionState plant = new DandelionState();
-        public float[] zoneProgress = new float[0];
+        public MeadowFlower[] flowers = new MeadowFlower[0];
         public float timeOfDay = 0.12f;
     }
 
@@ -40,7 +40,7 @@ namespace Lucent
             try
             {
                 SaveData data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
-                if (data != null && data.plant != null && data.zoneProgress != null) return data;
+                if (data != null && data.plant != null) return data;
             }
             catch (Exception e)
             {

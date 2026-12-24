@@ -1,0 +1,210 @@
+// Gỗ, đá, vỏ cây, nền rừng: màu đỉnh nhân với ảnh bề mặt chi tiết, kèm độ lồi lõm.
+// Ảnh chi tiết có trung bình là xám 128, nên giữ nguyên tông màu của model.
+Shader "Lucent/Surface"
+{
+    Properties
+    {
+        _BaseColor ("Tint", Color) = (1, 1, 1, 1)
+        _MainTex ("Anh chi tiet", 2D) = "gray" {}
+        [Normal] _NormalTex ("Do loi lom", 2D) = "bump" {}
+        _NormalStrength ("Do manh loi lom", Range(0, 2)) = 1
+        _Smoothness ("Do bong", Range(0, 1)) = 0.2
+        [Toggle] _Triplanar ("Phu anh theo toa do the gioi", Float) = 0
+        _Tiling ("So lan lap moi met (khi phu theo the gioi)", Float) = 1.5
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            half _NormalStrength;
+            half _Smoothness;
+            half _Triplanar;
+            float _Tiling;
+        CBUFFER_END
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fog
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+            TEXTURE2D(_NormalTex);
+            SAMPLER(sampler_NormalTex);
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                half4 color : COLOR;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                half4 color : TEXCOORD2;
+                float3 uvFog : TEXCOORD3;
+            };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                half3 c = v.color.rgb;
+                o.color = half4(c * (c * (c * 0.305306011h + 0.682171111h) + 0.012522878h), v.color.a);
+                o.uvFog = float3(v.uv, ComputeFogFactor(o.positionCS.z));
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                float3 n0 = i.normalWS / max(length(i.normalWS), 0.0001);
+                float3 n;
+                half3 detail;
+
+                if (_Triplanar > 0.5)
+                {
+                    float3 w = pow(abs(n0), 4.0);
+                    w /= w.x + w.y + w.z;
+                    float3 p = i.positionWS * _Tiling;
+                    detail = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, p.zy).rgb * w.x
+                           + SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, p.xz).rgb * w.y
+                           + SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, p.xy).rgb * w.z;
+                    float2 a = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.zy)).xy * w.x;
+                    float2 b = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.xz)).xy * w.y;
+                    float2 c = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, p.xy)).xy * w.z;
+                    n = normalize(n0 + (float3(0, a.y, a.x) + float3(b.x, 0, b.y) + float3(c.x, c.y, 0)) * _NormalStrength);
+                }
+                else
+                {
+                    detail = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uvFog.xy).rgb;
+                    float3 t = UnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, i.uvFog.xy));
+                    // Hệ trục tiếp tuyến suy ra từ đạo hàm, nên model không cần lưu tangent.
+                    float3 dpx = ddx(i.positionWS), dpy = ddy(i.positionWS);
+                    float2 dux = ddx(i.uvFog.xy), duy = ddy(i.uvFog.xy);
+                    float3 crossY = cross(dpy, n0), crossX = cross(n0, dpx);
+                    float3 tangent = crossY * dux.x + crossX * duy.x;
+                    float3 bitangent = crossY * dux.y + crossX * duy.y;
+                    float scale = rsqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1e-20));
+                    // Ảnh dựng có thể bị lật theo chiều dọc tùy nền tảng, nhân dấu này để không lồi thành lõm.
+                    scale *= dot(cross(dpx, dpy), n0) < 0.0 ? -1.0 : 1.0;
+                    n = normalize(n0 + (tangent * t.x + bitangent * t.y) * scale * _NormalStrength);
+                }
+
+                half3 albedo = saturate(i.color.rgb * _BaseColor.rgb * detail * 4.6);
+                float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                half3 light = sun.color * sun.shadowAttenuation;
+                half lambert = saturate(dot(n, sun.direction));
+
+                float3 halfway = sun.direction + viewDir;
+                halfway /= max(length(halfway), 0.0001);
+                half gloss = pow(saturate(dot(n, halfway)), exp2(3.0 + 6.0 * _Smoothness)) * _Smoothness * 0.5;
+
+                half ambientAo = lerp(0.35h, 1.0h, i.color.a);
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    ambientAo *= SampleAmbientOcclusion(GetNormalizedScreenSpaceUV(i.positionCS));
+                #endif
+                half3 color = light * lambert * (albedo + gloss) + albedo * SampleSH(n) * ambientAo;
+                return half4(MixFog(clamp(color, 0.0, 6.0), i.uvFog.z), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            float3 _LightDirection;
+
+            float4 Vert(float4 positionOS : POSITION, float3 normalOS : NORMAL) : SV_POSITION
+            {
+                float4 clip = TransformWorldToHClip(ApplyShadowBias(
+                    TransformObjectToWorld(positionOS.xyz), TransformObjectToWorldNormal(normalOS), _LightDirection));
+                #if UNITY_REVERSED_Z
+                    clip.z = min(clip.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    clip.z = max(clip.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                return clip;
+            }
+
+            half4 Frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Vert(float4 positionOS : POSITION) : SV_POSITION { return TransformObjectToHClip(positionOS.xyz); }
+            half4 Frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 normalWS : TEXCOORD0;
+            };
+
+            Varyings Vert(float4 positionOS : POSITION, float3 normalOS : NORMAL)
+            {
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(positionOS.xyz);
+                o.normalWS = TransformObjectToWorldNormal(normalOS);
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target { return half4(normalize(i.normalWS), 0); }
+            ENDHLSL
+        }
+    }
+}

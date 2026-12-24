@@ -6,30 +6,22 @@ namespace Lucent
 {
     /// <summary>
     /// Dựng thảm cỏ khi game bắt đầu, chia thành nhiều mảnh để Unity bỏ qua những mảnh ngoài khung nhìn.
-    /// Cỏ trên hai vùng gieo hạt được dựng riêng và cao dần lên khi vùng đó xanh lại.
     /// </summary>
-    [DefaultExecutionOrder(-50)]
     public class GrassField : MonoBehaviour
     {
         private const int Sectors = 14;
-        private static readonly int GrowId = Shader.PropertyToID("_Grow");
         private static readonly int WindId = Shader.PropertyToID("_LucentWind");
 
         [Header("Do menu Lucent > M4.2 gán")]
         public Material grassMaterial;
-        public Transform[] mounds;
-        public Transform[] bareGround;
 
         private readonly List<Mesh> meshes = new List<Mesh>();
-        private Material[] zoneMaterials;
         private Vector2 windDirection = Vector2.up;
         private Vector2 windTravel;
 
         private void Awake()
         {
-            Mound[] hills = ToMounds(mounds);
-            Mound[] bare = ToMounds(bareGround);
-            GrassGenerator generator = new GrassGenerator(hills, bare, 12345);
+            GrassGenerator generator = new GrassGenerator(12345);
 
             float step = 2f * Mathf.PI / Sectors;
             foreach (GrassGenerator.Ring ring in GrassGenerator.Rings)
@@ -38,22 +30,6 @@ namespace Lucent
                     generator.AddSector(ring, s * step, (s + 1) * step);
                     CreateChunk("Co_" + ring.from + "m_" + s, generator, grassMaterial);
                 }
-
-            zoneMaterials = new Material[bare.Length];
-            for (int i = 0; i < bare.Length; i++)
-            {
-                generator.AddOnMound(bare[i], 110f, 0.032f);
-                zoneMaterials[i] = new Material(grassMaterial);
-                zoneMaterials[i].SetFloat(GrowId, 0f);
-                CreateChunk("CoVungGieo_" + (i + 1), generator, zoneMaterials[i]);
-            }
-        }
-
-        /// <param name="growth">0 là chưa có cỏ, 1 là cỏ mọc đủ.</param>
-        public void SetZoneGrowth(Renderer patch, float growth)
-        {
-            for (int i = 0; i < bareGround.Length; i++)
-                if (bareGround[i] == patch.transform) zoneMaterials[i].SetFloat(GrowId, growth);
         }
 
         public void SetWind(float yaw, float dt)
@@ -93,20 +69,6 @@ namespace Lucent
         private void OnDestroy()
         {
             foreach (Mesh m in meshes) Destroy(m);
-            if (zoneMaterials == null) return;
-            foreach (Material m in zoneMaterials) Destroy(m);
-        }
-
-        private static Mound[] ToMounds(Transform[] spheres)
-        {
-            Mound[] result = new Mound[spheres.Length];
-            for (int i = 0; i < spheres.Length; i++)
-            {
-                Vector3 p = spheres[i].position;
-                Vector3 s = spheres[i].lossyScale;
-                result[i] = new Mound { x = p.x, y = p.y, z = p.z, radius = s.x * 0.5f, halfHeight = s.y * 0.5f };
-            }
-            return result;
         }
     }
 }

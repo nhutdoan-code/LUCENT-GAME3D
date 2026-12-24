@@ -6,7 +6,7 @@ namespace Lucent
 {
     /// <summary>
     /// Phần nhìn thấy của hạt bay: từng hạt rời khỏi cầu hạt rồi trôi theo gió.
-    /// Kết quả gieo đã được tính trước ở GameController.
+    /// Nơi mỗi hạt rơi được chọn ngay lúc thả và báo cho GameController.
     /// </summary>
     public class SeedFlight : MonoBehaviour
     {
@@ -19,55 +19,47 @@ namespace Lucent
             public Vector3 start, end;
             public Quaternion startRotation;
             public float delay, duration, arc, phase, spin;
-            public bool stray;
         }
 
         private Seed[] seeds;
         private DandelionView plant;
-        private float elapsed, firstLanding;
-        private Action onFirstLanding;
+        private float elapsed;
 
         public bool IsFlying { get; private set; }
 
-        /// <param name="zone">Vùng đích, hoặc null nếu gió không thổi về vùng nào.</param>
-        public void Launch(DandelionView from, float windYaw, SeedZone zone, Action onFirstLanding)
+        /// <param name="landed">Gọi cho từng hạt: x, z nơi rơi và số giây nữa hạt chạm đất.</param>
+        public void Launch(DandelionView from, float windYaw, Action<float, float, float> landed)
         {
             plant = from;
             if (seeds == null) CreateSeeds();
-
-            this.onFirstLanding = onFirstLanding;
             elapsed = 0f;
-            firstLanding = float.MaxValue;
             IsFlying = true;
 
             for (int i = 0; i < seeds.Length; i++)
             {
                 Seed s = seeds[i];
-                // Vài hạt luôn lạc ra ngoài cho tự nhiên.
-                s.stray = zone == null || i % 7 == 6;
-                Vector3 onGround = Quaternion.Euler(0f, windYaw + Random.Range(-14f, 14f), 0f)
-                                   * Vector3.forward * Random.Range(14f, 34f);
-                onGround.y = 0.05f;
-
-                s.end = s.stray ? onGround : zone.RandomSurfacePoint();
+                // Tản theo hình quạt quanh hướng gió, gần nhiều hơn xa.
+                float yaw = windYaw + (Random.Range(-1f, 1f) + Random.Range(-1f, 1f)) * 20f;
+                float distance = 2.5f + 21f * Mathf.Pow(Random.value, 1.4f);
+                s.end = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * distance;
+                s.end.y = 0.04f;
                 // Bình phương để đa số hạt bay sớm, vài hạt bám lại lâu hơn.
                 float late = Random.value;
                 s.delay = late * late * 5f;
-                s.duration = Random.Range(10f, 16f);
-                s.arc = Random.Range(2f, 5.5f);
+                s.duration = 5f + distance * 0.42f + Random.Range(0f, 3f);
+                s.arc = Random.Range(0.10f, 0.22f) * distance + 0.6f;
                 s.phase = Random.Range(0f, 10f);
                 s.spin = Random.Range(-70f, 70f);
                 s.body.gameObject.SetActive(true);
-                if (!s.stray) firstLanding = Mathf.Min(firstLanding, s.delay + s.duration);
                 seeds[i] = s;
                 StayOnPlant(i);
+                landed(s.end.x, s.end.z, s.delay + s.duration);
             }
         }
 
         public void Stop()
         {
             IsFlying = false;
-            onFirstLanding = null;
             if (seeds == null) return;
             for (int i = 0; i < seeds.Length; i++) seeds[i].body.gameObject.SetActive(false);
         }
@@ -77,13 +69,6 @@ namespace Lucent
         {
             if (!IsFlying) return;
             elapsed += Time.deltaTime;
-
-            if (onFirstLanding != null && elapsed >= firstLanding)
-            {
-                Action callback = onFirstLanding;
-                onFirstLanding = null;
-                callback();
-            }
 
             Vector3 eye = Camera.main.transform.position;
             bool anyLeft = false;

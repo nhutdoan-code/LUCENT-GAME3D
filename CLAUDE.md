@@ -7,8 +7,8 @@ Trả lời người dùng bằng tiếng Việt, dễ hiểu cho người mới
 ## 1. Game là gì
 
 Game 3D bán chân thực, nhịp chậm. Người chơi ngồi trong khu vườn của một ngôi nhà gỗ
-giữa rừng Bắc Âu, chăm một cây bồ công anh từ hạt đến khi hạt bay đi, rồi dùng những hạt đó
-để làm vùng đất xung quanh sống lại.
+giữa rừng Bắc Âu, chăm một cây bồ công anh từ hạt đến khi hạt bay đi, rồi những hạt đó
+mọc thành bồ công anh mới quanh vườn.
 
 ### Đã chốt với người dùng
 - Nền tảng: PC Windows.
@@ -20,7 +20,7 @@ giữa rừng Bắc Âu, chăm một cây bồ công anh từ hạt đến khi h
 
 ### Mặc định, đổi được nếu người dùng muốn
 - Unity 2022.3 LTS + URP, C#. Không tự nâng phiên bản.
-- Các vùng đất mới đều nhìn thấy từ chỗ đứng, không có cảnh riêng để đi tới.
+- Hạt mọc ở nơi gió đưa tới, luôn trong tầm nhìn từ chỗ người chơi. Đã bỏ hai đồi thấp.
 - Nhà gỗ chỉ có bên ngoài, không có nội thất.
 - Mục tiêu: 60 FPS ở 1920x1080 trên máy của người dùng
   (tài liệu cũ ghi RTX 3050 4 GB VRAM, 16 GB RAM; cần kiểm tra lại).
@@ -31,8 +31,9 @@ giữa rừng Bắc Âu, chăm một cây bồ công anh từ hạt đến khi h
 2. Cây lớn qua 6 giai đoạn:
    hạt -> cây con -> cụm lá -> nụ -> hoa vàng -> cầu hạt trắng.
 3. Chờ gió thuận, chọn lúc thả hạt.
-4. Hạt bay theo hướng gió, rơi xuống một vùng đất trống trong tầm nhìn.
-5. Vùng đó xanh lại và xuất hiện loài cây mới, được ghi vào sổ sưu tầm.
+4. Hạt bay theo hướng gió và rơi xuống vườn hoặc bãi cỏ.
+5. Bồ công anh mới mọc ở chỗ hạt rơi, vườn nở vàng dần. Khi vườn đủ hoa, loài mới
+   xuất hiện và được ghi vào sổ sưu tầm.
 6. Gieo lại một hạt trong vườn và bắt đầu vòng tiếp theo.
 
 Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phục.
@@ -46,7 +47,7 @@ Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phụ
 | Chỉ số: nước, nắng, sức khỏe | Nhiệm vụ, tiền tệ, cửa hàng |
 | Nắng, mưa, gió đổi hướng | Tuyết, bão, cầu vồng, dự báo |
 | Ngày và đêm | Bốn mùa |
-| 2 vùng đất để gieo hạt, rừng bao quanh | Đi vào trong rừng |
+| Vườn và bãi cỏ để hạt mọc, rừng bao quanh | Đi vào trong rừng |
 | 3 loài trong sổ sưu tầm | Backend, tài khoản, chơi mạng |
 | Lưu game trên máy | Bản Android |
 
@@ -63,7 +64,7 @@ Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, ch�
 | M2 | Trọn vòng chơi bằng hình khối tạm | Chơi được từ hạt đến gieo hạt, có lưu game |
 | M3 | Bồ công anh thật, cả 6 giai đoạn | Đẹp trong camera và ánh sáng của game |
 | M4 | Nhà, hàng rào, đất, cỏ, ánh sáng, thời tiết | Đạt 60 FPS, người dùng duyệt ảnh trong game |
-| M5 | 2 vùng gieo hạt, 3 loài, sổ sưu tầm | Hoàn thành được cả hai vùng |
+| M5 | Vườn nở hoa, 3 loài mới, sổ sưu tầm | Mở được cả 3 loài |
 | M6 | Âm thanh, menu, bản Windows | File .exe chạy ngoài Unity |
 
 ## 5. Quy tắc
@@ -80,6 +81,8 @@ Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, ch�
 
 ### Hình ảnh
 - Bán chân thực: đúng hình dáng thực vật, vật liệu và ánh sáng tự nhiên.
+- Mọi bề mặt nhìn thấy rõ phải có ảnh chi tiết và độ lồi lõm (Tools/Blender/build_textures.py),
+  không dùng màu trơn.
 - Tránh: hoa lá đều tăm tắp, gân lá kẻ sọc song song, lá xếp tròn như sao biển,
   màu quá bão hòa, phát sáng quá mức.
 - Dựng theo ảnh thật. Ghi nguồn, tác giả và giấy phép của ảnh tham khảo.

@@ -24,14 +24,12 @@ namespace Lucent.EditorTools
 
             Shader groundShader = Shader.Find("Lucent/Ground");
             Shader grassShader = Shader.Find("Lucent/Grass");
-            Shader stoneShader = Shader.Find("Lucent/Stone");
+            Shader stoneShader = Shader.Find("Lucent/Surface");
             if (groundShader == null || grassShader == null || stoneShader == null) { Warn("Không tìm thấy shader mặt đất, cỏ hoặc đá."); return; }
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Lucent/Art", "Ground");
 
             Color grassFar = new Color(0.36f, 0.45f, 0.20f);
             Material meadow = Ground(groundShader, "M_Meadow", new Color(0.29f, 0.34f, 0.17f), new Color(0.34f, 0.33f, 0.19f), grassFar, 1f, 1f, 3f, 0.35f);
-            Material mound = Ground(groundShader, "M_Mound", new Color(0.29f, 0.34f, 0.17f), new Color(0.34f, 0.33f, 0.19f), grassFar, 1f, 0f, 3f, 0.35f);
-            Material bare = Ground(groundShader, "M_BareSoil", new Color(0.50f, 0.41f, 0.30f), new Color(0.42f, 0.33f, 0.23f), Color.white, 0f, 0f, 3.5f, 0.6f);
             meadow.SetColor("_PatchColor", new Color(0.41f, 0.31f, 0.22f));
             meadow.SetVector("_Patch", new Vector4(PlantBed.CenterX, PlantBed.CenterZ, 0.36f, 0f));
             Material hills = Ground(groundShader, "M_FarHills", new Color(0.35f, 0.44f, 0.24f), new Color(0.26f, 0.37f, 0.21f), Color.white, 0f, 0f, 0.35f, 0f);
@@ -40,15 +38,16 @@ namespace Lucent.EditorTools
             SetMaterial(root, "Dat/MatDat", meadow);
             Transform planter = root.Find("BonCay_BoCongAnh");
             if (planter != null) planter.gameObject.SetActive(false);
-            BuildPlantBed(game, meadow, GetMaterial(stoneShader, "M_Stone"));
-            string[] zoneNames = { "VungGieoHat/Vung_A_Phai", "VungGieoHat/Vung_B_Trai" };
-            Transform[] moundShapes = new Transform[2];
-            Transform[] bareShapes = new Transform[2];
-            for (int i = 0; i < 2; i++)
-            {
-                moundShapes[i] = SetMaterial(root, zoneNames[i] + "/Go", mound);
-                bareShapes[i] = SetMaterial(root, zoneNames[i] + "/DatTrong", bare);
-            }
+            Material pebbles = GetMaterial(stoneShader, "M_Stone");
+            SurfaceTextures.Assign(pebbles, "T_Stone");
+            pebbles.SetFloat("_Triplanar", 1f);
+            pebbles.SetFloat("_Tiling", 9f);
+            pebbles.SetFloat("_Smoothness", 0.25f);
+            EditorUtility.SetDirty(pebbles);
+            BuildPlantBed(game, meadow, pebbles);
+            // Hai đồi thấp và cờ gió tạm đã bỏ: hạt giờ mọc ngay trong vườn, hướng gió xem ở cỏ, mây và bảng thông tin.
+            DestroyIfFound(root.Find("VungGieoHat"));
+            DestroyIfFound(game.transform.Find("CoGio"));
             Transform far = root.Find("DoiXa");
             if (far != null)
                 foreach (Renderer r in far.GetComponentsInChildren<Renderer>()) r.sharedMaterial = hills;
@@ -60,17 +59,15 @@ namespace Lucent.EditorTools
             if (old != null) Object.DestroyImmediate(old.gameObject);
             GrassField field = new GameObject("ThamCo").AddComponent<GrassField>();
             field.grassMaterial = GetMaterial(grassShader, "M_Grass");
-            field.mounds = moundShapes;
-            field.bareGround = bareShapes;
 
             game.grass = field;
-            EditorUtility.SetDirty(game);
-            foreach (SeedZone zone in game.zones)
+            if (game.meadow == null)
             {
-                zone.grass = field;
-                zone.aliveColor = new Color(0.29f, 0.34f, 0.17f);
-                EditorUtility.SetDirty(zone);
+                GameObject flowers = new GameObject("BoCongAnhTrongVuon");
+                flowers.transform.SetParent(game.transform, false);
+                game.meadow = flowers.AddComponent<MeadowFlowers>();
             }
+            EditorUtility.SetDirty(game);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -130,7 +127,11 @@ namespace Lucent.EditorTools
         {
             string path = Folder + "/" + name + ".mat";
             Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null) return m;
+            if (m != null)
+            {
+                if (m.shader != shader) m.shader = shader;
+                return m;
+            }
             m = new Material(shader);
             AssetDatabase.CreateAsset(m, path);
             return m;
@@ -142,6 +143,11 @@ namespace Lucent.EditorTools
             if (t == null) { Debug.LogError("Lucent M4.2: không tìm thấy " + path); return null; }
             t.GetComponent<Renderer>().sharedMaterial = material;
             return t;
+        }
+
+        private static void DestroyIfFound(Transform t)
+        {
+            if (t != null) Object.DestroyImmediate(t.gameObject);
         }
 
         private static void Warn(string text) { EditorUtility.DisplayDialog("Lucent", text, "OK"); }

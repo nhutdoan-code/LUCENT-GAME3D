@@ -2,25 +2,23 @@ using UnityEngine;
 
 namespace Lucent
 {
-    /// <summary>Nối các phần của vòng chơi: chăm cây, gió, thả hạt, vùng đất, lưu game.</summary>
+    /// <summary>Nối các phần của vòng chơi: chăm cây, gió, thả hạt, vườn nở hoa, lưu game.</summary>
     public class GameController : MonoBehaviour
     {
         private const float FastForwardScale = 10f;
         private const float AutoSaveSeconds = 10f;
-        private const float ConfirmSeconds = 5f;
+        private const int SeedsThatRoot = 16;
 
         [Header("Do menu Lucent > M2 tự gán")]
         public DayCycle day;
         public DandelionView plantView;
         public SeedFlight seedFlight;
-        public SeedZone[] zones;
-        public Transform windFlag;
+        public MeadowFlowers meadow;
         public Collider plantCollider;
         public GameHud hud;
         public GrassField grass;
 
-        private float[] zoneProgress;
-        private float saveTimer, messageUntil, releaseConfirmUntil;
+        private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
         private float mouseDownTime;
         private bool mouseDownOnHud;
@@ -33,9 +31,7 @@ namespace Lucent
 
         private void Start()
         {
-            float[] yaws = new float[zones.Length];
-            for (int i = 0; i < zones.Length; i++) yaws[i] = zones[i].Yaw;
-            Wind = new WindSim(yaws, System.Environment.TickCount);
+            Wind = new WindSim(System.Environment.TickCount);
 
             Apply(SaveSystem.Load());
             SetFastForward(false);
@@ -51,11 +47,11 @@ namespace Lucent
             day.Tick(dt, Wind.Yaw);
             if (grass != null) grass.SetWind(Wind.Yaw, dt);
             Plant.Tick(dt, day.Sunlight);
+            meadow.Tick(dt);
             if (Plant.Stage != before) OnStageChanged();
 
             plantView.Show(Plant.Growth, Plant.State.health / 100f, day.IsNight, Wind.Yaw,
                 Plant.IsFading, Plant.FadeAmount);
-            windFlag.rotation = Quaternion.Euler(0f, Wind.Yaw, 0f);
 
             saveTimer += Time.unscaledDeltaTime;
             if (saveTimer >= AutoSaveSeconds) SaveNow();
@@ -64,8 +60,6 @@ namespace Lucent
         private void OnApplicationQuit() { SaveNow(); }
 
         private void OnDestroy() { Time.timeScale = 1f; }
-
-        public float ZoneProgress(int index) { return zoneProgress[index]; }
 
         public void WaterPlant()
         {
@@ -87,36 +81,16 @@ namespace Lucent
             }
             if (seedFlight.IsFlying) return;
 
-            int zone = Wind.ZoneAhead();
-            if (zone < 0 && Time.unscaledTime > releaseConfirmUntil)
-            {
-                releaseConfirmUntil = Time.unscaledTime + ConfirmSeconds;
-                Say("Gió chưa thổi về gò nào. Hãy chờ gió đổi hướng, hoặc bấm lần nữa để vẫn thả.");
-                return;
-            }
-            releaseConfirmUntil = 0f;
-
             SetFastForward(false);
-            if (zone >= 0)
+            // Hạt nào rơi vào chỗ hợp thì nảy mầm. Kết quả lưu ngay để thoát game lúc hạt đang bay cũng không mất.
+            int rooted = 0;
+            seedFlight.Launch(plantView, Wind.Yaw, delegate(float x, float z, float seconds)
             {
-                // Ghi kết quả ngay để thoát game lúc hạt đang bay cũng không mất.
-                bool alreadyGreen = zoneProgress[zone] >= 1f;
-                zoneProgress[zone] = 1f;
-                SeedZone target = zones[zone];
-                seedFlight.Launch(plantView, Wind.Yaw, target, delegate
-                {
-                    target.SetProgress(1f, false);
-                    Say(alreadyGreen
-                        ? "Hạt rơi xuống " + target.displayName + ", nơi vốn đã xanh."
-                        : "Đất ở " + target.displayName + " đang xanh trở lại.");
-                });
-                Say("Hạt bay về phía " + target.displayName + ".");
-            }
-            else
-            {
-                seedFlight.Launch(plantView, Wind.Yaw, null, null);
-                Say("Hạt bay ra cánh đồng.");
-            }
+                if (rooted < SeedsThatRoot && meadow.Sow(x, z, seconds)) rooted++;
+            });
+            Say(rooted > 0
+                ? "Hạt bay " + Wind.DirectionName() + ". Bồ công anh mới sẽ mọc ở nơi hạt rơi."
+                : "Hạt bay vào rừng. Lần sau thử chờ gió đổi hướng nhé.");
 
             Plant.ReleaseSeeds();
             SaveNow();
@@ -173,7 +147,7 @@ namespace Lucent
             Say(Plant.Stage == GrowthStage.Seed
                 ? "Một hạt còn sót lại trong bồn. Vòng mới bắt đầu."
                 : "Giai đoạn mới: " + GameHud.StageName(Plant.Stage) + ".");
-            // Dừng tua nhanh để kịp chọn hướng gió.
+            // Dừng tua nhanh để kịp ngắm và chọn hướng gió.
             if (Plant.ReadyToRelease) SetFastForward(false);
             SaveNow();
         }
@@ -181,12 +155,7 @@ namespace Lucent
         private void Apply(SaveData data)
         {
             Plant = new DandelionSim(data.plant);
-            zoneProgress = new float[zones.Length];
-            for (int i = 0; i < zones.Length; i++)
-            {
-                zoneProgress[i] = i < data.zoneProgress.Length ? Mathf.Clamp01(data.zoneProgress[i]) : 0f;
-                zones[i].SetProgress(zoneProgress[i], true);
-            }
+            meadow.Restore(data.flowers);
             day.TimeOfDay = Mathf.Repeat(data.timeOfDay, 1f);
             day.Apply();
         }
@@ -198,7 +167,7 @@ namespace Lucent
             SaveSystem.Save(new SaveData
             {
                 plant = Plant.State,
-                zoneProgress = zoneProgress,
+                flowers = meadow.Snapshot(),
                 timeOfDay = day.TimeOfDay
             });
         }

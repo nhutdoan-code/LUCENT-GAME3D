@@ -26,42 +26,11 @@ namespace Lucent.EditorTools
             GameObject blockout = GameObject.Find("Blockout_M1");
             if (scene.name != "Garden" || blockout == null) { Warn("Hãy mở scene Garden và chạy menu M1 trước."); return; }
 
-            Shader solid = Shader.Find("Lucent/Stone");
-            Shader leafy = Shader.Find("Lucent/Tree");
-            Shader glassShader = Shader.Find("Lucent/WindowGlass");
-            if (solid == null || leafy == null || glassShader == null) { Warn("Không tìm thấy shader của nhà hoặc cây."); return; }
+            GameController game = Object.FindObjectOfType<GameController>();
+            if (game == null || game.meadow == null) { Warn("Hãy chạy menu M4.2 trước."); return; }
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Lucent/Art", "Environment");
-
-            Mesh house = Load("env_house"), glass = Load("env_house_glass"), fence = Load("env_fence");
-            Mesh floor = Load("env_forest_floor"), undergrowth = Load("env_undergrowth"), hills = Load("env_far_forest");
-            if (house == null || glass == null || fence == null || floor == null || undergrowth == null || hills == null
-                || !File.Exists(TreeList))
-            {
-                Warn("Thiếu file trong " + Source + ". Xem Console để biết file nào.");
-                return;
-            }
-
-            Material houseMaterial = GetMaterial(solid, "M_House");
-            houseMaterial.SetFloat("_Grain", 14f);
-            houseMaterial.SetFloat("_GrainDistance", 26f);
-            houseMaterial.SetFloat("_GrainAmount", 0.55f);
-            houseMaterial.SetFloat("_Bump", 0.25f);
-            Material fenceMaterial = GetMaterial(solid, "M_Fence");
-            fenceMaterial.SetFloat("_Grain", 26f);
-            fenceMaterial.SetFloat("_GrainDistance", 20f);
-            fenceMaterial.SetFloat("_GrainAmount", 0.7f);
-            fenceMaterial.SetFloat("_Bump", 0.35f);
-            Material floorMaterial = GetMaterial(solid, "M_ForestFloor");
-            floorMaterial.SetFloat("_Grain", 9f);
-            floorMaterial.SetFloat("_GrainDistance", 30f);
-            floorMaterial.SetFloat("_GrainAmount", 0.9f);
-            floorMaterial.SetFloat("_Bump", 0.4f);
-            Material treeMaterial = GetMaterial(leafy, "M_Tree");
-            Material forestMaterial = GetMaterial(leafy, "M_FarForest");
-            forestMaterial.SetFloat("_Sway", 0f);
-            Material glassMaterial = GetMaterial(glassShader, "M_WindowGlass");
-            foreach (Material m in new[] { houseMaterial, fenceMaterial, floorMaterial, treeMaterial, forestMaterial, glassMaterial })
-                EditorUtility.SetDirty(m);
+            if (!File.Exists(TreeList)) { Warn("Thiếu file " + TreeList); return; }
+            if (!PrepareMaterials()) { Warn("Thiếu shader hoặc ảnh bề mặt. Xem Console để biết file nào."); return; }
 
             foreach (string name in new[] { "Nha", "HangRao", "Cay" })
             {
@@ -73,13 +42,22 @@ namespace Lucent.EditorTools
             if (previous != null) Object.DestroyImmediate(previous);
             Transform root = new GameObject(RootName).transform;
 
-            Part(root, "Nha", house, houseMaterial, true);
-            Part(root, "KinhCuaSo", glass, glassMaterial, false);
-            Part(root, "HangRao", fence, fenceMaterial, true);
-            Part(root, "NenRung", floor, floorMaterial, false);
-            Part(root, "DuongXiVaBuiThap", undergrowth, treeMaterial, false);
-            Part(root, "RungTrenDoiXa", hills, forestMaterial, false);
-            int count = PlantForest(root, treeMaterial);
+            bool complete = Part(root, "Nha", "env_house", true) != null;
+            complete &= Part(root, "KinhCuaSo", "env_house_glass", false) != null;
+            complete &= Part(root, "HangRao", "env_fence", true) != null;
+            complete &= Part(root, "NenRung", "env_forest_floor", false) != null;
+            complete &= Part(root, "DuongXiVaBuiThap", "env_undergrowth", false) != null;
+            complete &= Part(root, "RungTrenDoiXa", "env_far_forest", false) != null;
+            int count = PlantForest(root);
+
+            Model dandelion = Load("meadow_dandelion");
+            if (dandelion != null)
+            {
+                game.meadow.flowerMesh = dandelion.mesh;
+                game.meadow.flowerMaterial = dandelion.materials[0];
+                EditorUtility.SetDirty(game.meadow);
+            }
+            if (!complete || count == 0 || dandelion == null) Warn("Thiếu vài model trong " + Source + ". Xem Console để biết file nào.");
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -87,23 +65,65 @@ namespace Lucent.EditorTools
             Debug.Log("Lucent M4.3: đã gắn nhà gỗ, hàng rào và rừng " + count + " cây.");
         }
 
+        private class Model
+        {
+            public Mesh mesh;
+            public Material[] materials;
+        }
+
+        private static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
+
+        // Tên bên trái là tên vật liệu ghi trong file .lmesh.
+        private static bool PrepareMaterials()
+        {
+            Shader surface = Shader.Find("Lucent/Surface"), foliage = Shader.Find("Lucent/Foliage");
+            Shader glass = Shader.Find("Lucent/WindowGlass"), plant = Shader.Find("Lucent/Plant");
+            if (surface == null || foliage == null || glass == null || plant == null) return false;
+
+            Materials.Clear();
+            bool ok = Surface(surface, "Log", "T_Log", 1.0f, 0.30f);
+            ok &= Surface(surface, "WoodOld", "T_WoodOld", 1.1f, 0.12f);
+            ok &= Surface(surface, "EndGrain", "T_EndGrain", 0.8f, 0.10f);
+            ok &= Surface(surface, "BarkSpruce", "T_BarkSpruce", 1.2f, 0.08f);
+            ok &= Surface(surface, "BarkPine", "T_BarkPine", 1.3f, 0.08f);
+            ok &= Surface(surface, "BarkBirch", "T_BarkBirch", 1.0f, 0.20f);
+            ok &= Surface(surface, "Floor", "T_BarkSpruce", 1.3f, 0.02f);
+            ok &= Surface(surface, "Stone", "T_Stone", 1.1f, 0.22f);
+            Materials["Stone"].SetFloat("_Triplanar", 1f);
+            Materials["Stone"].SetFloat("_Tiling", 1.7f);
+            Materials["Foliage"] = GetMaterial(foliage, "M_Foliage");
+            ok &= SurfaceTextures.Assign(Materials["Foliage"], "T_Foliage");
+            Materials["Glass"] = GetMaterial(glass, "M_WindowGlass");
+            Materials["Plant"] = GetMaterial(plant, "M_MeadowDandelion");
+            foreach (Material m in Materials.Values) EditorUtility.SetDirty(m);
+            return ok;
+        }
+
+        private static bool Surface(Shader shader, string name, string texture, float relief, float smoothness)
+        {
+            Material m = GetMaterial(shader, "M_" + name);
+            m.SetFloat("_NormalStrength", relief);
+            m.SetFloat("_Smoothness", smoothness);
+            Materials[name] = m;
+            return SurfaceTextures.Assign(m, texture);
+        }
+
         // Mỗi dòng: tên model, x, z, tỉ lệ, góc xoay. Đuôi _0, _1, _2 của tên là mức chi tiết gần, vừa, xa.
-        private static int PlantForest(Transform root, Material material)
+        private static int PlantForest(Transform root)
         {
             Transform forest = new GameObject("Rung").transform;
             forest.SetParent(root, false);
-            Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
+            Dictionary<string, Model> models = new Dictionary<string, Model>();
             int count = 0;
             foreach (string line in File.ReadAllLines(TreeList))
             {
                 string[] p = line.Split(' ');
                 if (p.Length != 5) continue;
-                Mesh mesh;
-                if (!meshes.TryGetValue(p[0], out mesh)) meshes[p[0]] = mesh = Load(p[0]);
-                if (mesh == null) continue;
+                Model model;
+                if (!models.TryGetValue(p[0], out model)) models[p[0]] = model = Load(p[0]);
+                if (model == null) continue;
 
-                bool castShadow = !p[0].EndsWith("_2");
-                Transform t = Part(forest, p[0], mesh, material, castShadow);
+                Transform t = Place(forest, p[0], model, !p[0].EndsWith("_2"));
                 t.localPosition = new Vector3(Number(p[1]), 0f, Number(p[2]));
                 t.localScale = Vector3.one * Number(p[3]);
                 t.localRotation = Quaternion.Euler(0f, Number(p[4]), 0f);
@@ -114,18 +134,31 @@ namespace Lucent.EditorTools
 
         private static float Number(string text) { return float.Parse(text, CultureInfo.InvariantCulture); }
 
-        private static Mesh Load(string file)
+        private static Model Load(string file)
         {
-            return LMeshImporter.Import(Source + file + ".lmesh", Folder + "/" + file + ".asset");
+            string[] names;
+            Mesh mesh = LMeshImporter.Import(Source + file + ".lmesh", Folder + "/" + file + ".asset", out names);
+            if (mesh == null || names.Length == 0) return null;
+            Model model = new Model { mesh = mesh, materials = new Material[names.Length] };
+            for (int i = 0; i < names.Length; i++)
+                if (!Materials.TryGetValue(names[i], out model.materials[i]))
+                    Debug.LogError("Lucent M4.3: không có vật liệu " + names[i] + " cho " + file);
+            return model;
         }
 
-        private static Transform Part(Transform root, string name, Mesh mesh, Material material, bool castShadow)
+        private static Transform Part(Transform root, string name, string file, bool castShadow)
+        {
+            Model model = Load(file);
+            return model == null ? null : Place(root, name, model, castShadow);
+        }
+
+        private static Transform Place(Transform root, string name, Model model, bool castShadow)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshFilter>().sharedMesh = model.mesh;
             MeshRenderer renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
+            renderer.sharedMaterials = model.materials;
             renderer.shadowCastingMode = castShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
             return go.transform;
         }
@@ -134,7 +167,11 @@ namespace Lucent.EditorTools
         {
             string path = Folder + "/" + name + ".mat";
             Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null) return m;
+            if (m != null)
+            {
+                if (m.shader != shader) m.shader = shader;
+                return m;
+            }
             m = new Material(shader);
             AssetDatabase.CreateAsset(m, path);
             return m;

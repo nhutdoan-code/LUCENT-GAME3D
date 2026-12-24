@@ -11,7 +11,6 @@ namespace Lucent.EditorTools
     public static class M2Setup
     {
         private const string RootName = "Game_M2";
-        private const string MaterialFolder = "Assets/Lucent/Art/Blockout";
 
         [MenuItem("Lucent/M2 - Gắn vòng chơi")]
         public static void Build()
@@ -25,19 +24,10 @@ namespace Lucent.EditorTools
             if (blockout == null) { Warn("Chưa có vườn. Hãy chạy menu M1 trước."); return; }
 
             Transform planter = blockout.transform.Find("BonCay_BoCongAnh");
-            Transform zoneA = blockout.transform.Find("VungGieoHat/Vung_A_Phai");
-            Transform zoneB = blockout.transform.Find("VungGieoHat/Vung_B_Trai");
             Light sun = FindSun();
-            if (planter == null || zoneA == null || zoneB == null || sun == null)
+            if (planter == null || sun == null)
             {
-                Warn("Scene thiếu bồn cây, vùng gieo hạt hoặc Directional Light. Hãy chạy lại menu M1.");
-                return;
-            }
-
-            Material leaf = Load("BO_La"), flower = Load("BO_HoaVang"), wood = Load("BO_Go");
-            if (leaf == null || flower == null || wood == null)
-            {
-                Warn("Thiếu vật liệu khối thô. Hãy chạy lại menu M1.");
+                Warn("Scene thiếu bồn cây hoặc Directional Light. Hãy chạy lại menu M1.");
                 return;
             }
 
@@ -68,42 +58,13 @@ namespace Lucent.EditorTools
             game.plantView = view;
             game.seedFlight = flight;
             game.plantCollider = box;
-            game.windFlag = BuildFlag(root.transform, wood, flower);
-            game.zones = new[]
-            {
-                SetupZone(zoneA, "gò phải", leaf, flower),
-                SetupZone(zoneB, "gò trái", leaf, flower)
-            };
+            game.meadow = Child(root.transform, "BoCongAnhTrongVuon").AddComponent<MeadowFlowers>();
             game.hud = hud;
             hud.game = game;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("Lucent M2: đã gắn vòng chơi. Chạy tiếp menu M3 và M4.1 để gắn lại cây và bầu trời.");
-        }
-
-        private static SeedZone SetupZone(Transform zone, string displayName, Material leaf, Material flower)
-        {
-            SeedZone z = zone.GetComponent<SeedZone>();
-            if (z == null) z = zone.gameObject.AddComponent<SeedZone>();
-            z.displayName = displayName;
-            z.patch = zone.Find("DatTrong").GetComponent<Renderer>();
-            z.leafMaterial = leaf;
-            z.flowerMaterial = flower;
-            EditorUtility.SetDirty(z);
-            return z;
-        }
-
-        // Cờ gió: lá cờ chỉ về phía gió thổi tới.
-        private static Transform BuildFlag(Transform root, Material wood, Material cloth)
-        {
-            Transform flag = Child(root, "CoGio").transform;
-            flag.position = new Vector3(1.4f, 0f, 6f);
-            Part(PrimitiveType.Cylinder, "Cot", flag, new Vector3(0f, 1.2f, 0f), new Vector3(0.06f, 1.2f, 0.06f), wood);
-            Transform pivot = Child(flag, "LaCo").transform;
-            pivot.localPosition = new Vector3(0f, 2.2f, 0f);
-            Part(PrimitiveType.Cube, "Vai", pivot, new Vector3(0f, 0f, 0.4f), new Vector3(0.04f, 0.3f, 0.8f), cloth);
-            return pivot;
+            Debug.Log("Lucent M2: đã gắn vòng chơi. Chạy tiếp lần lượt M3, M4.1, M4.2 và M4.3.");
         }
 
         private static void HideOldPlant(Transform planter)
@@ -120,27 +81,11 @@ namespace Lucent.EditorTools
             return null;
         }
 
-        private static Material Load(string name)
-        {
-            return AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/" + name + ".mat");
-        }
-
         private static GameObject Child(Transform parent, string name)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
             return go;
-        }
-
-        private static void Part(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale, Material material)
-        {
-            GameObject go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            Object.DestroyImmediate(go.GetComponent<Collider>());
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = position;
-            go.transform.localScale = scale;
-            go.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private static void Warn(string text)

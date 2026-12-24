@@ -3,7 +3,8 @@
 blender --background --python build_environment.py -- THU_MUC_RA
 
 Toa do Unity (met, Y huong len, he truc tay trai). Nha va hang rao ghi san vi tri trong vuon.
-Kenh alpha cua mau: do thoang (AO). Voi cay, alpha = 255 danh rieng cho than va canh, la luon nho hon.
+Moi be mat co mot vat lieu (Log, WoodOld, Stone...) ung voi anh do build_textures.py tao ra.
+Mau dinh nhan voi anh be mat; alpha la do thoang (AO). O tan cay, mau 128 la giu nguyen mau anh.
 """
 import math
 import os
@@ -16,9 +17,9 @@ import numpy as np
 
 class Builder:
     def __init__(self):
-        self.P, self.N, self.C, self.F, self.count = [], [], [], [], 0
+        self.P, self.N, self.C, self.U, self.F, self.count = [], [], [], [], {}, 0
 
-    def add(self, p, n, c, f):
+    def add(self, p, n, c, f, uv=None, mat="WoodOld"):
         p = np.asarray(p, float).reshape(-1, 3)
         self.P.append(p)
         self.N.append(np.broadcast_to(np.asarray(n, float), p.shape))
@@ -26,10 +27,11 @@ class Builder:
         if c.shape[1] == 3:
             c = np.concatenate([c, np.full((len(c), 1), 255.0)], 1)
         self.C.append(np.broadcast_to(c, (len(p), 4)))
-        self.F.append(np.asarray(f, int).reshape(-1, 3) + self.count)
+        self.U.append(np.zeros((len(p), 2)) if uv is None else np.asarray(uv, float).reshape(-1, 2))
+        self.F.setdefault(mat, []).append(np.asarray(f, int).reshape(-1, 3) + self.count)
         self.count += len(p)
 
-    def quad_grid(self, origin, u, v, nu, nv, normal, color):
+    def quad_grid(self, origin, u, v, nu, nv, normal, color, uv=None, mat="WoodOld"):
         """Tam phang chia o; color la ham (diem Nx3, s, t) -> mau."""
         s, t = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing="ij")
         p = np.asarray(origin) + s[..., None] * np.asarray(u) + t[..., None] * np.asarray(v)
@@ -39,12 +41,14 @@ class Builder:
         if np.dot(np.cross(u, v), normal) < 0:
             f = f[:, [0, 2, 1]]
         n = np.asarray(normal, float) / np.linalg.norm(normal)
-        self.add(p, n, color(p.reshape(-1, 3), s.ravel(), t.ravel()), f)
+        self.add(p, n, color(p.reshape(-1, 3), s.ravel(), t.ravel()), f, None if uv is None else uv(s.ravel(), t.ravel()), mat)
 
-    def box(self, center, size, color, R=None, along=0, cuts=1):
+    def box(self, center, size, color, R=None, along=None, cuts=1, mat="WoodOld"):
         """Hop; chia nho theo truc along de mau thay doi doc than go."""
         R = np.eye(3) if R is None else R
         half = np.asarray(size, float) / 2
+        along = int(np.argmax(half)) if along is None else along  # van go chay theo chieu dai
+        shift = np.random.default_rng(self.count + 7).random(2)
         for axis in range(3):
             for sign in (-1, 1):
                 a, b = [k for k in range(3) if k != axis]
@@ -53,15 +57,27 @@ class Builder:
                 v = np.zeros(3); v[b] = 2 * half[b]
                 n = np.zeros(3); n[axis] = sign
                 nu, nv = (cuts if a == along else 1), (cuts if b == along else 1)
-                self.quad_grid(np.asarray(center) + R @ o, R @ u, R @ v, nu, nv, R @ n, lambda p, s, t: color(p))
+                la, lb = 2 * half[a], 2 * half[b]
+                if a == along:
+                    uv = lambda s, t, la=la, lb=lb: np.stack([shift[0] + t * lb / 0.62, shift[1] + s * la / 1.7], 1)
+                else:
+                    uv = lambda s, t, la=la, lb=lb: np.stack([shift[0] + s * la / 0.62, shift[1] + t * lb / 1.7], 1)
+                self.quad_grid(np.asarray(center) + R @ o, R @ u, R @ v, nu, nv, R @ n, lambda p, s, t: color(p), uv, mat)
 
     def write(self, path):
-        P, N, C, F = (np.concatenate(x) for x in (self.P, self.N, self.C, self.F))
+        P, N, C, U = (np.concatenate(x) for x in (self.P, self.N, self.C, self.U))
+        total = 0
         with open(path, "wb") as f:
-            f.write(b"LMSH" + struct.pack("<iii", 1, len(P), F.size))
+            f.write(b"LMSH" + struct.pack("<iii", 2, len(P), len(self.F)))
+            for name, faces in self.F.items():
+                count = sum(len(x) for x in faces)
+                total += count
+                f.write(struct.pack("<i", len(name)) + name.encode("ascii") + struct.pack("<i", count * 3))
             f.write(P.astype("<f4").tobytes() + N.astype("<f4").tobytes())
-            f.write(np.clip(C + 0.5, 0, 255).astype("u1").tobytes() + F.astype("<i4").tobytes())
-        print("LUCENT %-24s %7d tam giac" % (os.path.basename(path), len(F)))
+            f.write(np.clip(C + 0.5, 0, 255).astype("u1").tobytes() + U.astype("<f4").tobytes())
+            for faces in self.F.values():
+                f.write(np.concatenate(faces).astype("<i4").tobytes())
+        print("LUCENT %-22s %7d tam giac  %s" % (os.path.basename(path), total, " ".join(self.F)))
 
 
 def rot(axis, degrees):
@@ -142,7 +158,7 @@ def boulder(b, rng, center, size, level, moss=0.0):
     if moss:
         k = np.clip((n[:, 1:2] - 0.25) * 1.6, 0, 1) * moss
         col = col * (1 - k) + np.array([92, 108, 50]) * k
-    b.add(p + np.asarray(center), n, col, tri)
+    b.add(p + np.asarray(center), n, col, tri, mat="Stone")
 
 
 def stone_face(b, rng, o, u, v, n, width, height, size):
@@ -184,12 +200,14 @@ def shingles(b, rng, start, along, length, down, normal, slope, exposed=0.19):
             f = [(0, 1, 2), (0, 2, 3)]
             if np.dot(np.cross(p[1] - p[0], p[2] - p[0]), normal) < 0:
                 f = [(0, 2, 1), (0, 3, 2)]
-            b.add(p, normal, np.stack([tone, tone, tone * 0.92, tone * 0.92]), f)
+            su, sv, du = rng.random(), rng.random(), (x1 - x0) / 0.62
+            uv = np.array([(su, sv), (su + du, sv), (su + du, sv + (end - head) / 1.2), (su, sv + (end - head) / 1.2)])
+            b.add(p, normal, np.stack([tone, tone, tone * 0.92, tone * 0.92]), f, uv)
             q = np.array([at(x0, end, lift), at(x1, end, lift), at(x1, end, lift - 0.022), at(x0, end, lift - 0.022)])
             f = [(0, 1, 2), (0, 2, 3)]
             if np.dot(np.cross(q[1] - q[0], q[2] - q[0]), down) < 0:
                 f = [(0, 2, 1), (0, 3, 2)]
-            b.add(q, down, np.tile(tone * 0.62, (4, 1)), f)
+            b.add(q, down, np.tile(tone * 0.62, (4, 1)), f, uv)
 
 
 def house():
@@ -202,7 +220,7 @@ def house():
 
     def round_log(a, c, r=LOG_R):
         length = np.linalg.norm(np.asarray(c) - np.asarray(a))
-        log(b, rng, a, c, r * rng.uniform(0.97, 1.05), r * rng.uniform(0.95, 1.03), 10, max(3, int(length / 0.7) + 2), rng.choice(wood), 0.006)
+        log(b, rng, a, c, r * rng.uniform(0.97, 1.05), r * rng.uniform(0.95, 1.03), 14, max(4, int(length / 0.45) + 2), rng.choice(wood), 0.006, mat="Log")
 
     def wall(o, u, n, length, base, courses, offset, openings, over=0.34, taper=None):
         """Tuong go tron. openings: (x0, x1, y0, y1) tinh tu san. taper(y) -> (x trai, x phai) cho dau hoi."""
@@ -230,7 +248,7 @@ def house():
         o, u, n = np.asarray(o, float), np.asarray(u, float), np.asarray(n, float)
         c = o + u * (x0 + x1) / 2 + UP * (FLOOR + (y0 + y1) / 2)
         w, h = x1 - x0, y1 - y0
-        glass.quad_grid(c - u * w / 2 - UP * h / 2 + n * 0.03, u * w, UP * h, 1, 1, n, lambda p, s, t: np.tile([60.0, 66, 72], (len(p), 1)))
+        glass.quad_grid(c - u * w / 2 - UP * h / 2 + n * 0.03, u * w, UP * h, 1, 1, n, lambda p, s, t: np.tile([60.0, 66, 72], (len(p), 1)), None, "Glass")
         R = np.stack([u, UP, n], 1)
         for sx in (-1, 1):
             b.box(c + u * sx * w / 2 + n * 0.10, (0.11, h + 0.20, 0.16), trim(), R, along=1, cuts=4)
@@ -360,7 +378,7 @@ def house():
     for sx in (X0 - 0.08, X1 + 0.08):
         b.box((sx, FLOOR - 0.17, (Z1 + DZ) / 2), (0.08, 0.20, DZ - Z1), dark(), None, along=2, cuts=4)
     stone_face(b, rng, (X0, 0, DZ - 0.18), U, UP, F, width, FLOOR - 0.26, 0.21)
-    pole = lambda a, c, r: log(b, rng, a, c, r, r * 0.95, 8, max(3, int(np.linalg.norm(np.subtract(c, a)) / 0.6) + 2), rng.choice(wood), 0.004)
+    pole = lambda a, c, r: log(b, rng, a, c, r, r * 0.95, 8, max(3, int(np.linalg.norm(np.subtract(c, a)) / 0.6) + 2), rng.choice(wood), 0.004, mat="Log")
     gate = 0.80
     segments = [((X0 - 0.02, DZ - 0.08), (-2 - gate, DZ - 0.08)), ((-2 + gate, DZ - 0.08), (X1 + 0.02, DZ - 0.08)),
                 ((X0 - 0.02, Z1 + 0.35), (X0 - 0.02, DZ - 0.08)), ((X1 + 0.02, Z1 + 0.35), (X1 + 0.02, DZ - 0.08))]
@@ -386,12 +404,12 @@ def house():
         for k in range(12 - row % 2):
             cx = -5.05 + 0.125 * k + 0.0625 * (row % 2)
             log(b, rng, (cx, FLOOR + 0.03 + 0.062 + row * 0.108, Z1 + 0.20), (cx, FLOOR + 0.03 + 0.062 + row * 0.108, Z1 + 0.62), 0.058, 0.058, 7, 2,
-                rng.choice([(176, 146, 108), (150, 124, 96), (128, 108, 88)]), 0.0)
+                rng.choice([(176, 146, 108), (150, 124, 96), (128, 108, 88)]), 0.0, mat="BarkSpruce")
     return b, glass
 
 
 # ---------------------------------------------------------------- Hang rao
-def log(b, rng, start, end, r0, r1, sides, rings, tone, wobble, cap=True):
+def log(b, rng, start, end, r0, r1, sides, rings, tone, wobble, cap=True, mat="WoodOld"):
     start, end = np.asarray(start, float), np.asarray(end, float)
     d = end - start
     length = np.linalg.norm(d)
@@ -408,8 +426,7 @@ def log(b, rng, start, end, r0, r1, sides, rings, tone, wobble, cap=True):
     R = (r0 + (r1 - r0) * T) * (1 + 0.10 * np.cos(A * 2 + phase[2]) + 0.06 * np.cos(A * 3 + phase[3] + T * 2) + 0.04 * np.cos(A * 7 + phase[4]))
     radial = np.cos(A)[..., None] * side + np.sin(A)[..., None] * up
     p = start + (T * length)[..., None] * d + bx[..., None] * side + by[..., None] * up + R[..., None] * radial
-    streak = 0.90 + 0.14 * np.cos(A * 7 + phase[4]) + 0.05 * np.sin(T * 23 + A * 3 + phase[5])
-    col = np.asarray(tone, float) * streak[..., None]
+    col = np.asarray(tone, float) * (0.94 + 0.10 * np.sin(T * 5 + phase[5]) * np.cos(A + phase[4]))[..., None]
     moss = np.clip(1 - p[..., 1] / 0.22, 0, 1)[..., None] * 0.55
     col = col * (1 - moss) + np.array([84, 88, 54]) * moss
     i = np.arange(rings * (sides + 1)).reshape(rings, sides + 1)
@@ -418,7 +435,9 @@ def log(b, rng, start, end, r0, r1, sides, rings, tone, wobble, cap=True):
     P = p.reshape(-1, 3)
     if np.dot(np.cross(P[f[0][1]] - P[f[0][0]], P[f[0][2]] - P[f[0][0]]), radial.reshape(-1, 3)[f[0][0]]) < 0:
         f = f[:, [0, 2, 1]]
-    b.add(P, radial.reshape(-1, 3), col, f)
+    around = max(1, round(2 * math.pi * r0 / 0.62)) if r0 > 0.05 else 0.5
+    uv = np.stack([A / (2 * math.pi) * around + phase[0], T * length / 1.7 + phase[1]], -1)
+    b.add(P, radial.reshape(-1, 3), col, f, uv, mat)
     if cap:
         for end_index, n in ((0, -d), (rings - 1, d)):
             ring = p[end_index, :-1]
@@ -426,7 +445,9 @@ def log(b, rng, start, end, r0, r1, sides, rings, tone, wobble, cap=True):
             g = [(0, 1 + k, 1 + (k + 1) % sides) for k in range(sides)]
             if np.dot(np.cross(pts[1] - pts[0], pts[2] - pts[0]), n) < 0:
                 g = [(x, z, y) for x, y, z in g]
-            b.add(pts, n, np.tile(np.asarray(tone, float) * 1.18, (len(pts), 1)), g)
+            ang = np.arange(sides) * 2 * math.pi / sides
+            uv = np.concatenate([[[0.5, 0.5]], np.stack([0.5 + 0.49 * np.cos(ang), 0.5 + 0.49 * np.sin(ang)], 1)])
+            b.add(pts, n, np.tile(np.asarray(tone, float) * 1.25, (len(pts), 1)), g, uv, "EndGrain")
 
 
 def fence():
@@ -446,40 +467,29 @@ def fence():
             gate = z == 10 and x in (-3, -1)
             h = 1.32 if gate else rng.uniform(1.0, 1.12)
             r = 0.085 if gate else rng.uniform(0.058, 0.070)
-            log(b, rng, (x, -0.15, z), (x + rng.uniform(-0.035, 0.035), h, z + rng.uniform(-0.035, 0.035)), r * 1.08, r * 0.9, 12, 9, rng.choice(tones), 0.010)
+            log(b, rng, (x, -0.15, z), (x + rng.uniform(-0.035, 0.035), h, z + rng.uniform(-0.035, 0.035)), r * 1.08, r * 0.9, 14, 12, rng.choice(tones), 0.014)
         for (ax, az), (bx, bz) in zip(pts[:-1], pts[1:]):
             dx, dz = (bx - ax) / 2 * 0.07, (bz - az) / 2 * 0.07
             for y in (0.45, 0.82):
                 log(b, rng, (ax - dx, y + rng.uniform(-0.035, 0.035), az - dz), (bx + dx, y + rng.uniform(-0.035, 0.035), bz + dz),
-                    rng.uniform(0.036, 0.046), rng.uniform(0.032, 0.042), 9, 12, rng.choice(tones), 0.030)
+                    rng.uniform(0.036, 0.046), rng.uniform(0.032, 0.042), 11, 16, rng.choice(tones), 0.034)
     return b
 
 
 # ---------------------------------------------------------------- Rung Bac Au
-ZONES = [(14.0, 24.0), (-18.0, 20.0)]
-
-
 def path_center(z):  # phai khop voi GrassGenerator.PathCenter
     return -2 + 0.10 * math.sin(z * 0.9) + 0.010 * max(z - 10, 0) ** 2
 
 
 def in_clearing(x, z):
     """Khoang trong giua rung. Phai khop voi ForestClearing.Contains trong C#."""
-    if abs(x) < 12.5 and -19.5 < z < 13:
+    side = 12.6 + 1.2 * math.sin(z * 0.42) + 0.7 * math.sin(z * 1.13 + 1.0)
+    if abs(x) < side and -19.5 < z < 13:
         return True
-    if -11 < x < 8 and 0 < z < 27:
+    dx, dz = x / (15.5 + 1.6 * math.sin(z * 0.5)), (z - 13) / (17.0 + 2.0 * math.sin(x * 0.45))
+    if z >= 13 and dx * dx + dz * dz < 1:
         return True
-    if 0 < z < 50 and abs(x - path_center(z)) < 3.2:
-        return True
-    for zx, zz in ZONES:
-        if (x - zx) ** 2 + (z - zz) ** 2 < 11.0 ** 2:
-            return True
-        far = math.hypot(zx, zz)
-        along = (x * zx + z * zz) / far
-        aside = abs(x * zz - z * zx) / far
-        if 0 < along < far and aside < 2.0 + along * 0.20:  # giu tam nhin tu cho nguoi choi toi go dat
-            return True
-    return False
+    return 0 < z < 52 and abs(x - path_center(z)) < 2.6
 
 
 def edge_distance(angle):
@@ -490,132 +500,148 @@ def edge_distance(angle):
     return r
 
 
-def cards(b, base, axis, wide, length, width, normal, tone, ao):
-    """Nhieu manh la hinh thoi."""
-    n = len(base)
-    L, W = np.asarray(length).reshape(-1, 1), np.asarray(width).reshape(-1, 1)
-    p = np.stack([base, base + axis * L * 0.42 + wide * W * 0.5, base + axis * L, base + axis * L * 0.42 - wide * W * 0.5], 1)
-    col = np.concatenate([tone, np.asarray(ao).reshape(-1, 1)], 1)
-    i = np.arange(n)[:, None] * 4
-    b.add(p.reshape(-1, 3), np.repeat(normal, 4, 0), np.repeat(col, 4, 0), np.concatenate([i + np.array([[0, 1, 2]]), i + np.array([[0, 2, 3]])]))
-
-
 def unit_rows(v):
-    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
+    v = np.asarray(v, float)
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
-def trunk(b, rng, height, r0, sides, rings, color, lean=0.02):
-    t = np.linspace(0, 1, rings) ** 1.2
+TILES = {"spruce": (0.0, 0.5), "pine": (0.5, 0.5), "birch": (0.0, 0.0), "fern": (0.5, 0.0)}
+
+
+def strip(b, tile, points, width, side, normal, tint, ao):
+    """Canh la: dai cong theo cac diem, dan anh mot canh (goc canh o day o anh)."""
+    points, side, normal = np.asarray(points, float), np.asarray(side, float), np.asarray(normal, float)
+    m = len(points)
+    u0, v0 = TILES[tile]
+    p, uv, col, nn = [], [], [], []
+    for k in range(m):
+        t = k / (m - 1)
+        for s in (-0.5, 0.5):
+            p.append(points[k] + side * width * s)
+            uv.append((u0 + 0.004 + 0.492 * (s + 0.5), v0 + 0.004 + 0.492 * t))
+            col.append((*(np.asarray(tint, float) * 128), ao * (0.55 + 0.45 * t)))
+            nn.append(normal + side * s * 0.7)
+    f = []
+    for k in range(m - 1):
+        f += [(2 * k, 2 * k + 1, 2 * k + 3), (2 * k, 2 * k + 3, 2 * k + 2)]
+    b.add(p, unit_rows(nn), col, f, uv, "Foliage")
+
+
+def trunk(b, rng, height, r0, sides, rings, color, lean, mat, tile_u, tile_v, rough=0.0):
+    t = np.linspace(0, 1, rings) ** 1.25
     a = np.linspace(0, 2 * math.pi, sides + 1)
     T, A = np.meshgrid(t, a, indexing="ij")
     ph = rng.uniform(0, 6)
-    cx, cz = lean * height * np.sin(T * 2.2 + ph) - lean * height * math.sin(ph), lean * height * np.cos(T * 1.9 + ph) - lean * height * math.cos(ph)
-    R = r0 * ((1 - T) ** 0.85 * 0.96 + 0.04) * (1 + 0.8 * np.exp(-T * height / 0.35))
+    cx = lean * height * (np.sin(T * 2.2 + ph) - math.sin(ph))
+    cz = lean * height * (np.cos(T * 1.9 + ph) - math.cos(ph))
+    R = r0 * ((1 - T) ** 0.85 * 0.96 + 0.04)
+    foot = np.exp(-T * height / 0.40)
+    R = R * (1 + foot * (0.55 + 0.45 * np.cos(A * 5 + ph)) + rough * np.sin(A * 3 + T * 9))  # re noi o goc
     N = np.stack([np.cos(A), 0 * A, np.sin(A)], -1)
-    p = np.stack([cx, T * height - 0.1, cz], -1) + N * R[..., None]
+    P = (np.stack([cx, T * height - 0.1, cz], -1) + N * R[..., None]).reshape(-1, 3)
     i = np.arange(rings * (sides + 1)).reshape(rings, sides + 1)
     q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
     f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-    P = p.reshape(-1, 3)
-    if np.dot(np.cross(P[f[0][1]] - P[f[0][0]], P[f[0][2]] - P[f[0][0]]), N.reshape(-1, 3)[f[0][0]]) < 0:
+    N = N.reshape(-1, 3)
+    if np.dot(np.cross(P[f[0][1]] - P[f[0][0]], P[f[0][2]] - P[f[0][0]]), N[f[0][0]]) < 0:
         f = f[:, [0, 2, 1]]
-    b.add(P, N.reshape(-1, 3), color(T, A).reshape(-1, 3), f)
+    b.add(P, N, color(T, A).reshape(-1, 3), f, np.stack([A / (2 * math.pi) * tile_u, T * height / tile_v], -1), mat)
     return lambda y: np.array([np.interp(y, t * height, cx[:, 0]), y, np.interp(y, t * height, cz[:, 0])])
 
 
-def spruce(seed, height, whorls, per_whorl, twigs, scale):
-    """Van sam: tan hinh thap, canh ru xuong, sat dat."""
-    rng, nrng = random.Random(seed), np.random.default_rng(seed)
+UP = np.array([0, 1.0, 0])
+
+
+def spruce(seed, height, whorls, per_whorl, segments, layers, widen):
+    """Van sam: tang canh ru xuong, dau canh hoi vut len."""
+    rng = random.Random(seed)
     b = Builder()
-    bark = lambda T, A: np.array([98.0, 82, 68]) * (0.85 + 0.2 * np.cos(A * 6 + T * 30))[..., None]
-    axis_at = trunk(b, rng, height, height * 0.016, 7 if twigs > 8 else 5, 8, bark, 0.004)
-    B, D, L, W, N, T, O = [], [], [], [], [], [], []
+    near = layers > 1
+    axis_at = trunk(b, rng, height, height * 0.0145, 12 if near else 6, 16 if near else 5,
+                    lambda T, A: np.tile(np.array([120.0, 98, 82]), T.shape + (1,)), 0.004, "BarkSpruce", 2, 1.1)
     for k in range(whorls):
-        t = (k + rng.uniform(-0.3, 0.3)) / whorls
-        y = height * (0.05 + 0.93 * max(t, 0))
-        reach = height * 0.225 * (1 - max(t, 0)) ** 0.82 * rng.uniform(0.86, 1.10) + 0.10
-        for j in range(per_whorl):
-            a = 6.2832 * (j + rng.uniform(-0.35, 0.35)) / per_whorl + k * 1.1
+        t = min(0.985, max(0.0, (k + rng.uniform(-0.35, 0.35)) / whorls))
+        y = height * (0.045 + 0.945 * t)
+        reach = height * 0.215 * (1 - t) ** 0.80 * rng.uniform(0.88, 1.10) + 0.16
+        n = max(4, round(per_whorl * (1 - 0.35 * t)))
+        for j in range(n):
+            a = 2 * math.pi * (j + rng.uniform(-0.3, 0.3)) / n + k * 1.17
             out = np.array([math.cos(a), 0, math.sin(a)])
-            r = reach * rng.uniform(0.72, 1.10)
-            droop = rng.uniform(0.30, 0.52) * (1 - 0.75 * t)
-            tone = np.array([50, 74, 50]) * rng.uniform(0.80, 1.18)
-            s = (np.arange(twigs) + nrng.uniform(0, 1, twigs)) / twigs
-            s = 0.10 + 0.92 * s
-            pos = axis_at(y) + out * (s * r)[:, None] + np.array([0, 1.0, 0]) * (-droop * r * s ** 1.3 + 0.16 * r * s ** 3)[:, None]
-            side = np.where(np.arange(twigs) % 2 == 0, 1.0, -1.0)[:, None] * np.array([-math.sin(a), 0, math.cos(a)])
-            d = unit_rows(out * 0.75 + side * nrng.uniform(0.4, 1.0, (twigs, 1)) + np.array([0, -1.0, 0]) * nrng.uniform(0.15, 0.75, (twigs, 1)))
-            B.append(pos); D.append(d)
-            L.append(r * (0.36 - 0.16 * s) * nrng.uniform(0.75, 1.25, twigs) + 0.10 * scale)
-            W.append(np.full(twigs, 0.050 * scale) + 0.022 * r * scale)
-            N.append(unit_rows(np.tile(out * 0.8 + np.array([0, 0.62, 0]), (twigs, 1)) + 0.30 * nrng.normal(0, 1, (twigs, 3))))
-            T.append(tone * (0.82 + 0.34 * s)[:, None] + np.array([8, 14, 4]) * (s > 0.85)[:, None])
-            O.append(235 * (0.26 + 0.74 * s ** 1.2) * (0.72 + 0.28 * t))
-    B, D, N, T = (np.concatenate(x) for x in (B, D, N, T))
-    wide = unit_rows(np.cross(D, np.array([0.02, 1.0, 0.03]) + 0.55 * nrng.normal(0, 1, D.shape)))
-    cards(b, B, D, wide, np.concatenate(L), np.concatenate(W), N, T, np.concatenate(O))
+            across = np.array([-math.sin(a), 0, math.cos(a)])
+            r = reach * rng.uniform(0.74, 1.14)
+            droop = rng.uniform(0.34, 0.60) * (1 - 0.95 * t)
+            s = np.linspace(0, 1, segments + 1)
+            pts = axis_at(y) + out * (s * r)[:, None] + UP * (r * (0.10 * s - droop * s ** 1.25 + 0.24 * s ** 3))[:, None]
+            tint = rng.uniform(0.74, 1.16) * (0.86 + 0.22 * t) * np.array([rng.uniform(0.92, 1.10), 1, rng.uniform(0.9, 1.12)])
+            up = unit_rows(out * 0.65 + UP * 0.75)
+            for l in range(layers):
+                roll = math.radians((rng.uniform(-14, 14), rng.uniform(48, 72), rng.uniform(-72, -48))[l])
+                side = across * math.cos(roll) + UP * math.sin(roll)
+                line = pts if l == 0 else pts[0] + (pts - pts[0]) * 0.86 - UP * 0.05 * r
+                strip(b, "spruce", line, r * 0.98 * widen * (1 if l == 0 else 0.72), side, up, tint * (1 if l == 0 else 0.86), 235 if l == 0 else 190)
+    top = axis_at(height * 0.93)
+    for l in range(2):
+        a = l * math.pi / 2 + 0.4
+        strip(b, "spruce", [top, top + UP * height * 0.045, top + UP * height * 0.09], height * 0.05, (math.cos(a), 0, math.sin(a)), UP, (1.05, 1.08, 1.0), 235)
     return b
 
 
-def pine(seed, height, clumps, per_clump, size, limbs):
-    """Thong Bac Au: than cao tro, nua tren mau cam, tan thua o ngon."""
-    rng, nrng = random.Random(seed), np.random.default_rng(seed)
+def pine(seed, height, limbs, per_limb, size, detail):
+    """Thong Bac Au: than cao tro mau cam o nua tren, tan thua tung cum."""
+    rng = random.Random(seed)
     b = Builder()
 
-    def bark(T, A):
-        k = np.clip((T - 0.35) / 0.25, 0, 1)[..., None]
-        c = np.array([104.0, 86, 72]) * (1 - k) + np.array([176.0, 110, 66]) * k
-        return c * (0.84 + 0.22 * np.cos(A * 5 + T * 40))[..., None]
-    axis_at = trunk(b, rng, height, height * 0.017, 9 if limbs else 5, 14 if limbs else 6, bark, 0.012)
-    for k in range(clumps):
-        t = 0.52 + 0.47 * (k + rng.random()) / clumps
+    def bark_tone(T, A):
+        k = np.clip((T - 0.30) / 0.28, 0, 1)[..., None]
+        return np.array([116.0, 96, 82]) * (1 - k) + np.array([196.0, 122, 74]) * k
+    axis_at = trunk(b, rng, height, height * 0.0165, 14 if detail else 6, 20 if detail else 6, bark_tone, 0.012, "BarkPine", 1, 1.5, 0.03)
+    for k in range(limbs):
+        t = 0.50 + 0.485 * (k + rng.random()) / limbs
         a = k * 2.39996 + rng.uniform(-0.4, 0.4)
-        r = height * 0.17 * math.sin(math.pi * min(1, (t - 0.45) / 0.58) ** 0.8) * rng.uniform(0.55, 1.1)
-        c = axis_at(height * t) + np.array([math.cos(a) * r, 0.14 * r, math.sin(a) * r])
-        if limbs:
-            log(b, rng, axis_at(height * t - 0.25 * r), c, 0.045 * (1.3 - t) * height / 11, 0.012, 5, 4, (166, 106, 68), 0.05, cap=False)
-        v = unit_rows(nrng.normal(0, 1, (per_clump, 3)))
-        rad = height * 0.062 * rng.uniform(0.8, 1.25)
-        base = c + v * np.array([1.25, 0.62, 1.25]) * rad * nrng.uniform(0.15, 0.95, (per_clump, 1))
-        d = unit_rows(v + np.array([0, 0.45, 0]) + 0.3 * nrng.normal(0, 1, (per_clump, 3)))
-        wide = unit_rows(np.cross(d, nrng.normal(0, 1, (per_clump, 3))))
-        tone = np.array([72, 96, 62]) * rng.uniform(0.85, 1.15) * nrng.uniform(0.85, 1.15, (per_clump, 1))
-        ao = 235 * np.clip(0.55 + 0.42 * v[:, 1], 0.25, 1)
-        cards(b, base, d, wide, size * nrng.uniform(0.7, 1.3, per_clump), np.full(per_clump, size * 0.30), unit_rows(v + np.array([0, 0.5, 0])), tone, ao)
-    return b
-
-
-def birch(seed, height, branches, per_branch, size, rings):
-    """Bach duong: vo trang van den, canh manh ru xuong."""
-    rng, nrng = random.Random(seed), np.random.default_rng(seed)
-    b = Builder()
-    marks = nrng.random((rings, 13)) < 0.16
-
-    def bark(T, A):
-        c = np.tile(np.array([216.0, 212, 202]), T.shape + (1,)) * (0.94 + 0.06 * np.cos(A * 3 + T * 9))[..., None]
-        m = marks[:T.shape[0], :T.shape[1]] | (nrng.random(T.shape) < 0.05)
-        m[:, -1] = m[:, 0]
-        c = np.where(m[..., None], np.array([62.0, 56, 52]), c)
-        k = np.clip(1 - T * height / 0.7, 0, 1)[..., None]
-        return c * (1 - k) + np.array([74.0, 66, 58]) * k
-    axis_at = trunk(b, rng, height, height * 0.0125, 9 if rings > 20 else 5, rings, bark, 0.016)
-    for k in range(branches):
-        t = 0.24 + 0.74 * (k + rng.random()) / branches
-        a = k * 2.39996 + rng.uniform(-0.4, 0.4)
-        r = height * 0.20 * (1 - ((t - 0.45) / 0.62) ** 2) * rng.uniform(0.7, 1.15)
-        start = axis_at(height * t)
+        r = height * 0.185 * math.sin(math.pi * min(1, (t - 0.42) / 0.62) ** 0.8) * rng.uniform(0.6, 1.15) + 0.25
         out = np.array([math.cos(a), 0, math.sin(a)])
-        end = start + out * r + np.array([0, 0.75 * r, 0])
-        if rings > 20:
-            log(b, rng, start, end, 0.030 * (1.25 - t) * height / 10 + 0.004, 0.005, 5, 5, (120, 104, 92), 0.05, cap=False)
-        s = nrng.uniform(0.15, 1.12, per_branch)
-        hang = nrng.random(per_branch) ** 1.5 * r * 0.95
-        base = start + (end - start) * s[:, None] + nrng.normal(0, 0.13 * r + 0.05, (per_branch, 3)) - np.array([0, 1.0, 0]) * hang[:, None]
-        d = unit_rows(nrng.normal(0, 1, (per_branch, 3)) + np.array([0, -1.1, 0]))
-        wide = unit_rows(np.cross(d, nrng.normal(0, 1, (per_branch, 3))))
-        tone = np.array([104, 134, 58]) * nrng.uniform(0.84, 1.16, (per_branch, 1)) + np.array([26, 14, 0]) * (nrng.random((per_branch, 1)) < 0.12)
-        n = unit_rows((base - axis_at(height * t)) / max(r, 0.1) + np.array([0, 0.5, 0]) + 0.35 * nrng.normal(0, 1, (per_branch, 3)))
-        cards(b, base, d, wide, size * nrng.uniform(0.7, 1.3, per_branch), np.full(per_branch, size * 0.72), n, tone, 235 * np.clip(0.42 + 0.5 * s, 0, 1))
+        start = axis_at(height * t)
+        end = start + out * r + UP * r * rng.uniform(0.05, 0.40)
+        if detail:
+            log(b, rng, start, end, 0.055 * (1.35 - t) * height / 11, 0.014, 6, 5, (176, 116, 78), 0.05, cap=False, mat="BarkPine")
+        for c in range(per_limb):
+            base = start + (end - start) * rng.uniform(0.45, 1.0)
+            d = unit_rows(out * rng.uniform(0.2, 1.0) + np.array([rng.gauss(0, 0.6), rng.uniform(0.0, 0.9), rng.gauss(0, 0.6)]))
+            side = unit_rows(np.cross(d, [rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1)]))
+            l = size * rng.uniform(0.75, 1.25)
+            strip(b, "pine", [base - d * l * 0.1, base + d * l * 0.45, base + d * l * 0.9 + UP * 0.06 * l], l * 0.95, side,
+                  unit_rows(d * 0.6 + UP * 0.7), np.array([1.0, 1.02, 1.0]) * rng.uniform(0.78, 1.18), 150 + 85 * max(0, d[1]))
+    return b
+
+
+def birch(seed, height, limbs, per_limb, size, detail):
+    """Bach duong: than trang, nhanh manh ru xuong."""
+    rng = random.Random(seed)
+    b = Builder()
+
+    def bark_tone(T, A):
+        k = np.clip(1 - T * height / 0.8, 0, 1)[..., None] * 0.75
+        return np.array([226.0, 220, 210]) * (1 - k) + np.array([92.0, 84, 76]) * k
+    axis_at = trunk(b, rng, height, height * 0.0115, 14 if detail else 6, 22 if detail else 6, bark_tone, 0.018, "BarkBirch", 1, 1.3)
+    for k in range(limbs):
+        t = 0.22 + 0.75 * (k + rng.random()) / limbs
+        a = k * 2.39996 + rng.uniform(-0.4, 0.4)
+        r = height * 0.19 * max(0.15, 1 - ((t - 0.45) / 0.62) ** 2) * rng.uniform(0.7, 1.15)
+        out = np.array([math.cos(a), 0, math.sin(a)])
+        start = axis_at(height * t)
+        end = start + out * r + UP * 0.80 * r
+        if detail:
+            log(b, rng, start, end, 0.034 * (1.25 - t) * height / 10 + 0.004, 0.006, 6, 6, (112, 96, 86), 0.06, cap=False, mat="BarkSpruce")
+        for c in range(per_limb):
+            s = 0.25 + 0.80 * (c + rng.random()) / per_limb
+            base = start + (end - start) * min(s, 1.0)
+            swing = unit_rows(out * rng.uniform(-0.2, 1.1) + np.array([rng.gauss(0, 0.6), 0, rng.gauss(0, 0.6)]))
+            l = size * rng.uniform(0.75, 1.3)
+            q = np.linspace(0, 1, 4)
+            pts = base + swing * (l * 0.55 * np.sin(q * 1.4))[:, None] + UP * (l * (0.16 * q - 0.90 * q ** 1.6))[:, None]
+            side = unit_rows(np.cross(pts[-1] - pts[0], [rng.gauss(0, 1), rng.gauss(0, 0.4), rng.gauss(0, 1)]))
+            strip(b, "birch", pts, l * 0.92, side, unit_rows(swing * 0.7 + out * 0.4 + UP * 0.5),
+                  np.array([rng.uniform(0.92, 1.14), 1.0, 0.95]) * rng.uniform(0.80, 1.16), 160 + 75 * min(1, s))
     return b
 
 
@@ -634,16 +660,17 @@ def place_trees():
             x, z = math.sin(a) * r, math.cos(a) * r
             if in_clearing(x, z) or any((x - q[2]) ** 2 + (z - q[3]) ** 2 < gap * gap for q in out):
                 continue
-            edge = r - edge_distance(a)
             u = rng.random()
-            kind = (2 if u < 0.30 else 1 if u < 0.46 else 0) if edge < 5 else (0 if u < 0.66 else 1 if u < 0.92 else 2)
-            lod = 0 if r < 20 else 1 if r < 38 else 2
+            at_edge = r - edge_distance(a) < 5
+            kind = (2 if u < 0.30 else 1 if u < 0.46 else 0) if at_edge else (0 if u < 0.66 else 1 if u < 0.92 else 2)
+            lod = 0 if r < 26 else 1 if r < 44 else 2
             scale = rng.uniform(0.62, 1.12) if kind == 0 else rng.uniform(0.85, 1.15)
             out.append((kind, lod, x, z, scale, rng.uniform(0, 360)))
     attempt(0.3, 9, 2.5, 5000)
     attempt(8, 24, 3.1, 6000)
     # Cay le trong khoang trong
-    for kind, x, z, s in ((2, 6.6, 3.2, 0.72), (2, 7.4, 4.6, 0.60), (0, -10.6, 6.5, 0.42), (0, 10.8, -6.0, 0.50), (1, -11.0, -4.0, 0.95)):
+    for kind, x, z, s in ((2, 6.6, 3.2, 0.72), (2, 7.5, 4.7, 0.60), (0, -10.4, 6.5, 0.42), (0, 10.6, -6.0, 0.50),
+                          (0, 5.2, 21.0, 0.36), (0, -7.6, 17.5, 0.55), (2, 11.0, 17.0, 0.80), (1, -10.0, 23.0, 0.90)):
         out.append((kind, 0, x, z, s, rng.uniform(0, 360)))
     return out
 
@@ -662,11 +689,9 @@ def forest_floor():
             x, z = math.sin(a) * (e - 0.8 + d), math.cos(a) * (e - 0.8 + d)
             w = 0.5 + 0.25 * math.sin(x * 0.9 + 1.3 * math.sin(z * 0.6)) + 0.25 * math.sin(z * 1.1 + 1.7 * math.sin(x * 0.5))
             k = min(1.0, d / 3.0)
-            y = -0.06 + 0.12 * k + 0.16 * w * k
-            moss, litter, meadow = np.array([74, 92, 42.0]), np.array([92, 72, 50.0]), np.array([80, 94, 46.0])
-            forest_ = moss * w + litter * (1 - w)
-            P.append((x, y, z))
-            C.append(np.append((meadow * (1 - k) + forest_ * k) * nrng.uniform(0.85, 1.12), 235 - 70 * k))
+            P.append((x, -0.06 + 0.12 * k + 0.16 * w * k, z))
+            under = np.array([74, 92, 42.0]) * w + np.array([92, 72, 50.0]) * (1 - w)
+            C.append(np.append((np.array([80, 94, 46.0]) * (1 - k) + under * k) * nrng.uniform(0.85, 1.12), 235 - 70 * k))
     P, C = np.array(P), np.array(C)
     f = []
     for i in range(na):
@@ -680,10 +705,9 @@ def forest_floor():
     n = np.zeros_like(P)
     for k in range(3):
         np.add.at(n, f[:, k], g)
-    b.add(P, unit_rows(n), C, f)
-    # Da tang phu reu
+    b.add(P, unit_rows(n), C, f, P[:, [0, 2]] / 0.9, "Floor")
     rng = random.Random(9)
-    for _ in range(95):
+    for _ in range(120):  # da tang phu reu
         a = rng.uniform(0, 6.2832)
         r = edge_distance(a) + rng.uniform(-0.6, 9)
         s = rng.uniform(0.18, 0.75) * (1.3 if rng.random() < 0.2 else 0.8)
@@ -693,32 +717,33 @@ def forest_floor():
 
 def undergrowth():
     """Duong xi va bui viet quat o mep rung."""
-    rng, nrng = random.Random(13), np.random.default_rng(13)
+    rng = random.Random(13)
     b = Builder()
-    for _ in range(620):
+    for _ in range(560):
         a = rng.uniform(0, 6.2832)
-        e = edge_distance(a)
-        r = e + rng.uniform(-0.5, 1) * 1.2 + 8 * rng.random() ** 2
-        c = np.array([math.sin(a) * r, 0.03, math.cos(a) * r])
-        if rng.random() < 0.45:  # duong xi
-            n, h = 13, rng.uniform(0.35, 0.65)
-            yaw = nrng.uniform(0, 6.2832, n)
-            out = np.stack([np.cos(yaw), np.zeros(n), np.sin(yaw)], 1)
-            d = unit_rows(out + np.array([0, 1.0, 0]) * nrng.uniform(0.5, 1.1, (n, 1)))
-            tone = np.array([88, 120, 48]) * rng.uniform(0.85, 1.12) * nrng.uniform(0.88, 1.12, (n, 1))
-            mid = c + d * h
-            wide = np.stack([-np.sin(yaw), np.zeros(n), np.cos(yaw)], 1)
-            nn = unit_rows(out * 0.4 + np.array([0, 1.0, 0]))
-            cards(b, np.tile(c, (n, 1)), d, wide, np.full(n, h * 1.2), np.full(n, h * 0.26), nn, tone * 0.85, np.full(n, 170))
-            cards(b, mid - d * h * 0.25, unit_rows(out - np.array([0, 0.15, 0])), wide, np.full(n, h * 0.85), np.full(n, h * 0.24), nn, tone, np.full(n, 225))
+        r = edge_distance(a) + rng.uniform(-0.8, 1.2) + 8 * rng.random() ** 2
+        c = np.array([math.sin(a) * r, 0.02, math.cos(a) * r])
+        if rng.random() < 0.55:  # duong xi
+            n, h = rng.randint(7, 11), rng.uniform(0.45, 0.85)
+            tone = rng.uniform(0.80, 1.15)
+            for k in range(n):
+                yaw = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / n
+                out = np.array([math.cos(yaw), 0, math.sin(yaw)])
+                l = h * rng.uniform(0.8, 1.15)
+                q = np.linspace(0, 1, 5)
+                pts = c + out * (l * 0.85 * q ** 1.2)[:, None] + UP * (l * (1.05 * q - 0.95 * q ** 2.2))[:, None]
+                strip(b, "fern", pts, l * 0.80, (-math.sin(yaw), 0, math.cos(yaw)), unit_rows(out * 0.35 + UP * 0.9),
+                      np.array([1.0, 1.0, 0.95]) * tone * rng.uniform(0.9, 1.1), 235)
         else:  # viet quat
-            n, h = 46, rng.uniform(0.18, 0.40)
-            v = unit_rows(nrng.normal(0, 1, (n, 3)))
-            v[:, 1] = np.abs(v[:, 1])
-            base = c + v * np.array([h * 1.3, h, h * 1.3]) * nrng.uniform(0.5, 1, (n, 1))
-            d = unit_rows(v + 0.5 * nrng.normal(0, 1, (n, 3)))
-            tone = np.array(rng.choice([(70, 94, 44), (82, 100, 46), (96, 92, 50)]), float) * nrng.uniform(0.85, 1.15, (n, 1))
-            cards(b, base, d, unit_rows(np.cross(d, nrng.normal(0, 1, (n, 3)))), np.full(n, 0.10), np.full(n, 0.07), unit_rows(v + np.array([0, 0.5, 0])), tone, 235 * (0.45 + 0.55 * v[:, 1]))
+            h = rng.uniform(0.22, 0.42)
+            tone = np.array(rng.choice([(0.62, 0.72, 0.62), (0.72, 0.76, 0.60), (0.86, 0.66, 0.50)])) * rng.uniform(0.85, 1.1)
+            for k in range(13):
+                yaw = rng.uniform(0, 6.2832)
+                out = np.array([math.cos(yaw), 0, math.sin(yaw)])
+                base = c + out * rng.uniform(0, 0.8) * h
+                d = unit_rows(out * rng.uniform(0.1, 0.9) + UP)
+                strip(b, "birch", [base, base + d * h * rng.uniform(0.8, 1.3)], h * 0.85,
+                      unit_rows(np.cross(d, [rng.gauss(0, 1), 0.2, rng.gauss(0, 1)])), unit_rows(d + out * 0.3), tone, 235)
     return b
 
 
@@ -728,66 +753,78 @@ HILLS = [((-45, 90), (55, 16, 25)), ((50, 100), (65, 21, 25)), ((110, 5), (25, 1
 
 def far_forest():
     rng = random.Random(5)
-    nrng = np.random.default_rng(5)
     b = Builder()
     for (hx, hz), (rx, ry, rz) in HILLS:
-        clumps = [(rng.uniform(-0.75, 0.75), rng.uniform(-0.75, 0.75), rng.uniform(0.14, 0.34)) for _ in range(16)]
         placed = 0
-        while placed < 210:
-            if rng.random() < 0.86:
-                cx, cz, cr = rng.choice(clumps)
-                u, w = cx + rng.gauss(0, cr * 0.5), cz + rng.gauss(0, cr * 0.5)
-            else:
-                u, w = rng.uniform(-0.95, 0.95), rng.uniform(-0.95, 0.95)
+        while placed < 230:
+            u, w = rng.uniform(-0.95, 0.95), rng.uniform(-0.95, 0.95)
             if u * u + w * w > 0.9:
                 continue
             x, z = hx + u * rx, hz + w * rz
             if math.hypot(x, z) < 58:
                 continue
             y = ry * math.sqrt(1 - u * u - w * w)
-            # Bo cay o suon khuat phia sau doi, nguoi choi khong bao gio thay.
-            slope = np.array([u / rx, y / (ry * ry), w / rz])
-            to_player = np.array([-x, 1.0 - y, -z])
-            if np.dot(slope, to_player) / np.linalg.norm(slope) / np.linalg.norm(to_player) < -0.12:
+            slope = unit_rows([u / rx, y / (ry * ry), w / rz])
+            if np.dot(slope, unit_rows([-x, 1.0 - y, -z])) < -0.12:  # suon khuat, khong bao gio thay
                 continue
-            conifer = rng.random() < 0.82
-            h = rng.uniform(5.5, 9.0) if conifer else rng.uniform(3.4, 5.4)
-            r = h * (rng.uniform(0.17, 0.22) if conifer else rng.uniform(0.32, 0.42))
-            # Moi cay la mot dam la to ban, nhin tu xa thanh tan cay mem chu khong thanh khoi goc canh.
-            n = 48 if conifer else 60
-            v = nrng.normal(0, 1, (n, 3))
-            v /= np.linalg.norm(v, axis=1, keepdims=True)
-            if conifer:
-                t = nrng.random(n) ** 1.3
-                a = nrng.uniform(0, 6.2832, n)
-                rad = (1 - t) * r * nrng.uniform(0.55, 1.0, n)
-                base = np.stack([np.cos(a) * rad, 0.4 + t * (h - 0.4), np.sin(a) * rad], 1)
-                out_dir = np.stack([np.cos(a), np.full(n, -0.55), np.sin(a)], 1)
-                size = (0.45 + 1.15 * (1 - t)) * h * 0.12
-                soft = np.stack([np.cos(a), np.full(n, 0.55), np.sin(a)], 1)
-                tone = np.array([54, 78, 50]) * rng.uniform(0.85, 1.15)
-                depth = 0.55 + 0.45 * t
-            else:
-                lobes = nrng.normal(0, 0.42, (5, 3))
-                c = lobes[nrng.integers(0, 5, n)]
-                q = c + v * nrng.uniform(0.28, 0.60, (n, 1))
-                base = np.stack([q[:, 0] * r, h * (0.56 + 0.40 * np.clip(q[:, 1], -1, 1.0)), q[:, 2] * r], 1)
-                out_dir = v + np.array([0, 0.1, 0])
-                size = np.full(n, h * 0.15)
-                soft = q + np.array([0, 0.45, 0])
-                tone = np.array(rng.choice([(78, 102, 50), (88, 112, 54), (66, 92, 46), (98, 112, 58)]), float) * rng.uniform(0.88, 1.12)
-                depth = np.clip(0.62 + 0.38 * q[:, 1], 0.35, 1)
-            out_dir = out_dir / np.linalg.norm(out_dir, axis=1, keepdims=True)
-            soft = soft / np.maximum(np.linalg.norm(soft, axis=1, keepdims=True), 1e-6)
-            wide = np.cross(out_dir, nrng.normal(0, 1, (n, 3)))
-            wide /= np.linalg.norm(wide, axis=1, keepdims=True)
-            size = (size * nrng.uniform(0.7, 1.3, n))[:, None]
-            quad = np.stack([base - out_dir * size * 0.5, base + wide * size * 0.42, base + out_dir * size * 0.7, base - wide * size * 0.42], 1)
-            col = np.concatenate([tone * nrng.uniform(0.86, 1.14, (n, 1)), (235 * depth)[:, None]], 1)
-            i = np.arange(n)[:, None] * 4
-            faces = np.concatenate([i + np.array([[0, 1, 2]]), i + np.array([[0, 2, 3]])])
-            b.add(quad.reshape(-1, 3) + np.array([x, y - 0.4, z]), np.repeat(soft, 4, 0), np.repeat(col, 4, 0), faces)
+            conifer = rng.random() < 0.85
+            h = rng.uniform(6.0, 10.0) if conifer else rng.uniform(4.5, 7.0)
+            at = np.array([x, y - 0.4, z])
+            tone = rng.uniform(0.72, 1.08)
+            for k in range(13):
+                a = k * 2.39996 + rng.uniform(-0.3, 0.3)
+                out = np.array([math.cos(a), 0, math.sin(a)])
+                if conifer:
+                    t = k / 13
+                    l = (1 - t) ** 0.8 * h * 0.27 + 0.3
+                    base = at + UP * h * (0.06 + 0.90 * t)
+                    strip(b, "spruce", [base - out * l * 0.4, base + out * l * 0.3 - UP * 0.12 * l, base + out * l - UP * 0.42 * l], l * 1.7,
+                          (-math.sin(a), 0, math.cos(a)), unit_rows(out * 0.8 + UP * 0.6), np.array([1.0, 1.0, 1.05]) * tone, 160 + 75 * t)
+                else:
+                    v = unit_rows([rng.gauss(0, 1), rng.gauss(0.2, 0.8), rng.gauss(0, 1)])
+                    c = at + UP * h * 0.62 + v * np.array([0.38, 0.32, 0.38]) * h * 0.75
+                    l = h * 0.42
+                    strip(b, "birch", [c + UP * l * 0.5, c - UP * l * 0.5], l, unit_rows(np.cross([0.1, 1, 0.1], v)),
+                          unit_rows(v + UP * 0.45), np.array([1.0, 0.95, 0.9]) * tone, 190)
             placed += 1
+    return b
+
+
+# ---------------------------------------------------------------- Bo cong anh nho moc tu hat trong vuon
+def meadow_dandelion():
+    rng = random.Random(31)
+    b = Builder()
+    for k in range(10):
+        a = k * 2.39996 + rng.uniform(-0.2, 0.2)
+        out, side = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
+        l, lift = rng.uniform(0.085, 0.145), rng.uniform(0.10, 0.45)
+        rows = 13
+        p, c = [], []
+        for j in range(rows):
+            t = j / (rows - 1)
+            w = 0.004 + 0.021 * math.sin(math.pi * min(1, t ** 1.5)) * (1.25 if j % 2 else 0.55)
+            m = out * l * (t - (0.10 if j % 2 else 0)) + UP * (0.006 + l * (lift * t + 0.25 * t * (1 - t) - 0.22 * t * t))
+            p += [m - side * w + UP * w * 0.25, m, m + side * w + UP * w * 0.25]
+            g = np.array([96.0, 128, 52]) * rng.uniform(0.9, 1.1)
+            c += [g, np.array([152.0, 160, 100]) if t > 0.25 else np.array([150.0, 100, 88]), g]
+        f = []
+        for j in range(rows - 1):
+            q = 3 * j
+            f += [(q, q + 1, q + 4), (q, q + 4, q + 3), (q + 1, q + 2, q + 5), (q + 1, q + 5, q + 4)]
+        b.add(p, unit_rows(UP + out * 0.2), c, f, mat="Plant")
+    h = 0.13
+    ang = np.arange(6) * math.pi / 3
+    ring = np.stack([np.cos(ang), 0 * ang, np.sin(ang)], 1)
+    b.add(np.concatenate([ring * 0.0025, ring * 0.0020 + UP * h]), np.concatenate([ring, ring]), np.tile([150.0, 162, 100], (12, 1)),
+          [x for i in range(6) for x in ((i, (i + 1) % 6, 6 + (i + 1) % 6), (i, 6 + (i + 1) % 6, 6 + i))], mat="Plant")
+    for layer, (n, r, rise) in enumerate(((22, 0.023, 0.002), (18, 0.018, 0.007), (12, 0.011, 0.010))):
+        for k in range(n):
+            a = 2 * math.pi * (k + 0.37 * layer + rng.uniform(-0.2, 0.2)) / n
+            out, side = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
+            rr = r * rng.uniform(0.86, 1.08)
+            base = UP * (h + 0.002)
+            b.add([base, base + out * rr * 0.6 + UP * rise * 0.8 - side * 0.0021, base + out * rr + UP * rise, base + out * rr * 0.6 + UP * rise * 0.8 + side * 0.0021],
+                  unit_rows(UP + out * 0.4), [(196, 140, 14), (232, 184, 22), (240, 200, 40), (232, 184, 22)], [(0, 1, 2), (0, 2, 3)], mat="Plant")
     return b
 
 
@@ -799,18 +836,19 @@ def main():
     save(walls, "env_house")
     save(glass, "env_house_glass")
     save(fence(), "env_fence")
-    save(spruce(1, 13.0, 38, 10, 32, 1.0), "env_spruce_0")
-    save(spruce(2, 13.0, 28, 8, 13, 1.8), "env_spruce_1")
-    save(spruce(3, 13.0, 17, 6, 5, 3.8), "env_spruce_2")
-    save(pine(4, 13.5, 46, 150, 0.36, True), "env_pine_0")
-    save(pine(5, 13.5, 30, 60, 0.58, True), "env_pine_1")
-    save(pine(6, 13.5, 18, 22, 1.00, False), "env_pine_2")
-    save(birch(7, 11.0, 58, 190, 0.125, 90), "env_birch_0")
-    save(birch(8, 11.0, 40, 62, 0.230, 40), "env_birch_1")
-    save(birch(9, 11.0, 24, 26, 0.420, 12), "env_birch_2")
+    save(spruce(1, 13.0, 44, 8, 4, 3, 1.0), "env_spruce_0")
+    save(spruce(2, 13.0, 30, 7, 2, 1, 1.25), "env_spruce_1")
+    save(spruce(3, 13.0, 17, 6, 1, 1, 1.75), "env_spruce_2")
+    save(pine(4, 13.5, 46, 13, 0.95, True), "env_pine_0")
+    save(pine(5, 13.5, 30, 7, 1.35, True), "env_pine_1")
+    save(pine(6, 13.5, 18, 4, 2.10, False), "env_pine_2")
+    save(birch(7, 11.0, 78, 20, 0.70, True), "env_birch_0")
+    save(birch(8, 11.0, 54, 12, 0.98, True), "env_birch_1")
+    save(birch(9, 11.0, 30, 8, 1.40, False), "env_birch_2")
     save(forest_floor(), "env_forest_floor")
     save(undergrowth(), "env_undergrowth")
     save(far_forest(), "env_far_forest")
+    save(meadow_dandelion(), "meadow_dandelion")
     trees = place_trees()
     with open(os.path.join(out, "env_trees.txt"), "w") as f:
         for kind, lod, x, z, s, yaw in trees:

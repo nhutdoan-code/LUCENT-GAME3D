@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Stone
-  m_Shader: {fileID: 4800000, guid: 335cc8fa38b897a478d421b48f6e7f73, type: 3}
+  m_Shader: {fileID: 4800000, guid: b6cb6e2ccb136174099e73f2f01469fc, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -22,10 +22,25 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: e1edc388ede7edf4393da17d4ac81c47, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalTex:
+        m_Texture: {fileID: 2800000, guid: 7bdf8e917b5d56c4baefb11b6131ba3b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Bump: 0.5
+    - _Grain: 110
+    - _GrainAmount: 1
+    - _GrainDistance: 4
+    - _NormalStrength: 1
+    - _Smoothness: 0.25
+    - _Tiling: 9
+    - _Triplanar: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

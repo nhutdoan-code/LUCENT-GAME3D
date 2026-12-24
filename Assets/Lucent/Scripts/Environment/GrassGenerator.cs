@@ -12,18 +12,6 @@ namespace Lucent
         public byte r, g, b, a;
     }
 
-    /// <summary>Gò đất hình bầu dục, bán kính ngang và nửa chiều cao.</summary>
-    public struct Mound
-    {
-        public float x, y, z, radius, halfHeight;
-
-        public float HeightAt(float px, float pz)
-        {
-            float d = ((px - x) * (px - x) + (pz - z) * (pz - z)) / (radius * radius);
-            return d >= 1f ? float.MinValue : y + halfHeight * (float)Math.Sqrt(1f - d);
-        }
-    }
-
     /// <summary>
     /// Sinh các lá cỏ quanh gốc tọa độ, nơi người chơi đứng. Không phụ thuộc Unity.
     /// Camera không di chuyển nên cỏ gần thì dày và mảnh, cỏ xa thì thưa và to bản.
@@ -47,16 +35,9 @@ namespace Lucent
         public readonly List<GrassVertex> vertices = new List<GrassVertex>();
         public readonly List<int> indices = new List<int>();
 
-        private readonly Mound[] hills;
-        private readonly Mound[] bareGround;
         private readonly Random random;
 
-        public GrassGenerator(Mound[] hills, Mound[] bareGround, int seed)
-        {
-            this.hills = hills;
-            this.bareGround = bareGround;
-            random = new Random(seed);
-        }
+        public GrassGenerator(int seed) { random = new Random(seed); }
 
         /// <summary>Tim lối đi tại độ sâu z. Phải khớp với PathCenter trong LucentGround.shader.</summary>
         public static float PathCenter(float z)
@@ -79,36 +60,20 @@ namespace Lucent
                 float z = r * (float)Math.Cos(angle);
 
                 float y = PlantBed.HeightAt(x, z);
-                foreach (Mound m in hills) y = Math.Max(y, m.HeightAt(x, z));
-                if (IsBare(x, z, y)) continue;
+                if (IsBare(x, z)) continue;
                 AddBlade(x, y, z, ring.width, ring.segments, BladeHeight(x, z, r));
             }
         }
 
-        /// <summary>Cỏ mọc trên mặt một vùng đất trống, dùng khi vùng đó xanh lại.</summary>
-        public void AddOnMound(Mound target, float perSquareMeter, float width)
+        /// <summary>Nền nhà chính cùng hiên, và cánh bên trái.</summary>
+        public static bool IsHouse(float x, float z)
         {
-            vertices.Clear();
-            indices.Clear();
-            int count = (int)(Math.PI * target.radius * target.radius * perSquareMeter);
-            for (int i = 0; i < count; i++)
-            {
-                float angle = Range(0f, (float)(2 * Math.PI));
-                float r = target.radius * 0.97f * (float)Math.Sqrt(random.NextDouble());
-                float x = target.x + r * (float)Math.Sin(angle);
-                float z = target.z + r * (float)Math.Cos(angle);
-                float y = target.HeightAt(x, z);
-                bool buried = y < 0f;
-                foreach (Mound m in hills) buried |= m.HeightAt(x, z) > y;
-                if (!buried) AddBlade(x, y, z, width, 1, Range(0.14f, 0.30f));
-            }
+            return (x > -5.7f && x < 2.5f && z > -17.7f && z < -7.2f)
+                || (x > -9.8f && x < -5.4f && z > -15.7f && z < -10.3f);
         }
 
-        private bool IsBare(float x, float z, float y)
+        private bool IsBare(float x, float z)
         {
-            foreach (Mound m in bareGround)
-                if (m.HeightAt(x, z) > y - 0.02f) return true;
-
             // Trên gò trồng cây chỉ lác đác vài bụi cỏ, cách xa gốc bồ công anh.
             float grass = PlantBed.GrassAmount(x, z);
             if (grass < 1f)
@@ -119,9 +84,7 @@ namespace Lucent
                 if (random.NextDouble() > chance) return true;
             }
 
-            // Nhà chính cùng hiên, và cánh bên trái.
-            if (x > -5.7f && x < 2.5f && z > -17.7f && z < -7.2f) return true;
-            if (x > -9.8f && x < -5.4f && z > -15.7f && z < -10.3f) return true;
+            if (IsHouse(x, z)) return true;
             // Dưới tán rừng cỏ mọc rất thưa.
             if (!ForestClearing.Contains(x, z) && random.NextDouble() > 0.05) return true;
 

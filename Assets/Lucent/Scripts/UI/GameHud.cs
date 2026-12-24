@@ -62,7 +62,7 @@ namespace Lucent
 
             DrawWind(x, y, width);
             y += 30f;
-            GUI.Label(new Rect(x, y, width, 20f), ZoneText(), label);
+            GUI.Label(new Rect(x, y, width, 20f), "Bồ công anh mới trong vườn: " + game.meadow.Count, label);
             y += 26f;
 
             if (GUI.Button(new Rect(x, y, 119f, 26f), "Tưới nước (W)")) game.WaterPlant();
@@ -89,17 +89,12 @@ namespace Lucent
         {
             if (s.water < DandelionSim.ThirstyBelow) return "Cây đang khát. Bấm vào cây hoặc nhấn W để tưới.";
             if (!game.Plant.ReadyToRelease) return null;
-            int zone = game.Wind.ZoneAhead();
-            return zone < 0
-                ? "Hạt đã chín. Chờ gió thổi về một trong hai gò đất."
-                : "Gió đang thổi về phía " + game.zones[zone].displayName + ". Bấm vào cây hoặc nhấn Space để thả hạt.";
+            return "Hạt đã chín, gió đang thổi " + game.Wind.DirectionName() + ". Bấm vào cây hoặc nhấn Space để thả hạt.";
         }
 
         private void DrawWind(float x, float y, float width)
         {
-            int zone = game.Wind.ZoneAhead();
-            string where = zone < 0 ? "ra cánh đồng" : "về " + game.zones[zone].displayName;
-            GUI.Label(new Rect(x + 30f, y + 3f, width - 30f, 20f), "Gió thổi " + where, label);
+            GUI.Label(new Rect(x + 30f, y + 3f, width - 30f, 20f), "Gió thổi " + game.Wind.DirectionName(), label);
 
             // Mũi tên hướng lên nghĩa là gió thổi đúng về phía bạn đang nhìn.
             Matrix4x4 saved = GUI.matrix;
@@ -110,17 +105,6 @@ namespace Lucent
             Fill(new Rect(-3.5f, -8f, 7f, 3f), Color.white);
             Fill(new Rect(-1.5f, -11f, 3f, 3f), Color.white);
             GUI.matrix = saved;
-        }
-
-        private string ZoneText()
-        {
-            string text = "";
-            for (int i = 0; i < game.zones.Length; i++)
-            {
-                if (i > 0) text += "   ";
-                text += game.zones[i].displayName + ": " + (game.ZoneProgress(i) >= 1f ? "đã xanh" : "đất trống");
-            }
-            return text;
         }
 
         private void DrawResetButton(Rect r)
