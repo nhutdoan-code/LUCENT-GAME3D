@@ -92,13 +92,21 @@ Shader "Lucent/Grass"
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS + float3(0, 0.03, 0)));
 
-                // Thảm cỏ nhận sáng như mặt đất, lá nhìn ngược nắng thì sáng rực lên.
-                half diffuse = saturate(sun.direction.y * 0.75 + 0.25);
+                // Mặt lá suy ra từ đạo hàm, nên mỗi lá bắt sáng một kiểu; trộn với hướng lên để cả thảm vẫn liền.
+                float3 n = cross(ddx(i.positionWS), ddy(i.positionWS));
+                n /= max(length(n), 1e-9);
+                n *= dot(n, viewDir) < 0.0 ? -1.0 : 1.0;
+                n = normalize(n * 0.75 + float3(0, 1.0, 0));
+                half diffuse = saturate(dot(n, sun.direction)) * 0.85 + 0.10;
+                float3 halfway = sun.direction + viewDir;
+                halfway /= max(length(halfway), 0.0001);
+                half gloss = pow(saturate(dot(n, halfway)), 26.0) * 0.045 * tip;
                 half back = pow(saturate(dot(viewDir, -sun.direction)), 3.0) * _Translucency;
-                half depth = lerp(0.42h, 1.0h, tip);
+                half depth = lerp(0.50h, 1.0h, saturate(tip * 1.6h));
 
                 half3 color = albedo * sun.color * sun.shadowAttenuation * (diffuse + back) * depth;
-                color += albedo * SampleSH(float3(0, 1, 0)) * depth;
+                color += sun.color * sun.shadowAttenuation * gloss;
+                color += albedo * SampleSH(n) * depth;
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1);
             }

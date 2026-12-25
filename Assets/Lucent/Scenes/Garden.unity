@@ -8346,12 +8346,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   spread: {fileID: 2800000, guid: 7d61198f6f76cf34081c54a54079d826, type: 3}
-  drawings:
-  - {fileID: 2800000, guid: a51c4faa88080cf40a2eb609f25f54a9, type: 3}
-  - {fileID: 2800000, guid: 8ca52c095e9f80f49aed33b281d1434c, type: 3}
-  - {fileID: 2800000, guid: c5510db00985d4c48b209be23f7d0f58, type: 3}
-  - {fileID: 2800000, guid: c18e335cdec47d94096fde8641842c91, type: 3}
-  - {fileID: 2800000, guid: 3eca7cf1eb90aba4288984ba697a9d1c, type: 3}
+  ink: []
+  redInk: []
   font: {fileID: 12800000, guid: 3a573af7fcb206c46b67b2753a867537, type: 3}
 --- !u!114 &280848523
 MonoBehaviour:
@@ -9583,6 +9579,51 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 327582501}
   m_Mesh: {fileID: 4300000, guid: 177d7b4d4d096854bb270f3fea70ee19, type: 2}
+--- !u!1 &327942810
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 327942812}
+  - component: {fileID: 327942811}
+  m_Layer: 0
+  m_Name: ThamCo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &327942811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 327942810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fabcb861ae757949a7efe14688871f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  grassMaterial: {fileID: 2100000, guid: 86b35dfd3d8cfc9418ee17ed8e628ff1, type: 2}
+--- !u!4 &327942812
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 327942810}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -16485,51 +16526,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 563880192}
   m_Mesh: {fileID: 4300000, guid: 515e2a78b50cc0c40ac727b9cc2be1e9, type: 2}
---- !u!1 &567369066
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 567369068}
-  - component: {fileID: 567369067}
-  m_Layer: 0
-  m_Name: ThamCo
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &567369067
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 567369066}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1fabcb861ae757949a7efe14688871f2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  grassMaterial: {fileID: 2100000, guid: 86b35dfd3d8cfc9418ee17ed8e628ff1, type: 2}
---- !u!4 &567369068
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 567369066}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &568029154
 GameObject:
   m_ObjectHideFlags: 0
@@ -25090,6 +25086,52 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 909173553}
   m_Mesh: {fileID: 4300000, guid: 64d89e7cce56257488598071f295319d, type: 2}
+--- !u!1 &919936322
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 919936324}
+  - component: {fileID: 919936323}
+  m_Layer: 0
+  m_Name: GoTrongCay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &919936323
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919936322}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f7b5b42e6630944ea6f734f07e34f71, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  groundMaterial: {fileID: 2100000, guid: 92898ab72aa06d24999a097972e30ab4, type: 2}
+  stoneMaterial: {fileID: 2100000, guid: 168489cb603b2714d8d7f6b70c8a6769, type: 2}
+--- !u!4 &919936324
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 919936322}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &920025089
 GameObject:
   m_ObjectHideFlags: 0
@@ -49421,7 +49463,7 @@ MonoBehaviour:
   meadow: {fileID: 1782035045}
   plantCollider: {fileID: 1914049722}
   hud: {fileID: 1778353390}
-  grass: {fileID: 567369067}
+  grass: {fileID: 327942811}
   player: {fileID: 330585549}
   story: {fileID: 280848523}
 --- !u!114 &1778353390
@@ -54781,52 +54823,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1944915454}
   m_Mesh: {fileID: 4300000, guid: e874f69f9b6062e4c89463c948c4a4df, type: 2}
---- !u!1 &1945062943
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1945062945}
-  - component: {fileID: 1945062944}
-  m_Layer: 0
-  m_Name: GoTrongCay
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1945062944
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1945062943}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6f7b5b42e6630944ea6f734f07e34f71, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  groundMaterial: {fileID: 2100000, guid: 92898ab72aa06d24999a097972e30ab4, type: 2}
-  stoneMaterial: {fileID: 2100000, guid: 168489cb603b2714d8d7f6b70c8a6769, type: 2}
---- !u!4 &1945062945
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1945062943}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1947542243
 GameObject:
   m_ObjectHideFlags: 0
@@ -59565,7 +59561,7 @@ SceneRoots:
   - {fileID: 832575519}
   - {fileID: 703944818}
   - {fileID: 1778353391}
-  - {fileID: 1945062945}
-  - {fileID: 567369068}
   - {fileID: 1549453734}
   - {fileID: 280848524}
+  - {fileID: 919936324}
+  - {fileID: 327942812}

@@ -22,13 +22,30 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _DirtNormal:
+        m_Texture: {fileID: 2800000, guid: 628e92f933b242345a738ae664bb2f0a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DirtTex:
+        m_Texture: {fileID: 2800000, guid: 9155a7dc30f4aea4492693ba7f9a7a23, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TurfNormal:
+        m_Texture: {fileID: 2800000, guid: 3ad90d71530cb274e8cb2a5002eb2c48, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TurfTex:
+        m_Texture: {fileID: 2800000, guid: 29a766caa683f11488325995a5aafbff, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Bump: 0.35
+    - _Bump: 0.55
     - _FarAmount: 1
     - _PathAmount: 1
     - _Scale: 3
+    - _Textured: 1
     m_Colors:
     - _BaseColor: {r: 0.29, g: 0.34, b: 0.17, a: 1}
     - _FarColor: {r: 0.36, g: 0.45, b: 0.2, a: 1}
@@ -36,4 +53,5 @@ Material:
     - _PatchColor: {r: 0.41, g: 0.31, b: 0.22, a: 1}
     - _PathColor: {r: 0.5, g: 0.41999996, b: 0.31999996, a: 1}
     - _SecondColor: {r: 0.34, g: 0.33, b: 0.19, a: 1}
+    - _TurfTint: {r: 1.12, g: 1.17, b: 1.1, a: 1}
   m_BuildTextureStacks: []

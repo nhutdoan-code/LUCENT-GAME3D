@@ -109,6 +109,8 @@ Vùng rừng chưa mở được che bằng sương ở lối vào, không dùng
 - Bán chân thực: đúng hình dáng thực vật, vật liệu và ánh sáng tự nhiên.
 - Mọi bề mặt nhìn thấy rõ phải có ảnh chi tiết và độ lồi lõm (Tools/Blender/build_textures.py),
   không dùng màu trơn.
+- Cỏ: nền là ảnh thảm cỏ dựng thật (T_Turf, build_ground_textures.py), trên đó là bụi cỏ mảnh, ngắn, cong,
+  vài đám cỏ ba lá. Không dùng lá to bản cắm rời từng chiếc.
 - Tránh: hoa lá đều tăm tắp, gân lá kẻ sọc song song, lá xếp tròn như sao biển,
   màu quá bão hòa, phát sáng quá mức.
 - Sổ vẽ kiểu vở ghi chép tự nhiên học xưa: giấy kẻ ô cũ, nét mực gạch bóng, bút chì màu, chữ viết tay,

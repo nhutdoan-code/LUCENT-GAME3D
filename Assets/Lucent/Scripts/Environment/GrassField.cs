@@ -22,7 +22,7 @@ namespace Lucent
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly List<GameObject> detailChunks = new List<GameObject>();
         private readonly List<Vector2> detailCenters = new List<Vector2>();
-        // Cỏ trong vườn ở xa chỉ vẽ một nửa số lá: lá lúc đó nhỏ hơn một điểm ảnh.
+        // Cỏ trong vườn ở xa chỉ vẽ một nửa số lá: lá lúc đó nhỏ hơn một điểm ảnh, nền đã có ảnh thảm cỏ.
         private const float HalfDistance = 15f;
         private readonly List<MeshRenderer> thinned = new List<MeshRenderer>();
         private readonly List<Vector2> thinnedCenters = new List<Vector2>();

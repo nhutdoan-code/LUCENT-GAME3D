@@ -32,6 +32,12 @@ namespace Lucent.EditorTools
             Material meadow = Ground(groundShader, "M_Meadow", new Color(0.29f, 0.34f, 0.17f), new Color(0.34f, 0.33f, 0.19f), grassFar, 1f, 1f, 3f, 0.35f);
             meadow.SetColor("_PatchColor", new Color(0.41f, 0.31f, 0.22f));
             meadow.SetVector("_Patch", new Vector4(PlantBed.CenterX, PlantBed.CenterZ, 0.36f, 0f));
+            bool textured = SurfaceTextures.Assign(meadow, "T_Turf", "_TurfTex", "_TurfNormal")
+                          & SurfaceTextures.Assign(meadow, "T_Path", "_DirtTex", "_DirtNormal");
+            if (!textured) { Warn("Thiếu ảnh T_Turf hoặc T_Path trong Assets/Lucent/Art/Textures."); return; }
+            meadow.SetFloat("_Textured", 1f);
+            meadow.SetFloat("_Bump", 0.55f);
+            meadow.SetColor("_TurfTint", new Color(1.12f, 1.17f, 1.10f));
             Material hills = Ground(groundShader, "M_FarHills", new Color(0.35f, 0.44f, 0.24f), new Color(0.26f, 0.37f, 0.21f), Color.white, 0f, 0f, 0.35f, 0f);
 
             Transform root = blockout.transform;

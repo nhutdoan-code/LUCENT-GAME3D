@@ -10,11 +10,16 @@ namespace Lucent.EditorTools
 
         public static bool Assign(Material material, string name)
         {
+            return Assign(material, name, "_MainTex", "_NormalTex");
+        }
+
+        public static bool Assign(Material material, string name, string colorSlot, string normalSlot)
+        {
             Texture2D color = Load(name, false);
             Texture2D normal = Load(name + "_N", true);
             if (color == null || normal == null) return false;
-            material.SetTexture("_MainTex", color);
-            material.SetTexture("_NormalTex", normal);
+            material.SetTexture(colorSlot, color);
+            material.SetTexture(normalSlot, normal);
             return true;
         }
 

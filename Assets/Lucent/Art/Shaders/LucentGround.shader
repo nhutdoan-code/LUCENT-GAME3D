@@ -1,4 +1,5 @@
-// Mặt đất: hai màu trộn theo nhiễu, sần nhẹ, có lối đi đất nện và vùng đất trọc quanh cây. Tính theo tọa độ thế giới nên không cần ảnh.
+// Mặt đất: ảnh thảm cỏ và ảnh đất sỏi phủ theo tọa độ thế giới, có lối đi và vùng đất trọc quanh cây.
+// Đồi xa không gắn ảnh thì chỉ dùng hai màu trộn theo nhiễu.
 Shader "Lucent/Ground"
 {
     Properties
@@ -12,6 +13,12 @@ Shader "Lucent/Ground"
         _PatchColor ("Mau dat quanh cay", Color) = (0.36, 0.27, 0.19, 1)
         _Patch ("Vung dat quanh cay: x, z, ban kinh", Vector) = (0, 0, 0, 0)
         _Scale ("Do min", Float) = 3
+        [Toggle] _Textured ("Dung anh", Float) = 0
+        _TurfTex ("Tham co", 2D) = "gray" {}
+        [Normal] _TurfNormal ("Tham co, loi lom", 2D) = "bump" {}
+        _DirtTex ("Dat soi", 2D) = "gray" {}
+        [Normal] _DirtNormal ("Dat soi, loi lom", 2D) = "bump" {}
+        _TurfTint ("Nhan mau tham co", Color) = (1, 1, 1, 1)
         _Bump ("Do san", Range(0, 1)) = 0.4
     }
 
@@ -33,6 +40,8 @@ Shader "Lucent/Ground"
             half _PathAmount;
             float _Scale;
             half _Bump;
+            half4 _TurfTint;
+            half _Textured;
         CBUFFER_END
         ENDHLSL
 
@@ -50,6 +59,13 @@ Shader "Lucent/Ground"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_TurfTex);
+            SAMPLER(sampler_TurfTex);
+            TEXTURE2D(_TurfNormal);
+            SAMPLER(sampler_TurfNormal);
+            TEXTURE2D(_DirtTex);
+            TEXTURE2D(_DirtNormal);
 
             struct Varyings
             {
@@ -97,6 +113,36 @@ Shader "Lucent/Ground"
                 return -2.0 + 0.10 * sin(z * 0.9) + 0.010 * beyondGate * beyondGate;
             }
 
+            float2 Turn(float2 q, float2 cs) { return float2(q.x * cs.x - q.y * cs.y, q.x * cs.y + q.y * cs.x); }
+
+            // Thảm cỏ thật: hai lần phủ, xoay và cỡ khác nhau, trộn theo mảng loang nên không lộ ô gạch.
+            void Textured(float2 p, float onDirt, float onPatch, float broad, float seen, out half3 albedo, out float2 slope)
+            {
+                const float2 cs = float2(0.7986, 0.6018); // xoay 37 độ
+                float2 a = p / 1.10, b = Turn(p, cs) / 1.43 + 0.37;
+                float2 ax = ddx(a), ay = ddy(a), bx = ddx(b), by = ddy(b);
+                float pick = smoothstep(0.42, 0.58, Fractal(p * 0.9 + 3.7));
+                half3 turf = lerp(SAMPLE_TEXTURE2D_GRAD(_TurfTex, sampler_TurfTex, a, ax, ay).rgb,
+                                  SAMPLE_TEXTURE2D_GRAD(_TurfTex, sampler_TurfTex, b, bx, by).rgb, pick);
+                float2 na = UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_TurfNormal, sampler_TurfNormal, a, ax, ay)).xy;
+                float2 nb = UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_TurfNormal, sampler_TurfNormal, b, bx, by)).xy;
+                float2 turfSlope = lerp(na, Turn(nb, float2(cs.x, -cs.y)), pick);
+                // Mảng xanh mảng vàng rộng vài mét, để nhìn xa không đều một màu.
+                turf *= _TurfTint.rgb * lerp(half3(0.88, 0.98, 0.90), half3(1.18, 1.05, 1.02), smoothstep(0.30, 0.70, broad));
+                // Chỗ dày chỗ thưa cỡ gang tay tới một bước chân: còn thấy được khi ảnh đã mờ ở xa.
+                turf *= 0.74 + 0.52 * Fractal(p * 2.6 + 11.0);
+
+                float2 q = Turn(p, float2(0.9553, 0.2955)) / 1.0;
+                half3 dirt = SAMPLE_TEXTURE2D_GRAD(_DirtTex, sampler_TurfTex, q, ddx(q), ddy(q)).rgb;
+                float2 dirtSlope = Turn(UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_DirtNormal, sampler_TurfNormal, q, ddx(q), ddy(q))).xy, float2(0.9553, -0.2955));
+                dirt *= lerp(1.0, half3(0.62, 0.56, 0.52), onPatch) * (0.86 + 0.28 * broad);
+
+                // Mép cỏ và đất cài răng lược theo chính độ sáng của ảnh cỏ.
+                float mask = saturate(onDirt * 2.2 - 0.6 + (0.10 - dot(turf, half3(0.3, 0.6, 0.1))) * 3.0 * onDirt);
+                albedo = lerp(turf, dirt, mask);
+                slope = lerp(turfSlope, dirtSlope, mask) * seen;
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 p = i.positionWS.xz + i.positionWS.y * 0.37;
@@ -129,6 +175,13 @@ Shader "Lucent/Ground"
                 float2 e = float2(0.02 / _Scale, 0);
                 float2 slope = float2(Fractal((p + e.xy) * _Scale * 4.0) - fine, Fractal((p + e.yx) * _Scale * 4.0) - fine);
                 n = normalize(n - float3(slope.x, 0, slope.y) * _Bump * 5.0 * detail);
+
+                if (_Textured > 0.5)
+                {
+                    float2 tilt;
+                    Textured(i.positionWS.xz, max(onPath, onPatch), onPatch, broad, saturate(1.0 - distanceToEye / 30.0), albedo, tilt);
+                    n = normalize(normalize(i.normalWS) + float3(tilt.x, 0, tilt.y) * _Bump * 2.2);
+                }
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 color = albedo * sun.color * sun.shadowAttenuation * saturate(dot(n, sun.direction));
