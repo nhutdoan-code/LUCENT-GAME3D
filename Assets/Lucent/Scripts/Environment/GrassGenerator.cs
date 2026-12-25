@@ -24,6 +24,7 @@ namespace Lucent
             public float from, to;        // khoảng cách tới nơi đi được, mét
             public float perSquareMeter, width, cell;
             public int segments;
+            public int IndicesPerBlade { get { return (2 * segments - 1) * 3; } }
         }
 
         /// <summary>Cỏ nền, luôn hiện.</summary>
@@ -79,7 +80,14 @@ namespace Lucent
                 float x = x0 + Range(0f, layer.cell), z = z0 + Range(0f, layer.cell);
                 float d = DistanceToWalkable(x, z);
                 if (d < layer.from || d >= layer.to || IsBare(x, z)) continue;
-                AddBlade(x, PlantBed.HeightAt(x, z), z, layer.width, layer.segments, BladeHeight(x, z));
+                float width = layer.width;
+                if (layer.name == "Vuon" && z > 11.5f)
+                {
+                    // Bãi ngoài cổng: thưa hơn, lá rộng hơn một chút, cho nhẹ máy.
+                    if (random.NextDouble() < 0.4) continue;
+                    width *= 1.3f;
+                }
+                AddBlade(x, PlantBed.HeightAt(x, z), z, width, layer.segments, BladeHeight(x, z));
             }
         }
 

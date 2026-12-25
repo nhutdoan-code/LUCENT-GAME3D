@@ -114,6 +114,7 @@ namespace Lucent
             string told = game.story != null ? game.story.Hint() : null;
             if (told != null) return told;
             if (IsWalking && game.player.IsAtLockedGate) return "Cổng cài then từ phía bên kia. Trong rừng im ắng lạ thường.";
+            if (game.player != null && game.player.IsOutsideGate) return null; // đang khám phá thì để yên
             if (s.water < DandelionSim.ThirstyBelow)
                 return near ? "Cây đang khát. Nhấn Q để tưới." : "Cây bồ công anh đang khát. Hãy quay lại chỗ cây.";
             if (game.Plant.ReadyToRelease)

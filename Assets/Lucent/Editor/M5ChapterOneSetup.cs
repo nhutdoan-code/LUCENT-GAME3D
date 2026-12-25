@@ -11,8 +11,8 @@ namespace Lucent.EditorTools
         private const string Folder = "Assets/Lucent/Art/Notebook/";
         private const string MistPath = "Assets/Lucent/Art/Environment/M_Mist.mat";
 
-        // Cùng thứ tự với NotebookPage.
-        private static readonly string[] Drawings = { "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring" };
+        // Trang đầu, rồi cùng thứ tự với NotebookPage.
+        private static readonly string[] Pages = { "N_index", "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring" };
 
         [MenuItem("Lucent/M5.3 - Chương 1: cổng rừng và cuốn sổ")]
         public static void Build()
@@ -53,11 +53,20 @@ namespace Lucent.EditorTools
 
             story.notebook = root.gameObject.AddComponent<NotebookView>();
             story.notebook.spread = Picture("N_spread");
-            story.notebook.drawings = new Texture2D[Drawings.Length];
-            for (int i = 0; i < Drawings.Length; i++) ok &= (story.notebook.drawings[i] = Picture(Drawings[i])) != null;
-            story.notebook.font = AssetDatabase.LoadAssetAtPath<Font>(Folder + "PatrickHand-Regular.ttf");
+            story.notebook.ink = new Texture2D[Pages.Length];
+            story.notebook.redInk = new Texture2D[Pages.Length];
+            for (int i = 0; i < Pages.Length; i++)
+            {
+                ok &= (story.notebook.ink[i] = Picture(Pages[i])) != null;
+                ok &= (story.notebook.redInk[i] = Picture(Pages[i] + "_red")) != null;
+            }
+            story.notebook.font = AssetDatabase.LoadAssetAtPath<Font>(Folder + "SquarePeg-Regular.ttf");
             ok &= latch != null && story.notebook.spread != null && story.notebook.font != null;
             story.spots = M4HouseSetup.FindSpecies();
+
+            // Font của bản sổ cũ, không còn dùng.
+            AssetDatabase.DeleteAsset(Folder + "PatrickHand-Regular.ttf");
+            AssetDatabase.DeleteAsset(Folder + "PatrickHand-OFL.txt");
 
             game.story = ok ? story : null;
             if (!ok) Object.DestroyImmediate(root.gameObject);
@@ -90,9 +99,11 @@ namespace Lucent.EditorTools
             string path = Folder + name + ".png";
             TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) { Debug.LogError("Lucent: thiếu ảnh " + path); return null; }
-            if (importer.npotScale != TextureImporterNPOTScale.None)
+            if (importer.npotScale != TextureImporterNPOTScale.None || importer.textureCompression != TextureImporterCompression.CompressedHQ)
             {
                 importer.npotScale = TextureImporterNPOTScale.None;
+                importer.textureCompression = TextureImporterCompression.CompressedHQ; // giữ nét chữ mảnh
+                importer.filterMode = FilterMode.Trilinear;
                 importer.alphaIsTransparency = true;
                 importer.mipmapEnabled = true;
                 importer.wrapMode = TextureWrapMode.Clamp;

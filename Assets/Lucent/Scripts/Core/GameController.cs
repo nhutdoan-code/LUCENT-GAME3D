@@ -48,7 +48,7 @@ namespace Lucent
             Wind.Tick(dt);
             day.Tick(dt, Wind.Yaw);
             if (grass != null) grass.SetWind(Wind.Yaw, dt);
-            Plant.Tick(dt, day.Sunlight);
+            Plant.Tick(dt, day.Sunlight, player != null && player.IsAwayFromPlant);
             meadow.Tick(dt);
             if (Plant.Stage != before) OnStageChanged();
 

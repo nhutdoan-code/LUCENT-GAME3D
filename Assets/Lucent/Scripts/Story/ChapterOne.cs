@@ -5,7 +5,8 @@ namespace Lucent
 {
     /// <summary>
     /// Chương 1: lần thả hạt đầu tiên, vài hạt đợi trước cổng, rồi cổng tự mở.
-    /// Cuốn sổ trên hiên tự hiện trang khi người chơi đến gần một loài cây.
+    /// Cuốn sổ trên hiên là chìa khóa: nó tả nơi mỗi loài ưa sống, người chơi tự đi tìm.
+    /// Đến gần đúng cây thì trang của loài đó hiện ra.
     /// Game cố ý không giải thích vì sao.
     /// </summary>
     public class ChapterOne : MonoBehaviour
@@ -120,7 +121,7 @@ namespace Lucent
                     state.hasNotebook = true;
                     quietUntil = Time.unscaledTime + 6f;
                     bookOnStool.SetActive(false);
-                    game.Say("Một cuốn sổ. Bên trong chưa có chữ nào. Nhấn N để mở.");
+                    game.Say("Một cuốn sổ cũ. Có hình vẽ, nhưng chỗ ghi tên thì bỏ trống. Nhấn N để mở.");
                     game.SaveNow();
                 }
                 return;
@@ -141,7 +142,7 @@ namespace Lucent
             looked += Time.unscaledDeltaTime;
             if (looked < LookSeconds) return;
             looked = 0f;
-            if (state.AddPage(seen)) Announce(seen, "Một trang sổ vừa hiện hình: " + NotebookView.NameOf(seen) + ". Nhấn N để xem.");
+            if (state.AddPage(seen)) Announce(seen, "Sổ vừa hiện thêm một trang: " + NotebookView.NameOf(seen) + ". Nhấn N để xem.");
         }
 
         private void Announce(NotebookPage page, string text)

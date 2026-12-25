@@ -33,6 +33,7 @@ namespace Lucent
         private const float LightLagSeconds = 30f;
         private const float MinHealthToGrow = 40f;
         private const float FadeSeconds = 24f;
+        private const float AwayDrying = 0.25f;
 
         public DandelionState State { get; private set; }
 
@@ -60,14 +61,16 @@ namespace Lucent
         public float Growth { get { return Stage == GrowthStage.SeedHead ? 5f : State.stage + State.progress; } }
 
         /// <param name="sunlight">Độ nắng hiện tại, 0..1.</param>
-        public void Tick(float dt, float sunlight)
+        /// <param name="playerAway">Người chơi đang đi khám phá: đất khô chậm hơn nhiều để không bị phạt.</param>
+        public void Tick(float dt, float sunlight, bool playerAway = false)
         {
-            State.water = Clamp(State.water - 100f / SecondsToDry * (0.6f + 0.6f * sunlight) * dt, 0f, 100f);
+            float drying = playerAway ? AwayDrying : 1f;
+            State.water = Clamp(State.water - drying * 100f / SecondsToDry * (0.6f + 0.6f * sunlight) * dt, 0f, 100f);
             float lag = 1f - (float)Math.Exp(-dt / LightLagSeconds);
             State.light += (sunlight * 100f - State.light) * lag;
 
             if (State.water < DryBelow)
-                State.health -= 100f / SecondsToWilt * dt;
+                State.health -= drying * 100f / SecondsToWilt * dt;
             else if (State.water >= ThirstyBelow)
                 State.health += 100f / SecondsToRecover * dt;
             State.health = Clamp(State.health, 0f, 100f);

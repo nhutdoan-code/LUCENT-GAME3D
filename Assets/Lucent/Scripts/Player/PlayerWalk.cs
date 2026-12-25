@@ -35,6 +35,12 @@ namespace Lucent
             get { return IsSeated || (PlantBed.Distance(x, z) < SitDistance && ground < 0.2f); }
         }
 
+        /// <summary>Đang đi dạo, không ở quanh ụ đất.</summary>
+        public bool IsAwayFromPlant { get { return !IsSeated && PlantBed.Distance(x, z) > 5f; } }
+
+        /// <summary>Đã ra khỏi cổng vườn.</summary>
+        public bool IsOutsideGate { get { return !IsSeated && z > 10f; } }
+
         private void Awake()
         {
             look = GetComponent<FreeLookCamera>();

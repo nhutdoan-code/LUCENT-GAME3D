@@ -77,12 +77,19 @@ Mưa, gió và đo FPS của M4 chưa làm, sẽ xen vào giữa các bước c�
 
 Các chương:
 1. Khu vườn (đã chốt): lần thả hạt đầu, gió về phía cổng, vài hạt đợi trước cổng rồi bay vào rừng,
-   then cổng tự bật ra. Cuốn sổ trống trên hiên, đến gần loài nào thì trang loài đó hiện ra.
-   Sau khi cổng mở, sổ tự có thêm trang vẽ một vòng tròn dở dang, không lời.
+   then cổng tự bật ra. Cuốn sổ trên hiên có trang đầu vẽ bốn loài quanh nhà, bỏ trống tên; tìm ra cây
+   thì tên được điền và trang loài đó hiện ra. Sau khi cổng mở, sổ tự có thêm trang về một loài chưa có tên.
 2. Rừng bạch dương (đã chốt hướng): đi theo hạt tới một trảng cây, gặp vòng hoa linnea, loài mới đầu tiên.
    Mọi thân cây quanh trảng nghiêng về phía vườn. Khi về, cạnh bồ công anh có một mầm linnea
    không ai gieo. Cuối chương nghe tiếng nước ở xa.
 3. Con suối, đồi thông, trở về nhà: mới là đề xuất.
+
+Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
+- Manh mối lấy từ đặc điểm thật của cây: ưa nắng hay ưa bóng, đất khô hay ẩm, mọc gần nhà hay gần nước,
+  hạt đi theo gió hay theo thú. Người chơi tự suy ra nơi cần đến.
+- Không viết câu ra lệnh, không chỉ hướng, không ghi số việc còn lại.
+- Mực đen là quan sát thật. Mực đỏ là một dòng khó hiểu gợi sang phần sau, hiện chậm hơn.
+- Không nói ai viết sổ. Mỗi dòng đỏ phải có chỗ ứng nghiệm trong một chương.
 
 Vùng rừng chưa mở được che bằng sương ở lối vào, không dùng tường vô hình giữa chỗ trống.
 
@@ -104,8 +111,9 @@ Vùng rừng chưa mở được che bằng sương ở lối vào, không dùng
   không dùng màu trơn.
 - Tránh: hoa lá đều tăm tắp, gân lá kẻ sọc song song, lá xếp tròn như sao biển,
   màu quá bão hòa, phát sáng quá mức.
-- Tranh trong sổ dựng từ chính model trong game (Tools/Blender/build_notebook.py).
-  Font chữ: Patrick Hand, giấy phép SIL OFL 1.1, bản quyền Patrick Wagesreiter.
+- Sổ vẽ kiểu vở ghi chép tự nhiên học xưa: giấy kẻ ô cũ, nét mực gạch bóng, bút chì màu, chữ viết tay,
+  chú thích có đường chấm. Dựng từ chính model (render_details.py, render_notebook_plants.py, build_notebook.py).
+  Font: Square Peg và Alegreya SC, đều theo giấy phép SIL OFL 1.1.
 - Dựng theo ảnh thật. Ghi nguồn, tác giả và giấy phép của ảnh tham khảo.
 
 ### Bông hoa đã duyệt

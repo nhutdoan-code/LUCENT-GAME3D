@@ -1,0 +1,305 @@
+"""Dung va chup cac chi tiet thuc vat de ve trong so: anh mau va anh phap tuyen, nen trong suot.
+Dung: python3 render_details.py <thu muc parts .lmesh> <thu muc xuat> [ten ...]"""
+import math
+import random
+import struct
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+PARTS, OUT, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
+
+
+class M:
+    def __init__(self):
+        self.P, self.C, self.F, self.n = [], [], [], 0
+
+    def add(self, p, c, f):
+        p = np.asarray(p, float).reshape(-1, 3)
+        self.P.append(p)
+        self.C.append(np.broadcast_to(np.asarray(c, float), p.shape))
+        self.F.append(np.asarray(f, int).reshape(-1, 4) + self.n)
+        self.n += len(p)
+
+    def grid(self, p, c):
+        """p: mang (a, b, 3)"""
+        a, b = p.shape[:2]
+        i = np.arange(a * b).reshape(a, b)
+        f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+        self.add(p.reshape(-1, 3), np.asarray(c, float).reshape(-1, 3) if np.ndim(c) > 1 else c, f)
+
+    def tube(self, pts, radii, color, sides=12):
+        pts = np.asarray(pts, float)
+        t = np.gradient(pts, axis=0)
+        t /= np.linalg.norm(t, axis=1, keepdims=True)
+        ref = np.array([0.3, 1, 0.2])
+        u = np.cross(t, ref); u /= np.linalg.norm(u, axis=1, keepdims=True)
+        v = np.cross(t, u)
+        a = np.linspace(0, 2 * math.pi, sides + 1)
+        r = np.asarray(radii, float)[:, None, None]
+        self.grid(pts[:, None] + r * (np.cos(a)[None, :, None] * u[:, None] + np.sin(a)[None, :, None] * v[:, None]), color)
+
+    def object(self, name):
+        me = bpy.data.meshes.new(name)
+        P, C, F = np.concatenate(self.P), np.concatenate(self.C), np.concatenate(self.F)
+        me.from_pydata(P.tolist(), [], F.tolist())
+        return finish(me, C)
+
+
+def finish(me, C):
+    ca = me.color_attributes.new("c", "FLOAT_COLOR", "POINT")
+    ca.data.foreach_set("color", np.concatenate([np.clip(C, 0, 1) ** 2.2, np.ones((len(C), 1))], 1).astype("f4").ravel())
+    for p in me.polygons:
+        p.use_smooth = True
+    me.materials.append(COLOR)
+    o = bpy.data.objects.new(me.name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def part(name, matrix=None):
+    d = open("%s/dandelion_%s.lmesh" % (PARTS, name), "rb").read()
+    _, nv, ni = struct.unpack("<iii", d[4:16])
+    P = np.frombuffer(d, "<f4", nv * 3, 16).reshape(-1, 3)
+    C = np.frombuffer(d, "u1", nv * 4, 16 + nv * 24).reshape(-1, 4)[:, :3] / 255
+    F = np.frombuffer(d, "<i4", ni, 16 + nv * 28).reshape(-1, 3)[:, ::-1]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(P[:, [0, 2, 1]].tolist(), [], F.tolist())
+    o = finish(me, C)
+    if matrix is not None:
+        o.matrix_world = matrix
+    return o
+
+
+R = lambda deg, ax: Matrix.Rotation(math.radians(deg), 4, ax)
+T = lambda x, y, z: Matrix.Translation((x, y, z))
+
+
+def dandelion():
+    rng = random.Random(3)
+    L = [.112, .134, .15, .166, .152, .16, .142, .15, .128, .134, .112, .118, .096, .084, .068]
+    for i, l in enumerate(L):
+        part("leaf_%d" % (i % 4 + 1), R(-(i * 137.5 + rng.uniform(-14, 14)), "Z") @ R(8 + i * 3.4, "X") @ R(rng.uniform(-12, 12), "Y") @ Matrix.Scale(l, 4))
+    for lean, az, h, ball in ((4, 20, .235, 1), (17, -78, .150, 0), (13, 95, .085, 2)):
+        B = R(-az, "Z") @ R(-lean, "X")
+        part("stem", B @ Matrix.Diagonal((1.1, 1.1, h, 1)))
+        H = B @ T(0, 0, h)
+        if ball != 1:
+            part("closed" if ball == 0 else "bud", H @ Matrix.Scale(1.15, 4))
+            continue
+        part("receptacle", H)
+        low = math.cos(math.radians(142))
+        for k in range(120):
+            if k % 17 in (3, 4) and k > 40:
+                continue
+            u = 1 - (k + .5) / 120 * (1 - low); a = k * 2.39996; r = math.sqrt(1 - u * u)
+            d = Vector((math.cos(a) * r, math.sin(a) * r, u)).normalized()
+            part("seed", H @ T(d.x * .005, d.y * .005, .0022 + d.z * .0038) @ Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4())
+    m = M()  # re coc an sau
+    nrng = np.random.default_rng(4)
+    s = np.linspace(0, 1, 40)
+    main = np.stack([0.010 * np.sin(s * 5.1) * s, 0 * s, 0.003 - 0.135 * s], 1)
+    m.tube(main, 0.0085 * (1 - s) ** 0.8 * (1 + 0.06 * np.sin(s * 60)) + 0.0004, (.52, .38, .25))
+    for k in range(17):
+        q = int(4 + k * 2.1)
+        side = 1 if k % 2 else -1
+        l = nrng.uniform(.016, .046) * (1.1 - q / 45)
+        t = np.linspace(0, 1, 12)
+        m.tube(main[q] + np.stack([side * l * t, nrng.uniform(-.3, .3) * l * t, -l * (0.35 * t + 0.5 * t * t) + 0.003 * np.sin(t * 9 + k)], 1), 0.0014 * (1 - t) + 0.00025, (.58, .44, .30), 6)
+    m.object("root")
+    return (0, 0, .055), .43, .17
+
+
+def leaf():
+    part("leaf_2", R(90, "X"))
+    return (0, 0, .5), 1.12, 0
+
+
+def seed():
+    part("seed", T(0, 0, 0))
+    return (0, 0, .0085), .0215, 0.05
+
+
+def cone(kind):
+    m = M()
+    rng = random.Random(7)
+    spruce = kind == "spruce"
+    n = 170 if spruce else 74
+    H, W = (1.0, 0.155) if spruce else (0.62, 0.21)
+    for k in range(n):
+        t = (k + .5) / n
+        a = k * 2.39996 + rng.uniform(-.05, .05)
+        if spruce:
+            z = H * (1 - t) ** 1.0
+            rad = W * math.sin(math.pi * min(1, 0.10 + 0.86 * t) ) ** 0.55
+            l, w, flare = 0.115, 0.085, 0.16
+        else:
+            z = H * (1 - t)
+            rad = W * (0.25 + 0.95 * math.sin(math.pi * (0.06 + 0.62 * (1 - t) ** 0.8 + 0.16))) * (1 - 0.72 * (1 - t) ** 3)
+            l, w, flare = 0.155, 0.135, 0.62
+        out = np.array([math.cos(a), math.sin(a), 0]); ac = np.array([-math.sin(a), math.cos(a), 0]); dn = np.array([0, 0, -1.0 if spruce else 1.0])
+        u, v = np.meshgrid(np.linspace(0, 1, 9), np.linspace(-1, 1, 7), indexing="ij")
+        wide = w * np.clip(np.sin(math.pi * (0.22 + 0.74 * u)) ** 0.8, 0.03, 1) * 0.5
+        tip = (u ** 8) * (0.012 * np.cos(v * 9) if spruce else 0)
+        lift = flare * l * u ** 2 - 0.10 * w * v ** 2 + (0 if spruce else 0.030 * np.exp(-((u - .80) / .10) ** 2 - (v / .5) ** 2))
+        p = (out * rad * 0.72)[None, None] + out * (rad * 0.28 * np.clip(u * 3, 0, 1) + lift)[..., None] + ac * (v * wide)[..., None] + dn * (l * (u - 0.35) + tip)[..., None]
+        p[..., 2] += z
+        base = np.array([.60, .39, .22]) if spruce else np.array([.56, .43, .31])
+        shade = (0.62 + 0.55 * u) * rng.uniform(.85, 1.12)
+        m.grid(p, (base * shade[..., None]))
+    m.tube([(0, 0, -0.02), (0, 0, H * .5), (0, 0, H * .98)], [W * .55, W * .6, W * .08], (.22, .14, .09))
+    top = H if spruce else -0.0
+    s = np.linspace(0, 1, 10)
+    zz = H + .13 * s if spruce else -.02 - .11 * s
+    m.tube(np.stack([.03 * s * s, 0 * s, zz], 1), .020 - .004 * s, (.40, .28, .19))
+    m.object("cone")
+    return (0, 0, (H + .08) / 2 if spruce else H / 2 + .02), H * (1.22 if spruce else 1.75), 0.05
+
+
+def catkin():
+    m = M()
+    rng = random.Random(9)
+    for cx, length, lean in ((0, 1.0, .03), (.23, .80, .07)):
+        axis = lambda q: np.array([cx + lean * math.sin(q * 2.2), 0, 1.0 - length * q])
+        for k in range(210):
+            t = (k + .5) / 210
+            a = k * 2.39996
+            r = .062 * math.sin(math.pi * min(1, .12 + .84 * t)) ** .5
+            out = np.array([math.cos(a), math.sin(a), 0]); ac = np.array([-math.sin(a), math.cos(a), 0])
+            u, v = np.meshgrid(np.linspace(0, 1, 5), np.linspace(-1, 1, 5), indexing="ij")
+            p = axis(t) + out * (r * .7 + .034 * u ** 1.5)[..., None] + ac * (v * .020 * np.sin(math.pi * (.25 + .7 * u)))[..., None] + np.array([0, 0, -1.]) * (.046 * u)[..., None]
+            c = np.array([.66, .60, .30]) * rng.uniform(.75, 1.15)
+            m.grid(p, c * (0.6 + .5 * u)[..., None])
+        m.tube([axis(q) for q in np.linspace(0, 1, 12)], [.045] * 12, (.35, .30, .14))
+        m.tube([axis(0), axis(0) + np.array([(.10 - cx) * .5, 0, .09]), np.array([.10, 0, 1.16])], [.011, .012, .014], (.36, .24, .18))
+    m.object("catkin")
+    return (.1, 0, .57), 1.28, 0.05
+
+
+def linnea():
+    """Linnaea borealis: than bo sat reu, la tron moc doi, cuong manh che doi, hai chuong hong ru xuong. Don vi: m."""
+    m = M()
+    rng = random.Random(12)
+    stem, green = (.50, .30, .22), np.array([.30, .43, .20])
+    crawl = lambda q: np.array([-.085 + .17 * q, .006 * math.sin(q * 9), .004 + .003 * math.sin(q * 13)])
+    m.tube([crawl(q) for q in np.linspace(0, 1, 50)], [.00065] * 50, stem, 8)
+
+    def round_leaf(at, yaw, lift, size):
+        u, v = np.meshgrid(np.linspace(0, 1, 13), np.linspace(-1, 1, 11), indexing="ij")
+        width = np.sin(math.pi * np.clip(u * .96 + .02, 0, 1)) ** .62 * .43
+        tooth = 1 + .055 * np.clip(u - .45, 0, 1) * 2 * np.cos(u * 34) * (np.abs(v) > .8)
+        x, y = u, v * width * tooth
+        z = .10 * np.sin(u * 2.6) - .16 * v ** 2 * width - .05 * np.exp(-(v / .12) ** 2) + .012 * np.cos(u * 26 + np.abs(v) * 5) * (1 - np.exp(-(v / .3) ** 2))
+        p = np.stack([x, y, z], -1) * size
+        cl, sl, cy, sy = math.cos(lift), math.sin(lift), math.cos(yaw), math.sin(yaw)
+        q = np.stack([p[..., 0] * cl - p[..., 2] * sl, p[..., 1], p[..., 0] * sl + p[..., 2] * cl], -1)
+        q = np.stack([q[..., 0] * cy - q[..., 1] * sy, q[..., 0] * sy + q[..., 1] * cy, q[..., 2]], -1) + at
+        vein = np.exp(-(v / .09) ** 2)[..., None]
+        m.grid(q, green * rng.uniform(.85, 1.2) * (1 - vein * .1) + vein * np.array([.18, .18, .10]) * .5)
+    for k in range(8):
+        q = .05 + .125 * k + rng.uniform(-.02, .02)
+        for s in (-1, 1):
+            round_leaf(crawl(q), s * math.radians(rng.uniform(55, 95)) + .2, math.radians(rng.uniform(18, 40)), rng.uniform(.012, .017))
+
+    def bell(at, yaw, tilt, size):
+        a = np.linspace(0, 2 * math.pi, 51)
+        t = np.linspace(0, 1, 16)
+        for inner in (0, 1):
+            A, Q = np.meshgrid(a, t)
+            lobe = (.5 + .5 * np.cos(5 * A)) ** .7
+            r = (.10 + .10 * np.clip(Q * 5, 0, 1) + .32 * Q ** 1.9) * (1 + .22 * Q ** 6 * lobe) - inner * .012
+            z = -Q * (1 + .20 * lobe * Q ** 3) + .10 * Q ** 7 * lobe
+            p = np.stack([np.cos(A) * r, np.sin(A) * r, z], -1) * size
+            ct, st, cy, sy = math.cos(tilt), math.sin(tilt), math.cos(yaw), math.sin(yaw)
+            p = np.stack([p[..., 0] * ct - p[..., 2] * st, p[..., 1], p[..., 0] * st + p[..., 2] * ct], -1)
+            p = np.stack([p[..., 0] * cy - p[..., 1] * sy, p[..., 0] * sy + p[..., 1] * cy, p[..., 2]], -1) + at
+            k = Q[..., None]
+            outer = np.array([.97, .80, .84]) * (1 - k * .15) + np.array([.02, .05, .03]) * k
+            deep = np.array([.80, .30, .46]) * (1 - k) + np.array([.95, .72, .80]) * k
+            streak = (.5 + .5 * np.cos(10 * A))[..., None] ** 4
+            m.grid(p, (deep if inner else outer) * (1 - .10 * streak))
+        e = np.linspace(0, 1, 6)
+        m.tube(np.asarray(at) + np.stack([0 * e, 0 * e, (.05 + .16 * (1 - e)) * size], 1), (.085 * np.sin(math.pi * (.2 + .7 * e))) * size, (.42, .46, .22), 10)
+    for bx, h, bend in ((-.030, .066, -.006), (.040, .052, .007)):
+        t = np.linspace(0, 1, 24)
+        pts = np.stack([bx + bend * t ** 2, .002 * np.sin(t * 3), .004 + h * t], 1)
+        m.tube(pts, [.00055] * 24, stem, 8)
+        for s in (-1, 1):
+            q = np.linspace(0, 1, 14)
+            arm = pts[-1] + np.stack([s * .0125 * q, -.002 * q * s, .0075 * np.sin(q * 2.35)], 1)
+            m.tube(arm, [.00042] * 14, stem, 8)
+            bell(arm[-1] - np.array([0, 0, .0018]), 0 if s > 0 else math.pi, math.radians(-16), .0122)
+            round_leaf(pts[-1], 0 if s > 0 else math.pi, math.radians(20), .0032)
+        for s in (-1, 1):
+            round_leaf(pts[4], (0 if s > 0 else math.pi) + rng.uniform(-.4, .4), math.radians(24), .0125)
+    m.object("linnea")
+    return (0, 0, .036), .100, .26
+
+
+def fruit():
+    """Qua linnea phong to: nho, co long dinh, bam vao long thu."""
+    m = M()
+    a, t = np.linspace(0, 2 * math.pi, 37), np.linspace(0, 1, 24)
+    Q, A = np.meshgrid(t, a, indexing="ij")
+    r = .30 * np.sin(math.pi * np.clip(Q * .97 + .015, 0, 1)) ** .75
+    m.grid(np.stack([np.cos(A) * r, np.sin(A) * r, 1 - Q], -1), (.62, .48, .26))
+    rng = random.Random(2)
+    for k in range(230):
+        q = rng.uniform(.05, .95); b = k * 2.39996; r0 = .30 * math.sin(math.pi * q) ** .75
+        o = np.array([math.cos(b), math.sin(b), 0]); s = np.linspace(0, 1, 6); l = rng.uniform(.10, .17)
+        m.tube(np.array([0, 0, 1 - q]) + o * r0 + o * (l * s)[:, None] + np.array([0, 0, 1.]) * (l * (.5 - q) * 1.2 * s)[:, None], .006 - .003 * s, (.50, .30, .20), 5)
+        m.tube([np.array([0, 0, 1 - q + l * (.5 - q) * 1.2]) + o * (r0 + l) + d for d in (np.array([0, 0, -.009]), np.zeros(3), np.array([0, 0, .009]))], [.004, .013, .004], (.72, .38, .26), 6)
+    s = np.linspace(0, 1, 8)
+    m.tube(np.stack([.05 * s, 0 * s, 1 + .35 * s], 1), .018 - .004 * s, (.42, .30, .20))
+    m.object("fruit")
+    return (0, 0, .62), 1.62, 0.05
+
+
+ITEMS = {"dandelion": (dandelion, 1500, 1500), "leaf": (leaf, 500, 1300), "seed": (seed, 700, 1100), "spruce_cone": (lambda: cone("spruce"), 600, 1200),
+         "pine_cone": (lambda: cone("pine"), 900, 1000), "catkin": (catkin, 600, 1200), "linnea": (linnea, 1700, 1000), "fruit": (fruit, 700, 900)}
+
+
+def simple(name, normal):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    N, L = m.node_tree.nodes, m.node_tree.links
+    out = [x for x in N if x.type == "OUTPUT_MATERIAL"][0]
+    if normal:
+        g, k, e = N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeVectorMath"), N.new("ShaderNodeEmission")
+        k.operation = "MULTIPLY_ADD"
+        k.inputs[1].default_value = k.inputs[2].default_value = (.5, .5, .5)
+        L.new(g.outputs["Normal"], k.inputs[0]); L.new(k.outputs[0], e.inputs[0]); L.new(e.outputs[0], out.inputs[0])
+    else:
+        a = N.new("ShaderNodeAttribute"); a.attribute_name = "c"
+        b = [x for x in N if x.type == "BSDF_PRINCIPLED"][0]
+        b.inputs["Roughness"].default_value = .8
+        L.new(a.outputs[0], b.inputs["Base Color"])
+    return m
+
+
+for name in (ONLY or ITEMS):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    S = bpy.context.scene
+    COLOR, NORMAL = simple("color", False), simple("normal", True)
+    build, W, H = ITEMS[name]
+    c, size, tilt = build()
+    cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; cam.sensor_fit = "VERTICAL"; cam.ortho_scale = size; cam.clip_start = .0001
+    co = bpy.data.objects.new("c", cam); S.collection.objects.link(co); S.camera = co
+    co.location = Vector(c) + Vector((0, -math.cos(tilt), math.sin(tilt))) * size * 3
+    co.rotation_euler = (Vector(c) - co.location).to_track_quat("-Z", "Y").to_euler()
+    l = bpy.data.lights.new("s", "SUN"); l.energy = 4.2; l.angle = .15
+    lo = bpy.data.objects.new("s", l); S.collection.objects.link(lo); lo.rotation_euler = Vector((-.75, -.75, .9)).to_track_quat("Z", "Y").to_euler()
+    w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .55
+    S.render.engine = "CYCLES"; S.render.film_transparent = True; S.cycles.max_bounces = 2
+    S.view_settings.view_transform = "Standard"
+    S.render.resolution_x, S.render.resolution_y = W, H
+    for suffix, material, samples in (("", None, 24), ("_n", NORMAL, 12)):
+        bpy.context.view_layer.material_override = material
+        S.view_settings.view_transform = "Raw" if material else "Standard"
+        S.cycles.samples = samples
+        S.render.filepath = "%s/%s%s.png" % (OUT, name, suffix)
+        bpy.ops.render.render(write_still=True)
+    print("LUCENT_DETAIL", name)

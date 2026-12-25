@@ -22,6 +22,12 @@ namespace Lucent
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly List<GameObject> detailChunks = new List<GameObject>();
         private readonly List<Vector2> detailCenters = new List<Vector2>();
+        // Cỏ trong vườn ở xa chỉ vẽ một nửa số lá: lá lúc đó nhỏ hơn một điểm ảnh.
+        private const float HalfDistance = 15f;
+        private readonly List<MeshRenderer> thinned = new List<MeshRenderer>();
+        private readonly List<Vector2> thinnedCenters = new List<Vector2>();
+        private readonly List<bool> isHalf = new List<bool>();
+        private Material[] fullSet, halfSet;
         private Material detailMaterial;
         private Vector2 windDirection = Vector2.up;
         private Vector2 windTravel;
@@ -30,6 +36,8 @@ namespace Lucent
         {
             GrassGenerator generator = new GrassGenerator(12345);
 
+            fullSet = new[] { grassMaterial, grassMaterial };
+            halfSet = new[] { grassMaterial };
             foreach (GrassGenerator.Layer layer in GrassGenerator.Base) BuildLayer(generator, layer, GrassGenerator.Extent, grassMaterial);
 
             detailMaterial = new Material(grassMaterial);
@@ -45,10 +53,20 @@ namespace Lucent
                 for (float z = -extent; z < extent; z += layer.cell)
                 {
                     generator.BuildCell(layer, x, z);
-                    GameObject chunk = CreateChunk("Co_" + layer.name, generator, material);
-                    if (chunk == null || !isDetail) continue;
-                    detailChunks.Add(chunk);
-                    detailCenters.Add(new Vector2(x + layer.cell * 0.5f, z + layer.cell * 0.5f));
+                    GameObject chunk = CreateChunk("Co_" + layer.name, generator, material, layer.name == "Vuon" ? layer.IndicesPerBlade : 0);
+                    if (chunk == null) continue;
+                    Vector2 center = new Vector2(x + layer.cell * 0.5f, z + layer.cell * 0.5f);
+                    if (isDetail)
+                    {
+                        detailChunks.Add(chunk);
+                        detailCenters.Add(center);
+                    }
+                    else if (layer.name == "Vuon")
+                    {
+                        thinned.Add(chunk.GetComponent<MeshRenderer>());
+                        thinnedCenters.Add(center);
+                        isHalf.Add(false);
+                    }
                 }
         }
 
@@ -62,6 +80,15 @@ namespace Lucent
                 bool near = dx * dx + dz * dz < (FadeEnd + 2.2f) * (FadeEnd + 2.2f);
                 if (detailChunks[i].activeSelf != near) detailChunks[i].SetActive(near);
             }
+            for (int i = 0; i < thinned.Count; i++)
+            {
+                float dx = thinnedCenters[i].x - eye.x, dz = thinnedCenters[i].y - eye.z;
+                bool half = dx * dx + dz * dz > HalfDistance * HalfDistance;
+                if (isHalf[i] == half) continue;
+                isHalf[i] = half;
+                // Lưới có hai phần; chỉ gán một vật liệu thì Unity chỉ vẽ phần đầu.
+                thinned[i].sharedMaterials = half ? halfSet : fullSet;
+            }
         }
 
         public void SetWind(float yaw, float dt)
@@ -73,7 +100,7 @@ namespace Lucent
             Shader.SetGlobalVector(WindId, new Vector4(windDirection.x, windDirection.y, windTravel.x, windTravel.y));
         }
 
-        private GameObject CreateChunk(string chunkName, GrassGenerator source, Material material)
+        private GameObject CreateChunk(string chunkName, GrassGenerator source, Material material, int splitEvery)
         {
             if (source.vertices.Count == 0) return null;
 
@@ -82,7 +109,15 @@ namespace Lucent
                 new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
                 new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4));
             mesh.SetVertexBufferData(source.vertices, 0, 0, source.vertices.Count);
-            mesh.SetIndices(source.indices, MeshTopology.Triangles, 0);
+            int total = source.indices.Count;
+            if (splitEvery > 0)
+            {
+                int half = total / splitEvery / 2 * splitEvery;
+                mesh.subMeshCount = 2;
+                mesh.SetIndices(source.indices, 0, half, MeshTopology.Triangles, 0);
+                mesh.SetIndices(source.indices, half, total - half, MeshTopology.Triangles, 1);
+            }
+            else mesh.SetIndices(source.indices, MeshTopology.Triangles, 0);
             mesh.RecalculateBounds();
             Bounds b = mesh.bounds;
             b.Expand(0.4f); // chừa chỗ cho cỏ ngả theo gió
@@ -94,7 +129,8 @@ namespace Lucent
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
+            if (splitEvery > 0) renderer.sharedMaterials = fullSet;
+            else renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             return go;
         }

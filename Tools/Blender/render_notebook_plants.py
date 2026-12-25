@@ -74,5 +74,5 @@ S.render.engine='CYCLES';S.cycles.samples=14;S.cycles.transparent_max_bounces=24
 cam.type='ORTHO';cam.ortho_scale=sz;cam.sensor_fit='VERTICAL'
 el=.22 if which=='dandelion' else 0.02
 co.location=(c[0],c[1]-dist*math.cos(el),c[2]+dist*math.sin(el));co.rotation_euler=(Vector(c)-co.location).to_track_quat('-Z','Y').to_euler();cam.clip_end=500;cam.clip_start=.01
-S.render.film_transparent=True;S.cycles.samples=40;S.render.resolution_x=700;S.render.resolution_y=900;lo.rotation_euler=Vector((-.6,-.8,.9)).to_track_quat('Z','Y').to_euler()
-S.render.filepath='/tmp/nb/%s.png'%which;bpy.ops.render.render(write_still=True)
+S.render.film_transparent=True;S.cycles.samples=40;S.render.resolution_x=1400;S.render.resolution_y=1800;lo.rotation_euler=Vector((-.6,-.8,.9)).to_track_quat('Z','Y').to_euler()
+S.render.filepath='/tmp/det/tree_%s.png'%which;bpy.ops.render.render(write_still=True)
