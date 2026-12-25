@@ -49,9 +49,11 @@ namespace Lucent.EditorTools
             complete &= Part(root, "DuongXiVaBuiThap", "env_undergrowth", false) != null;
             complete &= Part(root, "NenTrangCay", "env_glade_ground", false) != null;
             complete &= Part(root, "CayThapTrangCay", "env_glade_plants", false) != null;
-            complete &= Part(root, "CayVaDaBoSuoi", "env_creek_plants", false) != null;
+            Transform creekPlants = Part(root, "CayVaDaBoSuoi", "env_creek_plants", false);
+            complete &= creekPlants != null;
             complete &= Part(root, "RungTrenDoiXa", "env_far_forest", false) != null;
             int count = PlantForest(root);
+            if (creekPlants != null) root.GetComponentInChildren<ForestDetail>().creekPlants = creekPlants.gameObject;
 
             Model dandelion = Load("meadow_dandelion");
             if (dandelion != null)
@@ -193,15 +195,19 @@ namespace Lucent.EditorTools
             return count;
         }
 
+        private const float ShadowReach = 12f;
+
         private static bool PlantTree(Transform parent, Tree tree, int level)
         {
             Model model = TreeModel(tree.File(level));
             if (model == null) { Debug.LogError("Lucent: thiếu cây " + tree.File(level)); return false; }
             Model shadow = TreeModel(tree.File(level) + "_shadow");
 
-            Transform t = Place(parent, tree.File(level), model, shadow == null && level < 2);
+            // Cây đứng sâu trong rừng: bóng của nó chỉ rơi lên cây khác, khỏi tính.
+            bool casts = level < 2 && GrassGenerator.DistanceToWalkable(tree.x, tree.z) < ShadowReach;
+            Transform t = Place(parent, tree.File(level), model, shadow == null && casts);
             // Cây nhìn thấy giữ đủ chi tiết, còn bóng đổ dùng một bản nhẹ hơn nhiều.
-            if (shadow != null)
+            if (shadow != null && casts)
                 Place(t, "Bong", shadow, true).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             t.localPosition = new Vector3(tree.x, 0f, tree.z);
             t.localScale = Vector3.one * tree.scale;

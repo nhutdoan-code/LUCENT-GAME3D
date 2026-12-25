@@ -99,7 +99,7 @@ Cốt truyện chính (đã chốt 2026-12-25): khu rừng cũng đang tìm hi�
   và một trang sổ về loài chưa có tên mà đặc điểm chính là thói quen của người chơi.
 
 Bước 4 của M5, làm trước chương 4, duyệt từng phần:
-1. Sổ mới: chia theo vùng, bóng mực cho loài chưa gặp, phần "Tự thấy" đầy dần.
+1. Sổ mới: chia theo vùng, bóng mực cho loài chưa gặp, trang ghi thêm cho loài đã gặp.
 2. Sinh vật: bắt đầu từ ong nghệ, bướm vàng chanh, một loài chim nhỏ; sóc và nhím làm sau. Ngồi yên thì chúng tới gần, chạy thì bay mất.
    Loài sống quanh năm và loài chỉ ghé mùa hè. Riêng nai sừng tấm chỉ có dấu chân, không bao giờ thấy.
 3. Mỗi lần về nhà có một thứ đã khác; thả hạt thì đêm đó rừng đáp lại; để đồ lên ghế, lần sau mở game đã bị đổi.
@@ -113,8 +113,8 @@ Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Mực đen là quan sát thật. Mực đỏ là một dòng khó hiểu gợi sang phần sau, hiện chậm hơn.
 - Không nói ai viết sổ. Mỗi dòng đỏ phải có chỗ ứng nghiệm trong một chương.
 - Chia theo vùng; vùng chưa mở thì chưa có trong sổ. Loài chưa gặp là bóng mực kèm một đặc điểm. Không ghi còn thiếu mấy loài.
-- Phần "Tự thấy": câu hỏi bút chì, chỉ được trả lời khi người chơi gặp đúng lúc đúng chỗ (FieldNotes.cs, khớp với MORE trong build_notebook.py).
-  Chỉ hỏi điều nhìn thấy được thật trong game.
+- Đã thử và bỏ phần "Tự thấy" (câu hỏi rồi tự trả lời khi gặp đúng lúc): người dùng thấy thừa, không hứng thú.
+  Phần thưởng phải là chuyện xảy ra trong thế giới game, không phải thêm chữ trong sổ.
 - Dòng đỏ còn nợ, phải làm ứng nghiệm: cỏ ba lá đặt xuống sáng ra thành bốn (chiếc ghế); quả việt quất hết sau một đêm;
   dương xỉ nở hoa đúng một đêm; vết lún trong rêu bằng chân mình (chương 5); nước suối đứng lại một nhịp; thông nghe thấy nước (chương 4).
 

@@ -6,7 +6,7 @@ namespace Lucent
     /// <summary>
     /// Cuốn sổ mở ra trên màn hình. Hình và chữ đã vẽ sẵn trong ảnh (Tools/Blender/build_notebook.py).
     /// Mỗi vùng có một trang chung: loài chưa gặp là một bóng mực, gặp rồi thì bóng tan ra thành hình có màu.
-    /// Mỗi loài có trang chính và trang ghi thêm; câu hỏi bút chì được thay bằng điều người chơi tự thấy.
+    /// Mỗi loài có trang chính và trang ghi thêm.
     /// Dòng mực đỏ hiện chậm hơn phần còn lại: nó gợi chuyện, không chỉ đường.
     /// </summary>
     public class NotebookView : MonoBehaviour
@@ -14,10 +14,8 @@ namespace Lucent
         // Cỡ của ảnh; mọi vị trí bên dưới tính theo cỡ này rồi phóng theo màn hình.
         private const float SpreadWidth = 2048f;
         private const float SpreadHeight = 1408f;
-        private const float HalfWidth = SpreadWidth * 0.5f;
         private const float CardSize = 340f;
         private const float NameX = CardSize + 26f, NameY = 292f;
-        private const float SlotHeight = 300f;
         private const float TabWidth = 320f, TabHeight = 120f;
 
         private const float InkSeconds = 0.9f;
@@ -27,7 +25,6 @@ namespace Lucent
         private const float FreshSeconds = 1.8f;
 
         private static readonly Rect RedStrip = new Rect(1024f, 1140f, 1024f, 220f);
-        private static readonly float[] SlotTop = { 285f, 595f, 905f };
 
         private enum Kind { Zone, Species, More }
 
@@ -48,7 +45,7 @@ namespace Lucent
         public Texture2D spread;
         public Texture2D cards, tabs;
         public Texture2D[] zoneInk, zoneRed;         // theo thứ tự trong NotebookZones
-        public Texture2D[] ink, redInk, more, seen;  // cùng thứ tự với NotebookPage
+        public Texture2D[] ink, redInk, more;  // cùng thứ tự với NotebookPage
         public Font font;
 
         private readonly List<Sheet> sheets = new List<Sheet>();
@@ -57,7 +54,6 @@ namespace Lucent
         private Sheet? next;
         private float openedAt;
         private int shownPages;   // loài đã được thấy bằng hình màu trên trang vùng
-        private long shownNotes;  // dòng "tự thấy" đã đọc
         private GUIStyle nameStyle, footer;
 
         public bool IsOpen { get; private set; }
@@ -67,15 +63,11 @@ namespace Lucent
         /// <summary>Lần mở sổ tới sẽ mở đúng trang này.</summary>
         public void ShowNext(NotebookPage page) { next = new Sheet { kind = Kind.Species, id = (int)page }; }
 
-        /// <summary>Lần mở sổ tới sẽ mở trang ghi thêm của loài này.</summary>
-        public void ShowNotes(NotebookPage page) { next = new Sheet { kind = Kind.More, id = (int)page }; }
-
         /// <summary>Vừa nạp game: những gì đã có trong sổ thì coi như đã xem.</summary>
         public void Forget(StoryState story)
         {
             state = story;
             shownPages = story.pages;
-            shownNotes = story.notes;
             current = 0;
             next = null;
             IsOpen = false;
@@ -157,12 +149,9 @@ namespace Lucent
         {
             if (Time.unscaledTime - openedAt < FreshAfter + FreshSeconds * 0.6f) return;
             Sheet sheet = sheets[current];
-            if (sheet.kind == Kind.Zone)
-            {
-                foreach (NotebookZones.Card card in NotebookZones.Cards[sheet.id])
-                    if (state.HasPage(card.page)) shownPages |= 1 << (int)card.page;
-            }
-            else if (sheet.kind == Kind.More) shownNotes |= state.notes & StoryState.NotesOf((NotebookPage)sheet.id);
+            if (sheet.kind != Kind.Zone) return;
+            foreach (NotebookZones.Card card in NotebookZones.Cards[sheet.id])
+                if (state.HasPage(card.page)) shownPages |= 1 << (int)card.page;
         }
 
         private void OnGUI()
@@ -196,11 +185,7 @@ namespace Lucent
                 GUI.DrawTexture(book, ink[sheet.id]);
                 DrawRed(at, k, redInk[sheet.id], seconds);
             }
-            else
-            {
-                GUI.DrawTexture(book, more[sheet.id]);
-                DrawNotes(at, k, (NotebookPage)sheet.id, seconds, page);
-            }
+            else GUI.DrawTexture(book, more[sheet.id]);
             GUI.color = Color.white;
 
             string zones = NotebookZones.IsOpen(NotebookZones.Glade, state) ? "W, S: sang vùng khác      " : "";
@@ -236,21 +221,6 @@ namespace Lucent
                 if (color <= 0f) continue;
                 GUI.DrawTextureWithTexCoords(r, cards, Part(cards, left, top + 2f * CardSize, CardSize, CardSize));
                 GUI.Label(Place(at, k, card.x + NameX, card.y + NameY - 96f, 500f, 100f), Names[id], nameStyle);
-            }
-        }
-
-        private void DrawNotes(Vector2 at, float k, NotebookPage page, float seconds, float alpha)
-        {
-            Texture2D notes = seen[(int)page];
-            for (int slot = 0; slot < FieldNotes.Count(page); slot++)
-            {
-                bool known = state.HasNote(page, slot);
-                float told = !known ? 0f : (shownNotes & StoryState.NoteBit(page, slot)) != 0 ? 1f : Appear(seconds, FreshAfter + 0.5f * slot, FreshSeconds);
-                Rect r = Place(at, k, HalfWidth, SlotTop[slot], HalfWidth, SlotHeight);
-                SetAlpha(alpha * (1f - told));
-                if (told < 1f) GUI.DrawTextureWithTexCoords(r, notes, Part(notes, 0f, SlotTop[slot], HalfWidth, SlotHeight));
-                SetAlpha(alpha * told);
-                if (told > 0f) GUI.DrawTextureWithTexCoords(r, notes, Part(notes, HalfWidth, SlotTop[slot], HalfWidth, SlotHeight));
             }
         }
 

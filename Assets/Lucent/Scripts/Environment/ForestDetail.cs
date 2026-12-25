@@ -14,6 +14,7 @@ namespace Lucent
 
         [Header("Do menu Lucent > M4.3 gán")]
         public GameObject gardenNear, gardenFar, gladeNear, gladeFar;
+        public GameObject creekPlants; // đá và cây bờ suối: đứng trong vườn không nhìn thấy
 
         private bool garden = true, glade;
 
@@ -36,6 +37,7 @@ namespace Lucent
             gardenFar.SetActive(!garden);
             gladeNear.SetActive(glade);
             gladeFar.SetActive(!glade);
+            if (creekPlants != null) creekPlants.SetActive(glade);
         }
     }
 }

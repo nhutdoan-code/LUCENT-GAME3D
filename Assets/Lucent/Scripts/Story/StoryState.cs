@@ -26,16 +26,6 @@ namespace Lucent
         public bool driftSeen;    // đã thấy hạt trôi ngược dòng
 
         public int pages;         // mỗi bit là một trang đã hiện ra
-        public long notes;        // mỗi loài 4 bit: những điều người chơi tự thấy, xem FieldNotes
-
-        private const int NotesPerPage = 4;
-
-        public static long NoteBit(NotebookPage page, int slot) { return 1L << ((int)page * NotesPerPage + slot); }
-
-        public static long NotesOf(NotebookPage page) { return 15L << ((int)page * NotesPerPage); }
-
-        public bool HasNote(NotebookPage page, int slot) { return (notes & NoteBit(page, slot)) != 0; }
-
         public bool HasPage(NotebookPage page) { return (pages & (1 << (int)page)) != 0; }
 
         /// <returns>true nếu trang này vừa mới hiện ra.</returns>

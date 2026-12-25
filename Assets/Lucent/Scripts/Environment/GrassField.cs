@@ -28,7 +28,10 @@ namespace Lucent
         private readonly List<MeshRenderer> thinned = new List<MeshRenderer>();
         private readonly List<Vector2> thinnedCenters = new List<Vector2>();
         private readonly List<bool> isHalf = new List<bool>();
-        private Material[] fullSet, halfSet;
+        private const float DetailHalfDistance = 6.8f;
+        private readonly List<MeshRenderer> detailRenderers = new List<MeshRenderer>();
+        private readonly List<bool> detailIsHalf = new List<bool>();
+        private Material[] fullSet, halfSet, detailFullSet, detailHalfSet;
         private Material detailMaterial;
         private Vector2 windDirection = Vector2.up;
         private Vector2 windTravel;
@@ -46,15 +49,12 @@ namespace Lucent
             detailMaterial = new Material(grassMaterial);
             detailMaterial.SetFloat(FadeStartId, FadeStart);
             detailMaterial.SetFloat(FadeEndId, FadeEnd);
+            detailFullSet = new[] { detailMaterial, detailMaterial };
+            detailHalfSet = new[] { detailMaterial };
             BuildLayer(generator, GrassGenerator.Detail, 60f, detailMaterial);
             for (int i = 0; i + 2 < generator.cloverHeads.Count; i += 3)
                 clover.Add(new Vector3(generator.cloverHeads[i], generator.cloverHeads[i + 1], generator.cloverHeads[i + 2]));
-            HasFourLeaf = generator.fourLeaf != null;
-            if (HasFourLeaf) FourLeaf = new Vector3(generator.fourLeaf[0], generator.fourLeaf[1], generator.fourLeaf[2]);
         }
-
-        public bool HasFourLeaf { get; private set; }
-        public Vector3 FourLeaf { get; private set; }
 
         /// <summary>Thêm các đám cỏ ba lá đang nở hoa vào danh sách cây mà cuốn sổ nhận ra.</summary>
         public ChapterOne.SpeciesSpot[] AddClover(ChapterOne.SpeciesSpot[] spots)
@@ -71,13 +71,16 @@ namespace Lucent
                 for (float z = -extent; z < extent; z += layer.cell)
                 {
                     generator.BuildCell(layer, x, z);
-                    GameObject chunk = CreateChunk("Co_" + layer.name, generator, material, layer.name == "Vuon" ? layer.IndicesPerBlade : 0);
+                    GameObject chunk = CreateChunk("Co_" + layer.name, generator, material, isDetail || layer.name == "Vuon" ? layer.IndicesPerBlade : 0);
                     if (chunk == null) continue;
                     Vector2 center = new Vector2(x + layer.cell * 0.5f, z + layer.cell * 0.5f);
                     if (isDetail)
                     {
                         detailChunks.Add(chunk);
                         detailCenters.Add(center);
+                        detailRenderers.Add(chunk.GetComponent<MeshRenderer>());
+                        detailRenderers[detailRenderers.Count - 1].sharedMaterials = detailFullSet;
+                        detailIsHalf.Add(false);
                     }
                     else if (layer.name == "Vuon")
                     {
@@ -97,6 +100,11 @@ namespace Lucent
                 float dx = c.x - eye.x, dz = c.y - eye.z;
                 bool near = dx * dx + dz * dz < (FadeEnd + 2.2f) * (FadeEnd + 2.2f);
                 if (detailChunks[i].activeSelf != near) detailChunks[i].SetActive(near);
+                // Từ khoảng này lá đã thấp dần rồi biến mất, chỉ cần vẽ nửa số lá.
+                bool half = dx * dx + dz * dz > DetailHalfDistance * DetailHalfDistance;
+                if (!near || detailIsHalf[i] == half) continue;
+                detailIsHalf[i] = half;
+                detailRenderers[i].sharedMaterials = half ? detailHalfSet : detailFullSet;
             }
             for (int i = 0; i < thinned.Count; i++)
             {

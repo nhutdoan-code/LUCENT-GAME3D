@@ -11,7 +11,7 @@ namespace Lucent.EditorTools
         private const string Folder = "Assets/Lucent/Art/Notebook/";
         private const string MistPath = "Assets/Lucent/Art/Environment/M_Mist.mat";
 
-        // Cùng thứ tự với NotebookPage. Loài có trang ghi thêm thì có thêm ảnh _more và _seen.
+        // Cùng thứ tự với NotebookPage. Loài đã có tên thì có thêm ảnh _more.
         private static readonly string[] Pages =
         {
             "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring", "N_linnea", "N_forget", "N_clover", "N_bilberry", "N_fern", "N_moss", "N_sedge"
@@ -91,14 +91,12 @@ namespace Lucent.EditorTools
             book.ink = new Texture2D[Pages.Length];
             book.redInk = new Texture2D[Pages.Length];
             book.more = new Texture2D[Pages.Length];
-            book.seen = new Texture2D[Pages.Length];
             for (int i = 0; i < Pages.Length; i++)
             {
                 ok &= (book.ink[i] = Picture(Pages[i])) != null;
                 ok &= (book.redInk[i] = Picture(Pages[i] + "_red")) != null;
-                if (FieldNotes.Count((NotebookPage)i) == 0) continue;
+                if ((NotebookPage)i == NotebookPage.Ring) continue; // loài chưa rõ, không có gì để ghi thêm
                 ok &= (book.more[i] = Picture(Pages[i] + "_more")) != null;
-                ok &= (book.seen[i] = Picture(Pages[i] + "_seen")) != null;
             }
             return ok;
         }
