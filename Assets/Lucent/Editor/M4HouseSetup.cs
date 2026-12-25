@@ -247,7 +247,31 @@ namespace Lucent.EditorTools
                     radius = 4f
                 });
             }
+            AddSpots(spots, "env_plant_spots.txt");
+            AddSpots(spots, "env_creek_flowers.txt");
             return spots.ToArray();
+        }
+
+        // Cây thấp: đứng sát và nhìn xuống thì mới nhận ra.
+        private static void AddSpots(List<ChapterOne.SpeciesSpot> spots, string file)
+        {
+            if (!File.Exists(Source + file)) { Debug.LogError("Lucent: thiếu " + Source + file); return; }
+            foreach (string text in File.ReadAllLines(Source + file))
+            {
+                string[] p = text.Trim().Split(' ');
+                if (p.Length < 3) continue;
+                int at = p.Length - 3;
+                NotebookPage page = at == 0 ? NotebookPage.ForgetMeNot : p[0] == "fern" ? NotebookPage.Fern : p[0] == "bilberry" ? NotebookPage.Bilberry
+                    : p[0] == "sedge" ? NotebookPage.Sedge : NotebookPage.Moss;
+                CultureInfo c = CultureInfo.InvariantCulture;
+                float lift = page == NotebookPage.Fern ? 0.35f : page == NotebookPage.Moss ? 0f : 0.2f;
+                spots.Add(new ChapterOne.SpeciesSpot
+                {
+                    page = page,
+                    position = new Vector3(float.Parse(p[at], c), float.Parse(p[at + 1], c) + (at == 0 ? 0f : lift), float.Parse(p[at + 2], c)),
+                    radius = page == NotebookPage.Fern ? 2.4f : 2f
+                });
+            }
         }
 
         private static float Number(string text) { return float.Parse(text, CultureInfo.InvariantCulture); }

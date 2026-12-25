@@ -23,6 +23,9 @@ namespace Lucent
         private const float NoticeSeconds = 2.5f;
         private const float LookSeconds = 0.9f;
         private const float BookDistance = 1.5f;
+        private const float NoteSeconds = 2.2f;      // phải đứng lại nhìn một lúc thì mới ghi được
+        private const float NoteEvery = 14f;         // hai lần sổ có dòng mới cách nhau ít nhất chừng này
+        private const float SmallPlant = 3f;         // bán kính nhỏ hơn chừng này là cây thấp, phải nhìn xuống mới thấy
 
         /// <summary>Hướng gió từ cây tới cổng.</summary>
         public const float GateYaw = -13f;
@@ -40,6 +43,9 @@ namespace Lucent
         private StoryState state = new StoryState();
         private float noticed, looked, gateDelay = -1f;
         private float quietUntil; // để các dòng chữ không đè lên nhau
+        private float watched, noteAfter;
+        private long watching;
+        private SpeciesSpot[] places = new SpeciesSpot[0]; // spots và các đám cỏ ba lá do thảm cỏ mọc ra
 
         public StoryState State { get { return state; } }
 
@@ -57,7 +63,10 @@ namespace Lucent
             game.player.Map.SetUnlocked(WalkArea.Meadow, state.gateOpen);
             if (!state.gateOpen) game.player.ReturnToGardenIfOutside();
             bookOnStool.SetActive(!state.hasNotebook);
-            notebook.Close();
+            places = game.grass != null ? game.grass.AddClover(spots) : spots;
+            Remember();
+            notebook.Forget(state);
+            watched = noteAfter = 0f;
             guides.Hide();
             if (state.seedsWaiting) guides.AppearWaiting(game.plantView.realSeedMesh, game.plantView.realSeedMaterial);
             if (next != null) next.Restore(game, this);
@@ -144,7 +153,12 @@ namespace Lucent
             }
 
             NotebookPage seen;
-            if (!FindSpecies(player, out seen)) { looked = 0f; return; }
+            if (!FindSpecies(player, out seen))
+            {
+                looked = 0f;
+                UpdateNotes(player);
+                return;
+            }
             looked += Time.unscaledDeltaTime;
             if (looked < LookSeconds) return;
             looked = 0f;
@@ -165,6 +179,77 @@ namespace Lucent
             game.SaveNow();
         }
 
+        // Game đã lưu từ trước khi sổ có phần "tự thấy": ghi lại những gì đã xảy ra, không báo từng dòng.
+        private void Remember()
+        {
+            FieldNotes.Sight s = new FieldNotes.Sight { sproutSeen = state.sproutSeen, tracksSeen = state.tracksSeen, driftSeen = state.driftSeen };
+            for (int i = 0; i < FieldNotes.Pages; i++)
+                for (int slot = 0; slot < FieldNotes.Count((NotebookPage)i); slot++)
+                    if (state.HasPage((NotebookPage)i) && FieldNotes.IsRemembered((NotebookPage)i, slot, s))
+                        state.notes |= StoryState.NoteBit((NotebookPage)i, slot);
+        }
+
+        private void UpdateNotes(PlayerWalk player)
+        {
+            if (Time.unscaledTime < noteAfter) return;
+            FieldNotes.Sight sight = Look(player);
+            for (int i = 0; i < FieldNotes.Pages; i++)
+            {
+                NotebookPage page = (NotebookPage)i;
+                if (!state.HasPage(page)) continue;
+                for (int slot = 0; slot < FieldNotes.Count(page); slot++)
+                {
+                    if (state.HasNote(page, slot) || !FieldNotes.IsWitnessed(page, slot, sight)) continue;
+                    long bit = StoryState.NoteBit(page, slot);
+                    watched = watching == bit ? watched + Time.unscaledDeltaTime : 0f;
+                    watching = bit;
+                    if (watched < NoteSeconds) return;
+                    watched = 0f;
+                    state.notes |= bit;
+                    noteAfter = Time.unscaledTime + NoteEvery;
+                    notebook.ShowNotes(page);
+                    Tell("Trang " + NotebookView.NameOf(page) + " vừa có thêm vài chữ. Nhấn N để xem.");
+                    return;
+                }
+            }
+            watching = 0;
+        }
+
+        private FieldNotes.Sight Look(PlayerWalk player)
+        {
+            Transform eye = player.transform;
+            Vector3 e = eye.position;
+            FieldNotes.Sight s = new FieldNotes.Sight
+            {
+                time = game.day.TimeOfDay,
+                growth = game.Plant.Growth,
+                ripe = game.Plant.ReadyToRelease,
+                fading = game.Plant.IsFading,
+                walking = !player.IsSeated,
+                beyondFence = e.z > 11f,
+                ring = Glade.RingDistance(e.x, e.z),
+                stream = Creek.StreamDistance(e.x, e.z),
+                bank = Creek.Signed(e.x, e.z),
+                sproutSeen = state.sproutSeen,
+                tracksSeen = state.tracksSeen,
+                driftSeen = state.driftSeen
+            };
+            if (player.IsNearPlant) s.near |= 1 << (int)NotebookPage.Dandelion;
+            foreach (SpeciesSpot spot in places)
+            {
+                float dx = spot.position.x - e.x, dz = spot.position.z - e.z, d = dx * dx + dz * dz;
+                if (d > spot.radius * spot.radius) continue;
+                s.near |= 1 << (int)spot.page;
+                if (d < 1.3f * 1.3f && Vector3.Angle(eye.forward, spot.position - e) < 20f) s.close |= 1 << (int)spot.page;
+            }
+            if (game.grass != null && game.grass.HasFourLeaf)
+            {
+                Vector3 to = game.grass.FourLeaf - e;
+                s.fourLeaf = to.x * to.x + to.z * to.z < 1.2f * 1.2f && Vector3.Angle(eye.forward, to) < 9f;
+            }
+            return s;
+        }
+
         private void ToggleNotebook()
         {
             if (notebook.IsOpen) notebook.Close();
@@ -179,15 +264,22 @@ namespace Lucent
             // Bồ công anh phải lớn thành cụm lá thì mới nhận ra được.
             if (!state.HasPage(page) && player.IsNearPlant && game.Plant.Growth >= 2f) return true;
 
-            foreach (SpeciesSpot spot in spots)
+            foreach (SpeciesSpot spot in places)
             {
-                if (state.HasPage(spot.page)) continue;
+                if (state.HasPage(spot.page) || spot.page == NotebookPage.ForgetMeNot) continue; // lưu ly thuộc chương 3
                 Vector3 to = spot.position - eye.position;
                 to.y = 0f;
                 if (to.magnitude > spot.radius) continue;
                 Vector3 ahead = eye.forward;
-                ahead.y = 0f;
-                if (Vector3.Angle(ahead, to) > 38f) continue;
+                if (spot.radius < SmallPlant)
+                {
+                    if (player.IsSeated || Vector3.Angle(ahead, spot.position - eye.position) > 17f) continue;
+                }
+                else
+                {
+                    ahead.y = 0f;
+                    if (Vector3.Angle(ahead, to) > 38f) continue;
+                }
                 page = spot.page;
                 return true;
             }

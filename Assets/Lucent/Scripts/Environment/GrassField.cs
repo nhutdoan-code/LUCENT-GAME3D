@@ -33,6 +33,8 @@ namespace Lucent
         private Vector2 windDirection = Vector2.up;
         private Vector2 windTravel;
 
+        private readonly List<Vector3> clover = new List<Vector3>();
+
         private void Awake()
         {
             GrassGenerator generator = new GrassGenerator(12345);
@@ -45,6 +47,21 @@ namespace Lucent
             detailMaterial.SetFloat(FadeStartId, FadeStart);
             detailMaterial.SetFloat(FadeEndId, FadeEnd);
             BuildLayer(generator, GrassGenerator.Detail, 60f, detailMaterial);
+            for (int i = 0; i + 2 < generator.cloverHeads.Count; i += 3)
+                clover.Add(new Vector3(generator.cloverHeads[i], generator.cloverHeads[i + 1], generator.cloverHeads[i + 2]));
+            HasFourLeaf = generator.fourLeaf != null;
+            if (HasFourLeaf) FourLeaf = new Vector3(generator.fourLeaf[0], generator.fourLeaf[1], generator.fourLeaf[2]);
+        }
+
+        public bool HasFourLeaf { get; private set; }
+        public Vector3 FourLeaf { get; private set; }
+
+        /// <summary>Thêm các đám cỏ ba lá đang nở hoa vào danh sách cây mà cuốn sổ nhận ra.</summary>
+        public ChapterOne.SpeciesSpot[] AddClover(ChapterOne.SpeciesSpot[] spots)
+        {
+            List<ChapterOne.SpeciesSpot> all = new List<ChapterOne.SpeciesSpot>(spots);
+            foreach (Vector3 at in clover) all.Add(new ChapterOne.SpeciesSpot { page = NotebookPage.Clover, position = at, radius = 1.8f });
+            return all.ToArray();
         }
 
         private void BuildLayer(GrassGenerator generator, GrassGenerator.Layer layer, float extent, Material material)

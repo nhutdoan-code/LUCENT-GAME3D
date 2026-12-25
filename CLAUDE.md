@@ -55,7 +55,7 @@ Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phụ
 | Nắng, mưa, gió đổi hướng | Tuyết, bão, cầu vồng, dự báo |
 | Ngày và đêm | Bốn mùa |
 | Vài vùng rừng mở khóa dần | Thế giới mở, đi lại tự do khắp rừng |
-| 3 loài trong sổ sưu tầm | Backend, tài khoản, chơi mạng |
+| 11 loài cây trong sổ, vài loài vật Bắc Âu | Backend, tài khoản, chơi mạng |
 | Lưu game trên máy | Bản Android |
 
 Ý tưởng mới ghi vào Docs/Y_TUONG_SAU.md, không làm ngay.
@@ -71,7 +71,7 @@ Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, ch�
 | M2 | Trọn vòng chơi bằng hình khối tạm | Chơi được từ hạt đến gieo hạt, có lưu game |
 | M3 | Bồ công anh thật, cả 6 giai đoạn | Đẹp trong camera và ánh sáng của game |
 | M4 | Nhà, hàng rào, đất, cỏ, ánh sáng, thời tiết | Đạt 60 FPS, người dùng duyệt ảnh trong game |
-| M5 | Đi bộ và truyện: bước 1 đi bộ trong vườn, bước 2 hai chương đầu, bước 3 các chương sau | Duyệt từng bước; sau bước 2 người dùng chơi thử rồi mới làm tiếp |
+| M5 | Đi bộ và truyện: bước 1 đi bộ trong vườn, bước 2 hai chương đầu, bước 3 con suối, bước 4 níu chân người chơi, bước 5 các chương sau | Duyệt từng bước |
 | M6 | Âm thanh, menu, bản Windows | File .exe chạy ngoài Unity |
 
 Mưa, gió và đo FPS của M4 chưa làm, sẽ xen vào giữa các bước của M5.
@@ -86,12 +86,25 @@ Các chương:
    Sương đầu lối mòn chỉ loãng từ chiều muộn tới gần sáng, ứng với dòng đỏ "Thơm nhất khi chiều xuống".
    Chín hạt dẫn đường rồi nằm xuống giữa vòng hoa, ứng với dòng "Vẫn thiếu chín hạt".
    Hình dáng lối mòn và trảng nằm ở Glade.cs, phải khớp với build_glade.py.
-3. Con suối (đã chốt): đi thẳng vào sương thì tiếng nước lùi xa và lại ra chỗ cũ, ứng với dòng đỏ
+3. Con suối (đã duyệt): đi thẳng vào sương thì tiếng nước lùi xa và lại ra chỗ cũ, ứng với dòng đỏ
    "Có tiếng nước. Đến gần thì lại xa hơn". Chìa khóa là "Quả có lông dính, bám vào lông thú mà đi":
    sau khi thấy mầm lạ ở nhà, trong trảng có dấu chân nai và mầm linnea dẫn tới suối. Không bao giờ cho thấy con thú.
    Loài mới: lưu ly nước. Hạt bồ công anh trôi ngược dòng, ứng với dòng "Hạt này trôi xuôi. Có thứ khác thì không".
    Hình dáng lối thú và suối nằm ở Creek.cs, phải khớp với build_glade.py.
 4. Đồi thông (thượng nguồn con suối, nối với dòng đỏ trang thông về cây cao nhất) và 5. trở về nhà: mới là đề xuất.
+
+Cốt truyện chính (đã chốt 2026-12-25): khu rừng cũng đang tìm hiểu người chơi. Câu hỏi kéo người chơi đi tiếp là
+"thứ gì đang tiến dần về nhà mình?". Trong game không bao giờ giải thích.
+- Chương 4 định có: từ trên đồi thấy khu vườn thứ hai giống hệt vườn nhà. Chương 5: dấu chân của chính người chơi ở nơi chưa từng đến,
+  và một trang sổ về loài chưa có tên mà đặc điểm chính là thói quen của người chơi.
+
+Bước 4 của M5, làm trước chương 4, duyệt từng phần:
+1. Sổ mới: chia theo vùng, bóng mực cho loài chưa gặp, phần "Tự thấy" đầy dần.
+2. Sinh vật: bắt đầu từ ong nghệ, bướm vàng chanh, một loài chim nhỏ; sóc và nhím làm sau. Ngồi yên thì chúng tới gần, chạy thì bay mất.
+   Loài sống quanh năm và loài chỉ ghé mùa hè. Riêng nai sừng tấm chỉ có dấu chân, không bao giờ thấy.
+3. Mỗi lần về nhà có một thứ đã khác; thả hạt thì đêm đó rừng đáp lại; để đồ lên ghế, lần sau mở game đã bị đổi.
+   Bỏ chơi lâu không bị phạt, không điểm danh hằng ngày. Làm xong thì cho vài người chưa biết game chơi thử.
+4. Đem cây rừng về trồng trong vườn, đúng chỗ nó ưa.
 
 Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Manh mối lấy từ đặc điểm thật của cây: ưa nắng hay ưa bóng, đất khô hay ẩm, mọc gần nhà hay gần nước,
@@ -99,6 +112,11 @@ Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Không viết câu ra lệnh, không chỉ hướng, không ghi số việc còn lại.
 - Mực đen là quan sát thật. Mực đỏ là một dòng khó hiểu gợi sang phần sau, hiện chậm hơn.
 - Không nói ai viết sổ. Mỗi dòng đỏ phải có chỗ ứng nghiệm trong một chương.
+- Chia theo vùng; vùng chưa mở thì chưa có trong sổ. Loài chưa gặp là bóng mực kèm một đặc điểm. Không ghi còn thiếu mấy loài.
+- Phần "Tự thấy": câu hỏi bút chì, chỉ được trả lời khi người chơi gặp đúng lúc đúng chỗ (FieldNotes.cs, khớp với MORE trong build_notebook.py).
+  Chỉ hỏi điều nhìn thấy được thật trong game.
+- Dòng đỏ còn nợ, phải làm ứng nghiệm: cỏ ba lá đặt xuống sáng ra thành bốn (chiếc ghế); quả việt quất hết sau một đêm;
+  dương xỉ nở hoa đúng một đêm; vết lún trong rêu bằng chân mình (chương 5); nước suối đứng lại một nhịp; thông nghe thấy nước (chương 4).
 
 Vùng rừng chưa mở được che bằng sương ở lối vào, không dùng tường vô hình giữa chỗ trống.
 Hai loại nền gặp nhau phải tan dần vào nhau theo mảng loang, không để lộ đường ranh.

@@ -322,8 +322,333 @@ def myosotis():
     return (.06, 0, .62), 1.50, .05
 
 
+def blade(m, at, along, across, length, wide, color, vein=.25, bend=.12, cup=.10, teeth=0, rows=17, cols=11, pw=.8, split=0):
+    """Mot phien la: doc theo along, ngang theo across, co gan giua sang, gan phu va rang cua."""
+    along, across = np.asarray(along, float), np.asarray(across, float)
+    along = along / np.linalg.norm(along)
+    across = across - along * (across @ along); across /= np.linalg.norm(across)
+    up = np.cross(along, across)
+    x, y = np.meshgrid(np.linspace(0, 1, rows), np.linspace(-1, 1, cols), indexing="ij")
+    w = wide * .5 * np.sin(math.pi * np.clip(x * .95 + .03, 0, 1) ** pw) ** .85
+    w = w * (1 + (.10 * np.abs(np.mod(x * teeth, 1) - .5) * 2 * (np.abs(y) > .8) if teeth else 0))
+    side = np.exp(-((np.mod(x * 7 - np.abs(y) * 1.1, 1) - .5) / .13) ** 2) * (np.abs(y) > .08)
+    p = np.asarray(at, float) + length * (x[..., None] * along + (y * w)[..., None] * across + (bend * np.sin(x * 2.6) - bend * x - cup * np.abs(y) ** 1.6 * w * 2 - .010 * side)[..., None] * up)
+    mid = np.exp(-(y / .10) ** 2)
+    m.grid(p, np.asarray(color, float) * (1 + vein * mid - .10 * side + .06 * np.abs(y))[..., None])
+
+
+def ball(m, at, r, color, flat=1.0, stretch=(1, 1, 1), n=18):
+    a, t = np.meshgrid(np.linspace(0, 2 * math.pi, n + 1), np.linspace(0, math.pi, n // 2 + 2))
+    q = np.stack([np.cos(a) * np.sin(t), np.sin(a) * np.sin(t), np.cos(t) * flat], -1) * r * np.asarray(stretch, float)
+    m.grid(q + np.asarray(at, float), np.broadcast_to(np.asarray(color, float), q.shape) if np.ndim(color) == 1 else color(t, a))
+
+
+def trefoil(m, at, normal, size, rng, count=3, green=(.36, .52, .24)):
+    """La co ba la: ba la chet tron, dau hoi lom, vet trang hinh chu V."""
+    up = np.asarray(normal, float); up /= np.linalg.norm(up)
+    u = np.cross(up, [.1, 1, .2]); u /= np.linalg.norm(u)
+    v = np.cross(up, u)
+    t0 = rng.uniform(0, 6.28)
+    for k in range(count):
+        a = t0 + k * 2 * math.pi / count
+        d, n = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+        x, y = np.meshgrid(np.linspace(0, 1, 19), np.linspace(-1, 1, 15), indexing="ij")
+        half = (.52 if count == 3 else .44) * np.sin(math.pi * np.clip(x * .80 + .02, 0, 1)) ** .8
+        reach = x * (1 - .10 * np.exp(-(y / .28) ** 2) * x ** 4)
+        lift = .16 * np.sin(x * 2.2) - .10 * np.exp(-(y / .10) ** 2) * (x < .97) + .08 * np.abs(y) * half
+        p = np.asarray(at, float) + size * ((.03 + .97 * reach)[..., None] * d + (y * half)[..., None] * n + lift[..., None] * up)
+        mark = np.exp(-((x - (.62 - .26 * np.abs(y))) / .055) ** 2) * (np.abs(y) < .92)
+        vein = .5 + .5 * np.cos((x * 11 - np.abs(y) * 5) * 2.2)
+        c = np.asarray(green) * (1 - .10 * vein)[..., None]
+        m.grid(p, c * (1 - .75 * mark[..., None]) + np.array([.80, .86, .70]) * .75 * mark[..., None])
+
+
+def clover():
+    """Trifolium repens: than bo ben re, la ba chet, hoa trang hinh cau."""
+    m, rng = M(), random.Random(5)
+    q = np.linspace(0, 1, 50)
+    runner = np.stack([-.62 + 1.24 * q, .04 * np.sin(q * 7), .035 + .02 * np.sin(q * 11)], 1)
+    m.tube(runner, .012 - .003 * q, (.52, .46, .28), 9)
+    for k in range(9):
+        i = int(3 + k * 5.2)
+        for r in range(2):
+            t = np.linspace(0, 1, 9)
+            m.tube(runner[i] + np.stack([.05 * rng.uniform(-1, 1) * t, 0 * t, -.13 * t * rng.uniform(.6, 1.2)], 1), .0035 * (1 - .8 * t), (.60, .48, .34), 5)
+    for k, (x, h, lean, face) in enumerate(((-.52, .36, -.10, -.4), (-.34, .54, -.13, -.3), (-.16, .33, .06, .1), (-.02, .62, -.02, -.1), (.20, .40, .06, .3), (.36, .58, .12, .35), (.50, .34, .10, .5))):
+        i = int((x + .62) / 1.24 * 49)
+        t = np.linspace(0, 1, 20)
+        st = runner[i] + np.stack([lean * t ** 1.5, -.03 * t, h * t], 1)
+        m.tube(st, .0065 - .002 * t, (.44, .54, .30), 8)
+        trefoil(m, st[-1], (face * .8, -.85, .75), .185 if k % 2 else .16, rng)
+    for x, h, lean, old in ((-.24, .80, -.10, 0), (.16, .92, .06, 0), (.44, .72, .15, 1)):
+        i = int((x + .62) / 1.24 * 49)
+        t = np.linspace(0, 1, 20)
+        st = runner[i] + np.stack([lean * t ** 1.4, 0 * t, h * t], 1)
+        m.tube(st, .0075 - .002 * t, (.44, .52, .30), 8)
+        top = st[-1] + np.array([0, 0, .055])
+        for j in range(64):
+            f = 1 - 1.75 * (j + .5) / 64
+            a = j * 2.39996
+            o = np.array([math.cos(a) * math.sqrt(1 - f * f), math.sin(a) * math.sqrt(1 - f * f), f])
+            drop = f < -.25 or old and f < .35      # hoa da duoc thu phan thi gap xuong
+            d = o + np.array([0, 0, -1.7 if drop else .75])
+            d /= np.linalg.norm(d)
+            c0, c1 = ((.62, .52, .38), (.74, .62, .50)) if drop else ((.84, .80, .66), (.97, .95, .90))
+            s = np.linspace(0, 1, 6)
+            r = .013 * np.sin(math.pi * (.2 + .66 * s))
+            base = top + o * .030
+            m.tube(base + d * (.082 * s)[:, None], r, tuple(np.array(c0) * .5 + np.array(c1) * .5), 6)
+    m.object("clover")
+    return (0, 0, .48), 1.42, .10
+
+
+def clover_leaf():
+    m, rng = M(), random.Random(2)
+    t = np.linspace(0, 1, 16)
+    m.tube(np.stack([.06 * np.sin(t * 2), 0 * t, -1.0 + 1.0 * t], 1), .022 - .004 * t, (.46, .56, .32), 10)
+    rng.uniform = lambda a, b: math.pi / 2 + .02
+    trefoil(m, (.055, 0, 0), (0, -1, .10), .80, rng)
+    m.object("clover_leaf")
+    return (.05, 0, .0), 2.05, 0
+
+
+def bilberry():
+    """Vaccinium myrtillus: canh xanh co canh, la nho rang cua min, qua le tung trai."""
+    m, rng = M(), random.Random(21)
+    green = np.array([.38, .50, .25])
+
+    def shoot(base, yaw, lean, length, depth):
+        q = np.linspace(0, 1, 16)
+        d = np.array([math.sin(lean) * math.cos(yaw), math.sin(lean) * math.sin(yaw) * .6, math.cos(lean)])
+        kink = np.array([math.cos(yaw + 1.5), 0, .2]) * .02
+        pts = np.asarray(base) + d * (length * q)[:, None] + kink * np.sin(q * 9)[:, None] + np.array([0, 0, .10 * length]) * (q ** 2)[:, None]
+        m.tube(pts, (.013 if depth == 0 else .008) * (1 - .55 * q), (.44, .50, .24) if depth else (.46, .40, .26), 5)
+        for k in range(int(length / .085)):
+            i = min(15, int(3 + k * 12 / max(1, length / .085)))
+            s = 1 if k % 2 else -1
+            a = np.array([math.cos(lean * s) * s, rng.uniform(-.5, .1), rng.uniform(.25, .7)])
+            blade(m, pts[i], a, np.array([-a[2] * .7 * s, -.55, .9]), rng.uniform(.115, .160), .56, green * rng.uniform(.85, 1.2) * (np.array([1.25, .85, .75]) if rng.random() < .12 else 1), teeth=22, bend=.10)
+            if depth and k % 3 == 1:
+                b = pts[i] + np.array([.03 * s, -.05, -.055])
+                m.tube([pts[i], pts[i] + np.array([.02 * s, -.03, -.005]), b + np.array([0, 0, .028])], [.0035, .003, .004], (.48, .50, .28), 6)
+                ball(m, b, .036, lambda t, a: np.stack([.20 + .14 * np.clip(np.cos(t), 0, 1), .23 + .15 * np.clip(np.cos(t), 0, 1), .40 + .16 * np.clip(np.cos(t), 0, 1)], -1) * np.where(t > 2.75, .55, 1)[..., None], .94)
+        return pts
+    for yaw, lean, l in ((.2, .10, .62), (3.0, .42, .55), (0, .55, .55), (3.1, .16, .74)):
+        main = shoot((0, 0, 0), yaw, lean, l, 0)
+        for i, side in ((6, 1), (9, -1), (12, 1)):
+            shoot(main[i], 0 if side > 0 else math.pi, .55 + rng.uniform(-.1, .15), l * rng.uniform(.42, .62), 1)
+    m.object("bilberry")
+    return (0, 0, .47), 1.16, .08
+
+
+def berry():
+    """Qua viet quat bo doi: vo xanh phan, thit tim, hat nho."""
+    m = M()
+    a, t = np.meshgrid(np.linspace(math.pi, 2 * math.pi, 31) - math.pi, np.linspace(0, math.pi, 21))
+    p = np.stack([np.cos(a) * np.sin(t), np.sin(a) * np.sin(t), np.cos(t) * .92], -1)
+    m.grid(p, (.24, .27, .44))
+    r, b = np.meshgrid(np.linspace(0, 1, 26), np.linspace(0, 2 * math.pi, 73), indexing="ij")
+    q = np.stack([np.cos(b) * r, 0 * r - .004, np.sin(b) * r * .92], -1)
+    skin = np.clip((r - .90) / .05, 0, 1)[..., None]
+    cell = (.5 + .5 * np.cos(5 * b)) ** 6 * np.exp(-((r - .42) / .22) ** 2)
+    m.grid(q, (np.array([.52, .20, .36]) * (1 - .35 * cell[..., None]) + np.array([.16, .10, .10]) * (np.exp(-(r / .10) ** 2))[..., None]) * (1 - skin) + np.array([.20, .20, .36]) * skin)
+    rng = random.Random(4)
+    for k in range(26):
+        c = (k % 5) * 1.2566 + .628 + rng.uniform(-.34, .34); d = rng.uniform(.30, .66)
+        ball(m, (math.cos(c) * d, -.03, math.sin(c) * d * .92), .048, (.80, .62, .40), 1, (.7, .5, 1.15), 8)
+    for k in range(5):
+        c = -math.pi / 2 + (k - 2) * .16
+        m.tube([(math.cos(c) * .9, 0, math.sin(c) * .84), (math.cos(c) * 1.02 + .02 * (k - 2), 0, math.sin(c) * .96)], [.035, .012], (.22, .22, .34), 6)
+    s = np.linspace(0, 1, 8)
+    m.tube(np.stack([.18 * s ** 2, 0 * s, .90 + .42 * s], 1), .042 - .01 * s, (.48, .50, .28), 9)
+    m.object("berry")
+    return (.03, 0, .14), 2.55, 0
+
+
+def crozier():
+    """La non duong xi cuon nhu dau dan, phu vay nau."""
+    m, rng = M(), random.Random(6)
+    for x0, h, s, big in ((0, 1.0, 1, 1.0), (-.32, .60, -1, .72), (.30, .40, 1, .55)):
+        q = np.linspace(0, 1, 90)
+        ang = math.pi / 2 - .10 * s * 0 - np.where(q > .52, ((q - .52) / .48) ** 1.15 * 13.5, 0)
+        step = (h * 1.55 / 90) * np.where(q > .52, (1 - (q - .52) / .48) ** .85 * .92 + .06, 1)
+        pts = np.stack([x0 + np.cumsum(np.cos(ang) * step) * s + .03 * np.sin(q * 3), 0 * q, np.cumsum(np.sin(ang) * step)], 1)
+        m.tube(pts, big * (.040 - .022 * q), np.array([.48, .56, .28]), 12)
+        t = np.gradient(pts, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
+        out = np.stack([-t[:, 2], 0 * q, t[:, 0]], 1) * s
+        for i in range(46, 88):          # la chet non cung cuon
+            l = big * .105 * (1 - (i - 46) / 52)
+            for y in (-1, 1):
+                ball(m, pts[i] - out[i] * -l * .35 + np.array([0, y * big * .022, 0]), l * .34, np.array([.44, .56, .26]) * rng.uniform(.85, 1.15), 1, n=8)
+        for k in range(int(95 * big)):   # vay nau
+            i = int(rng.uniform(0, 60)); a = rng.uniform(-1.6, 1.6) - math.pi / 2
+            o = np.array([math.cos(a), math.sin(a), 0]) * big * (.040 - .022 * q[i])
+            l = big * rng.uniform(.05, .11)
+            blade(m, pts[i] + o, np.array([o[0] * 9, -.1, rng.uniform(.3, 1.0)]), (0, 1, .3) if abs(o[0]) > .02 else (1, 0, 0), l, .34, np.array([.58, .38, .22]) * rng.uniform(.8, 1.15), rows=6, cols=3)
+    m.object("crozier")
+    return (0, 0, .60), 1.42, .05
+
+
+def feather(m, rng, at, yaw, tilt, size, color):
+    """Mot bac reu: la long chim hai lan phan nhanh."""
+    d = np.array([math.cos(yaw) * math.cos(tilt), math.sin(yaw) * .35, math.sin(tilt)]); d /= np.linalg.norm(d)
+    n = np.cross([0, -1.0, .25], d); n /= np.linalg.norm(n)
+    q = np.linspace(0, 1, 18)
+    axis = np.asarray(at) + d * (size * q)[:, None] + np.array([0, 0, .10 * size]) * np.sin(q * 3)[:, None]
+    m.tube(axis, size * (.018 - .012 * q), (.66, .30, .20), 6)
+    for i in range(1, 18):
+        for s in (-1, 1):
+            l = size * .46 * math.sin(math.pi * (.14 + .80 * q[i])) ** .9
+            b = d * .62 + n * s
+            b /= np.linalg.norm(b)
+            u = np.linspace(0, 1, 9)
+            br = axis[i] + b * (l * u)[:, None] - np.array([0, 0, .05 * size]) * (u ** 2)[:, None]
+            m.tube(br, size * (.013 - .008 * u), np.array(color) * .9, 5)
+            for j in range(2, 9):
+                for z in (-1, 1):
+                    e = b * .75 + (d if s > 0 else d) * .5 * z + n * .1
+                    e /= np.linalg.norm(e)
+                    c = np.array(color) * rng.uniform(.82, 1.22)
+                    m.tube([br[j], br[j] + e * l * .20 * (1.15 - u[j] * .6)], [size * .011, size * .004], c, 4)
+
+
+def moss():
+    """Hylocomium splendens: moi nam moc them mot bac tu lung bac cu."""
+    m, rng = M(), random.Random(3)
+    old, new = np.array([.50, .46, .22]), np.array([.56, .66, .26])
+    at = np.array([-.62, 0, 0.0])
+    for k in range(4):
+        stem = np.linspace(0, 1, 12)
+        rise = at + np.stack([.16 * stem, 0 * stem, .26 * np.sin(stem * 1.5)], 1)
+        m.tube(rise, .010 - .002 * stem, (.70, .30, .20), 7)
+        feather(m, rng, rise[-1], .10, .10, .50 + .03 * k, old * (1 - k / 3) + new * k / 3)
+        at = rise[-1] + np.array([.17, 0, .02])
+    m.object("moss")
+    return (.14, 0, .62), 1.75, .12
+
+
+def moss_step():
+    m, rng = M(), random.Random(8)
+    s = np.linspace(0, 1, 10)
+    m.tube(np.stack([-.10 + .10 * s, 0 * s, -.42 + .42 * s ** .7], 1), .020 - .004 * s, (.70, .30, .20), 8)
+    feather(m, rng, (0, 0, 0), .0, .95, 1.0, (.56, .66, .26))
+    m.object("moss_step")
+    return (.28, 0, .25), 1.62, .05
+
+
+def sedge():
+    """Carex acuta: la dai co ranh giua, than ba canh, bong duc o tren, bong cai o duoi."""
+    m, rng = M(), random.Random(14)
+    green = np.array([.42, .53, .26])
+
+    def ribbon(x0, lean, length, width, droop, tone):
+        q = np.linspace(0, 1, 34)
+        ang = math.pi / 2 - lean - droop * q ** 1.7 * np.sign(lean if lean else 1)
+        pts = np.stack([x0 + np.cumsum(np.cos(ang)) * length / 34, rng.uniform(-.04, .04) + 0 * q, np.cumsum(np.sin(ang)) * length / 34], 1)
+        w = width * np.clip(1.03 - q ** 2.4, .03, 1)
+        n = np.stack([-np.sin(ang), 0 * q, np.cos(ang)], 1)
+        v = np.linspace(-1, 1, 7)
+        p = pts[:, None] + n[:, None] * (w[:, None] * v)[..., None] * -1 + np.array([0, -1.0, 0]) * (np.abs(v) * w[:, None] * .6)[..., None]
+        m.grid(p, np.broadcast_to((green * tone * (1 - .22 * np.exp(-(v / .16) ** 2) + .05 * np.cos(v * 14))[:, None])[None], p.shape))
+        return pts
+    for k in range(17):
+        s = 1 if k % 2 else -1
+        ribbon(s * rng.uniform(0, .05), s * rng.uniform(.04, .40), rng.uniform(.75, 1.25), rng.uniform(.0085, .0130), rng.uniform(.5, 1.7), rng.uniform(.82, 1.18))
+    for x0, lean, l in ((-.01, -.07, 1.22), (.02, .10, 1.10)):
+        q = np.linspace(0, 1, 40)
+        pts = np.stack([x0 + lean * 1.6 * q ** 1.6, 0 * q - .03, l * q - .05 * q ** 3], 1)
+        m.tube(pts, .0085 - .004 * q, green * .95, 3)
+        for k, (f, male) in enumerate(((.97, 1), (.90, 1), (.80, 0), (.69, 0), (.57, 0))):
+            i = int(f * 39)
+            s = 1 if k % 2 else -1
+            d = np.array([.20 * s if not male else .10 * s * (k > 0), -.05, 1.0]); d /= np.linalg.norm(d)
+            le, r = (.13, .0085) if male else (.155, .0125)
+            for j in range(90):
+                t = (j + .5) / 90; a = j * 2.39996
+                o = np.array([math.cos(a), math.sin(a), 0])
+                b = pts[i] + d * le * t + o * r * math.sin(math.pi * (.12 + .82 * t)) ** .5
+                c = np.array([.62, .46, .28]) if male else (np.array([.28, .20, .14]) if j % 2 else np.array([.50, .60, .30]))
+                m.tube([b, b + (o * .45 + d) * .013], [.0045, .0012], c * rng.uniform(.85, 1.15), 4)
+            if not male:
+                ribbon(pts[i][0], .28 * s, .26, .005, .6, 1.05)
+    m.object("sedge")
+    return (0, 0, .60), 1.36, .04
+
+
+def sedge_cut():
+    """Lat cat ngang: than coi ba canh dac ruot, than co tron rong ruot."""
+    m = M()
+    a = np.linspace(0, 2 * math.pi, 121)
+    for cx, three in ((-1.12, True), (1.12, False)):
+        rr = (.80 / np.maximum(np.cos((a + math.pi / 2 + math.pi / 3) % (2 * math.pi / 3) - math.pi / 3), .42)) * .62 if three else .78 + 0 * a
+        r, A = np.meshgrid(np.linspace(0, 1, 34), a, indexing="ij")
+        R1 = np.broadcast_to(rr, r.shape) * r
+        dots = np.exp(-((r - .80) / .055) ** 2) * (np.cos(A * (15 if three else 14)) > .45)
+        c = np.array([.76, .82, .56]) * (1 - .55 * dots[..., None]) * (1 - .55 * np.clip((r - .94) / .04, 0, 1))[..., None]
+        if not three:
+            hole = np.clip((.60 - r) / .04, 0, 1)[..., None]
+            c = c * (1 - hole) + np.array([.16, .15, .12]) * hole
+        else:
+            c = c * (1 - .10 * (np.sin(R1 * 40) * np.cos(A * 9) > .5))[..., None]
+        m.grid(np.stack([cx + np.cos(A) * R1, 0 * r, np.sin(A) * R1], -1), c)
+        s = np.linspace(0, 1, 14)[:, None]
+        m.grid(np.stack([cx + np.cos(a) * rr + .30 * s, 1.0 * s + 0 * a, np.sin(a) * rr - .62 * s], -1), np.array([.42, .53, .26]))
+    m.object("cut")
+    return (.05, 0, -.10), 2.30, .02
+
+
+def birch_leaf():
+    m = M()
+    x, y = np.meshgrid(np.linspace(0, 1, 61), np.linspace(-1, 1, 33), indexing="ij")
+    half = .44 * np.clip(x / .20, 0, 1) ** .55 * np.clip((1 - x) / .74, 0, 1) ** 1.05 * 1.05
+    half = half * (1 + .09 * (1 - np.mod(x * 9, 1)) * (np.abs(y) > .85) + .05 * (1 - np.mod(x * 27, 1)) * (np.abs(y) > .92))
+    phase = x * 7.5 - np.abs(y) * half * 7.5 * .95
+    vein = np.exp(-((np.mod(phase, 1) - .5) / .09) ** 2) * (np.abs(y) > .05)
+    mid = np.exp(-(y / .035) ** 2)
+    p = np.stack([y * half, -.05 * np.abs(y) - .03 * np.sin(x * 3) + .012 * vein, 1 - x + .10 * np.abs(y) * half], -1)
+    m.grid(p, np.array([.45, .58, .25]) * (1 + .10 * np.cos(phase * 6.28) - .24 * vein)[..., None] * (1 - mid[..., None]) + np.array([.78, .78, .48]) * mid[..., None])
+    s = np.linspace(0, 1, 10)
+    m.tube(np.stack([0 * s, 0 * s, 1 + .0 * s], 1) * [1, 1, 1] + np.stack([.10 * s ** 2, 0 * s, .34 * s], 1), .015 - .003 * s, (.62, .56, .32), 8)
+    m.object("birch_leaf")
+    return (0, 0, .64), 1.52, 0
+
+
+def winged():
+    """Hat van sam co canh mong, xoay khi roi; canh la hai la kim: mot chiec le va mot mat cat vuong."""
+    m = M()
+    x, y = np.meshgrid(np.linspace(0, 1, 41), np.linspace(-1, 1, 21), indexing="ij")
+    half = .22 * np.sin(math.pi * np.clip(x * .895 + .10, 0, 1) ** 1.35) ** .7
+    streak = .5 + .5 * np.cos(y * 17 + x * 4)
+    m.grid(np.stack([y * half + .10 * np.sin(x * 2.4), .02 * np.sin(y * 3), .10 + 1.0 * x], -1), np.array([.84, .66, .42]) * (1 - .16 * streak)[..., None])
+    ball(m, (0, -.03, .06), .115, (.42, .28, .19), 1.55, (1, .7, 1))
+    for x0 in (.62, .86):
+        s = np.linspace(0, 1, 24)
+        m.tube(np.stack([x0 + .06 * np.sin(s * 2.4), 0 * s, .02 + .98 * s], 1), .034 * np.sin(math.pi * (.10 + .84 * s)) ** .4, (.32, .46, .25), 4)
+    m.object("winged")
+    return (.36, 0, .56), 1.36, .03
+
+
+def needles():
+    """La kim thong moc tung doi, chung mot be mong, hoi xoan."""
+    m = M()
+    s = np.linspace(0, 1, 60)
+    for x0, tw in ((-.30, 1), (.22, -1)):
+        for k in (-1, 1):
+            u = k * (.02 + .12 * s ** 1.1)
+            a = s * 3.0 * tw + (0 if k > 0 else 2.6)
+            pts = np.stack([x0 + u + .035 * np.cos(a) * s, .03 * np.sin(a), .14 + 1.0 * s], 1)
+            m.tube(pts, .021 * np.clip(1.02 - s ** 5, .05, 1), np.array([.36, .50, .32]), 5)
+        m.tube(np.stack([x0 + 0 * s[:12], 0 * s[:12], .02 + .19 * s[:12] / s[11]], 1), .034 - .006 * s[:12] / s[11], (.52, .36, .24), 9)
+        ball(m, (x0, 0, 0.0), .055, (.50, .34, .22))
+    m.object("needles")
+    return (-.02, 0, .58), 1.32, 0
+
+
 ITEMS = {"dandelion": (dandelion, 1500, 1500), "leaf": (leaf, 500, 1300), "seed": (seed, 700, 1100), "spruce_cone": (lambda: cone("spruce"), 600, 1200),
-         "pine_cone": (lambda: cone("pine"), 900, 1000), "catkin": (catkin, 600, 1200), "linnea": (linnea, 1700, 1000), "fruit": (fruit, 700, 900), "myosotis": (myosotis, 1300, 1500)}
+         "pine_cone": (lambda: cone("pine"), 900, 1000), "catkin": (catkin, 600, 1200), "linnea": (linnea, 1700, 1000), "fruit": (fruit, 700, 900), "myosotis": (myosotis, 1300, 1500),
+         "clover": (clover, 1550, 1400), "clover_leaf": (clover_leaf, 1100, 1100), "bilberry": (bilberry, 1400, 1200), "berry": (berry, 900, 1000),
+         "crozier": (crozier, 1000, 1200), "moss": (moss, 1700, 1400), "moss_step": (moss_step, 1200, 1200), "sedge": (sedge, 1300, 1500), "sedge_cut": (sedge_cut, 1700, 900),
+         "birch_leaf": (birch_leaf, 900, 1200), "winged": (winged, 900, 1000), "needles": (needles, 800, 1100)}
 
 
 def simple(name, normal):

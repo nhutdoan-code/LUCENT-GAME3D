@@ -286,12 +286,26 @@ def plants():
 
     def bilberry(c, h):
         tone = np.array(rng.choice([(0.62, 0.72, 0.62), (0.72, 0.76, 0.60), (0.86, 0.66, 0.50)])) * rng.uniform(0.85, 1.1)
+        twigs = []
         for k in range(12):
             yaw = rng.uniform(0, 6.2832)
             out = np.array([math.cos(yaw), 0, math.sin(yaw)])
             base = c + out * rng.uniform(0, 0.8) * h
             d = unit_rows(out * rng.uniform(0.1, 0.9) + UP)
-            strip(b, "birch", [base, base + d * h * rng.uniform(0.8, 1.3)], h * 0.85, unit_rows(np.cross(d, [rng.gauss(0, 1), 0.2, rng.gauss(0, 1)])), unit_rows(d + out * 0.3), tone, 235)
+            twigs.append((base, base + d * h * rng.uniform(0.8, 1.3)))
+            strip(b, "birch", list(twigs[-1]), h * 0.85, unit_rows(np.cross(d, [rng.gauss(0, 1), 0.2, rng.gauss(0, 1)])), unit_rows(d + out * 0.3), tone, 235)
+        return twigs
+    fruit = random.Random(77)
+
+    def berries(twigs):      # qua tim xanh, chi co o bui gan loi di nen khong ton may
+        for _ in range(fruit.randint(7, 11)):
+            base, tip = fruit.choice(twigs)
+            at = base + (tip - base) * fruit.uniform(0.35, 0.95) + np.array([fruit.gauss(0, 0.010), -0.012, fruit.gauss(0, 0.010)])
+            t, q = np.meshgrid(np.linspace(0, math.pi, 4), np.linspace(0, -2 * math.pi, 6), indexing="ij")
+            s = fruit.uniform(0.0062, 0.0085)
+            n = np.stack([np.sin(t) * np.cos(q), np.cos(t), np.sin(t) * np.sin(q)], -1)
+            bloom = np.array([44.0, 50, 92]) + np.array([34.0, 38, 44]) * np.clip(n[..., 1:2], 0, 1)
+            grid(b, at + n * s, bloom * fruit.uniform(0.8, 1.15))
     placed = 0
     while placed < 430:
         x, z = rng.uniform(-6, 34), rng.uniform(28, 68)
@@ -301,8 +315,14 @@ def plants():
         c = np.array([x, float(height(x, z)), z])
         if rng.random() < 0.52:
             fern(c, rng.uniform(0.40, 0.85))
+            if s < 2.6:
+                SPOTS.append(("fern", *c))
         else:
-            bilberry(c, rng.uniform(0.20, 0.40))
+            h = rng.uniform(0.20, 0.40)
+            twigs = bilberry(c, h)
+            if s < 1.9:
+                berries(twigs)
+                SPOTS.append(("bilberry", *c))
         placed += 1
     for _ in range(46):  # da phu reu
         x, z = rng.uniform(-4, 32), rng.uniform(29, 66)
@@ -485,6 +505,8 @@ def creek_plants():
         if s < 0.25 or w < 1.75 or s > 9 or rng.random() > (0.55 if bank else math.exp(-s / 2.8)):
             continue
         fern(np.array([x, float(height(x, z)), z]), rng.uniform(0.35, 0.85))
+        if float(creek(x, z)) < 2.2:
+            SPOTS.append(("fern", x, float(height(x, z)), z))
         n += 1
     n = 0
     while n < 150:  # co lach thanh bui sat mep nuoc
@@ -495,6 +517,8 @@ def creek_plants():
         if y < WATER - 0.10:
             continue
         tone = np.array([88.0, 112, 48]) * rng.uniform(0.8, 1.2)
+        if x < float(stream_x(z)) and float(creek(x, z)) < 1.5:
+            SPOTS.append(("sedge", x, y, z))
         for k in range(rng.randint(12, 20)):
             yaw = rng.uniform(0, 6.283)
             blade_strip(b, (x + math.sin(yaw) * 0.03, y - 0.01, z + math.cos(yaw) * 0.03), yaw, rng.uniform(0.22, 0.52), rng.uniform(0.004, 0.007),
@@ -504,6 +528,7 @@ def creek_plants():
 
 
 FLOWERS = []
+SPOTS = []      # cho cac loai de so nhan ra: ten, x, y, z
 
 
 def forget_me_not():
@@ -821,6 +846,12 @@ def main():
     save(track_linnea(), "env_track_linnea")
     with open(os.path.join(out, "env_creek_flowers.txt"), "w") as f:
         f.write("\n".join("%.2f %.2f %.2f" % q for q in FLOWERS) + "\n")
+    for x in np.arange(4, 40, 0.8):       # cho reu day, ngay canh loi di
+        for z in np.arange(31, 62, 0.8):
+            if min(float(signed(x, z)), float(creek(x, z))) < 0.2 and float(ring(x, z)) > 3.4 and weights(np.array([x]), np.array([z]), np.array([0.0]))[0, 1] > 200:
+                SPOTS.append(("moss", x, float(height(x, z)), z))
+    with open(os.path.join(out, "env_plant_spots.txt"), "w") as f:
+        f.write("\n".join("%s %.2f %.2f %.2f" % q for q in SPOTS) + "\n")
     track_texture(tex)
     path = os.path.join(out, "env_trees.txt")
     base = [("env_%s_%d %.2f %.2f %.3f %.1f" % (env.KINDS[k], lod, x, z, s, yaw)) for k, lod, x, z, s, yaw in env.place_trees()]

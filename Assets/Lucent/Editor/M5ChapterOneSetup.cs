@@ -11,8 +11,13 @@ namespace Lucent.EditorTools
         private const string Folder = "Assets/Lucent/Art/Notebook/";
         private const string MistPath = "Assets/Lucent/Art/Environment/M_Mist.mat";
 
-        // Trang đầu, rồi cùng thứ tự với NotebookPage.
-        private static readonly string[] Pages = { "N_index", "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring", "N_linnea", "N_forget" };
+        // Cùng thứ tự với NotebookPage. Loài có trang ghi thêm thì có thêm ảnh _more và _seen.
+        private static readonly string[] Pages =
+        {
+            "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring", "N_linnea", "N_forget", "N_clover", "N_bilberry", "N_fern", "N_moss", "N_sedge"
+        };
+
+        private static readonly string[] Zones = { "N_zone_home", "N_zone_glade", "N_zone_creek" };
 
         [MenuItem("Lucent/M5.3 - Chương 1: cổng rừng và cuốn sổ")]
         public static void Build()
@@ -52,21 +57,16 @@ namespace Lucent.EditorTools
             ok &= AddMist(root);
 
             story.notebook = root.gameObject.AddComponent<NotebookView>();
-            story.notebook.spread = Picture("N_spread");
-            story.notebook.ink = new Texture2D[Pages.Length];
-            story.notebook.redInk = new Texture2D[Pages.Length];
-            for (int i = 0; i < Pages.Length; i++)
-            {
-                ok &= (story.notebook.ink[i] = Picture(Pages[i])) != null;
-                ok &= (story.notebook.redInk[i] = Picture(Pages[i] + "_red")) != null;
-            }
+            ok &= FillNotebook(story.notebook);
             story.notebook.font = AssetDatabase.LoadAssetAtPath<Font>(Folder + "SquarePeg-Regular.ttf");
-            ok &= latch != null && story.notebook.spread != null && story.notebook.font != null;
+            ok &= latch != null && story.notebook.font != null;
             story.spots = M4HouseSetup.FindSpecies();
 
             // Font của bản sổ cũ, không còn dùng.
             AssetDatabase.DeleteAsset(Folder + "PatrickHand-Regular.ttf");
             AssetDatabase.DeleteAsset(Folder + "PatrickHand-OFL.txt");
+            AssetDatabase.DeleteAsset(Folder + "N_index.png"); // trang đầu của sổ cũ, nay chia theo vùng
+            AssetDatabase.DeleteAsset(Folder + "N_index_red.png");
 
             game.story = ok ? story : null;
             if (!ok) Object.DestroyImmediate(root.gameObject);
@@ -76,6 +76,31 @@ namespace Lucent.EditorTools
             EditorSceneManager.SaveScene(scene);
             if (ok) Debug.Log("Lucent M5.3: đã dựng chương 1.");
             else Warn("Thiếu file của chương 1. Hãy giải nén lại gói rồi xem Console để biết file nào.");
+        }
+
+        private static bool FillNotebook(NotebookView book)
+        {
+            bool ok = (book.spread = Picture("N_spread")) != null;
+            ok &= (book.cards = Picture("N_cards")) != null;
+            ok &= (book.tabs = Picture("N_tabs")) != null;
+            book.zoneInk = new Texture2D[Zones.Length];
+            book.zoneRed = new Texture2D[Zones.Length];
+            for (int i = 0; i < Zones.Length; i++) ok &= (book.zoneInk[i] = Picture(Zones[i])) != null;
+            ok &= (book.zoneRed[0] = Picture("N_zone_home_red")) != null; // hai vùng kia không có dòng mực đỏ
+
+            book.ink = new Texture2D[Pages.Length];
+            book.redInk = new Texture2D[Pages.Length];
+            book.more = new Texture2D[Pages.Length];
+            book.seen = new Texture2D[Pages.Length];
+            for (int i = 0; i < Pages.Length; i++)
+            {
+                ok &= (book.ink[i] = Picture(Pages[i])) != null;
+                ok &= (book.redInk[i] = Picture(Pages[i] + "_red")) != null;
+                if (FieldNotes.Count((NotebookPage)i) == 0) continue;
+                ok &= (book.more[i] = Picture(Pages[i] + "_more")) != null;
+                ok &= (book.seen[i] = Picture(Pages[i] + "_seen")) != null;
+            }
+            return ok;
         }
 
         private static bool AddMist(Transform root)

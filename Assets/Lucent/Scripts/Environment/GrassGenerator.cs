@@ -46,6 +46,12 @@ namespace Lucent
         public readonly List<GrassVertex> vertices = new List<GrassVertex>();
         public readonly List<int> indices = new List<int>();
 
+        /// <summary>Vị trí các bông cỏ ba lá: x, y, z nối tiếp nhau.</summary>
+        public readonly List<float> cloverHeads = new List<float>();
+
+        /// <summary>Cả khu vườn chỉ có một chiếc bốn lá, mọc ngoài hàng rào.</summary>
+        public float[] fourLeaf;
+
         private readonly Random random;
 
         public GrassGenerator(int seed) { random = new Random(seed); }
@@ -137,9 +143,18 @@ namespace Lucent
                 float size = Range(0.0065f, 0.0125f), turn = Range(0f, 6.2832f), tone = Range(0.82f, 1.15f);
                 byte r = ToByte(66f * tone), g = ToByte(98f * tone), b = ToByte(46f * tone);
                 byte lr = ToByte(88f * tone), lg = ToByte(118f * tone), lb = ToByte(66f * tone);
-                for (int k = 0; k < 3; k++)
+                int leaflets = 3;
+                if (fourLeaf == null && z > 13f && z < 24f && patch > 0.74f && DistanceToWalkable(x, z) <= 0f && random.NextDouble() < 0.01)
                 {
-                    float a = turn + k * 2.0944f, sx = (float)Math.Sin(a), cz = (float)Math.Cos(a);
+                    leaflets = 4;
+                    size = 0.0165f;
+                    y += 0.022f;
+                    fourLeaf = new[] { x, y, z };
+                }
+                if (leaflets == 3 && random.NextDouble() < 0.030) AddCloverHead(x, z);
+                for (int k = 0; k < leaflets; k++)
+                {
+                    float a = turn + k * 6.2832f / leaflets, sx = (float)Math.Sin(a), cz = (float)Math.Cos(a);
                     int first = vertices.Count;
                     // Lá hình tim: cuống, hai vai, hai thùy, khía giữa.
                     Leaflet(x, y, z, sx, cz, size, 0.05f, 0f, 0f, r, g, b);
@@ -151,6 +166,42 @@ namespace Lucent
                     for (int t = 1; t < 5; t++) { indices.Add(first); indices.Add(first + t); indices.Add(first + t + 1); }
                 }
             }
+        }
+
+        // Bông trắng hình cầu trên một cuống mảnh, hơi cao hơn cỏ.
+        private void AddCloverHead(float x, float z)
+        {
+            float ground = GroundAt(x, z), top = ground + Range(0.055f, 0.085f), r = Range(0.0075f, 0.0105f);
+            int stem = vertices.Count;
+            Add(x - 0.0008f, ground, z, 84, 104, 52, 0.1f);
+            Add(x + 0.0008f, ground, z, 84, 104, 52, 0.1f);
+            Add(x, top, z, 110, 128, 74, 0.6f);
+            indices.Add(stem); indices.Add(stem + 1); indices.Add(stem + 2);
+
+            const int sides = 7, rings = 4;
+            int first = vertices.Count;
+            for (int i = 0; i <= rings; i++)
+            {
+                double t = Math.PI * i / rings;
+                for (int k = 0; k < sides; k++)
+                {
+                    // Cánh nhỏ xù ra nên mặt ngoài gồ ghề, phần dưới ngả nâu hồng.
+                    double a = 6.2832 * (k + 0.5 * (i & 1)) / sides;
+                    float q = r * Range(0.84f, 1.14f), up = (float)Math.Cos(t), old = Math.Max(0f, -up);
+                    Add(x + (float)(Math.Sin(t) * Math.Cos(a)) * q, top + up * q, z + (float)(Math.Sin(t) * Math.Sin(a)) * q,
+                        ToByte(228f - 60f * old), ToByte(222f - 92f * old), ToByte(204f - 96f * old), 0.6f);
+                }
+            }
+            for (int i = 0; i < rings; i++)
+                for (int k = 0; k < sides; k++)
+                {
+                    int a = first + i * sides + k, b = first + i * sides + (k + 1) % sides;
+                    indices.Add(a); indices.Add(b); indices.Add(a + sides);
+                    indices.Add(b); indices.Add(b + sides); indices.Add(a + sides);
+                }
+            cloverHeads.Add(x);
+            cloverHeads.Add(top);
+            cloverHeads.Add(z);
         }
 
         private void Leaflet(float x, float y, float z, float sx, float cz, float size, float along, float side, float up, byte r, byte g, byte b)
