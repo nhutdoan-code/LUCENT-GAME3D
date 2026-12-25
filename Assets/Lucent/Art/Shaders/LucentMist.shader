@@ -70,9 +70,10 @@ Shader "Lucent/Mist"
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 uv = i.uvSeed.xy;
-                float2 flow = uv * 1.4 + i.uvSeed.z * 37.0 + float2(_Time.y * 0.035, _Time.y * 0.012);
-                float n = Noise(flow) * 0.55 + Noise(flow * 2.1 + 7.0) * 0.30 + Noise(flow * 4.3) * 0.15;
                 float puff = saturate(1.0 - dot(uv, uv));
+                clip(puff - 0.02); // ngoài vành thì khỏi tính nhiễu
+                float2 flow = uv * 1.4 + i.uvSeed.z * 37.0 + float2(_Time.y * 0.035, _Time.y * 0.012);
+                float n = Noise(flow) * 0.62 + Noise(flow * 2.6 + 7.0) * 0.38;
                 float alpha = puff * puff * smoothstep(0.42, 0.86, n + puff * 0.22);
                 // Tan dần sát mặt đất và sát mắt nên không lộ cạnh tấm.
                 alpha *= smoothstep(-0.05, 0.7, i.positionWS.y);

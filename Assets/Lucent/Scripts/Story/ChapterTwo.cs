@@ -26,6 +26,8 @@ namespace Lucent
         public AudioSource brook;
         [Tooltip("x, z: gốc cây; y: bán kính thân")]
         public Vector3[] trunks;
+        [Header("Do menu Lucent > M5.5 gán")]
+        public ChapterThree next;
 
         private GameController game;
         private ChapterOne story;
@@ -54,6 +56,7 @@ namespace Lucent
             if (State.seedsHome) story.guides.Rest(game.plantView.realSeedMesh, game.plantView.realSeedMaterial);
             else if (State.gladeOpen) story.guides.Lead(game.plantView.realSeedMesh, game.plantView.realSeedMaterial);
             SetBrook();
+            if (next != null) next.Restore(game, story, brook);
         }
 
         private void Update()
@@ -145,7 +148,7 @@ namespace Lucent
 
         public string Hint()
         {
-            if (story == null || !State.gladeOpen || !game.player.IsAtGladeEnd) return null;
+            if (story == null || !State.gladeOpen || !game.player.IsAtGladeEnd || State.mistLooped) return null;
             return "Lối mòn còn đi tiếp, nhưng sương che kín. Có tiếng nước, nghe không rõ ở phía nào.";
         }
     }

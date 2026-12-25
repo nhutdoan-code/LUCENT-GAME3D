@@ -72,6 +72,13 @@ namespace Lucent
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
+        /// <summary>Quay ngay sang một hướng, giữ độ ngẩng cúi.</summary>
+        public void TurnTo(float newYaw)
+        {
+            yaw = targetYaw = newYaw;
+            transform.rotation = Rotation;
+        }
+
         /// <param name="on">true khi đi bộ, false khi ngồi xuống cạnh cây.</param>
         public void SetFreeLook(bool on)
         {

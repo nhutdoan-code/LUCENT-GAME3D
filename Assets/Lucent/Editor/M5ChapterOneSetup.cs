@@ -12,7 +12,7 @@ namespace Lucent.EditorTools
         private const string MistPath = "Assets/Lucent/Art/Environment/M_Mist.mat";
 
         // Trang đầu, rồi cùng thứ tự với NotebookPage.
-        private static readonly string[] Pages = { "N_index", "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring", "N_linnea" };
+        private static readonly string[] Pages = { "N_index", "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring", "N_linnea", "N_forget" };
 
         [MenuItem("Lucent/M5.3 - Chương 1: cổng rừng và cuốn sổ")]
         public static void Build()

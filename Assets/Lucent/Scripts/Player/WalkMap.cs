@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Lucent
 {
     /// <summary>Các vùng trong game. Vùng nào mở khóa thì người chơi mới đi vào được.</summary>
-    public enum WalkArea { Garden = 0, Meadow = 1, Glade = 2 }
+    public enum WalkArea { Garden = 0, Meadow = 1, Glade = 2, Creek = 3 }
 
     /// <summary>
     /// Bản đồ đi bộ: chỗ nào đứng được, cao bao nhiêu. Không phụ thuộc Unity nên kiểm thử riêng được.
@@ -69,6 +69,7 @@ namespace Lucent
             foreach (Zone zone in Zones) inside |= unlocked[(int)zone.area] && zone.Contains(x, z);
             inside |= unlocked[(int)WalkArea.Meadow] && InMeadow(x, z);
             inside |= unlocked[(int)WalkArea.Glade] && Glade.CanWalk(x, z);
+            inside |= unlocked[(int)WalkArea.Creek] && Creek.CanWalk(x, z);
             return inside && !Hits(Obstacles, x, z) && !Hits(trunks, x, z);
         }
 
@@ -133,7 +134,7 @@ namespace Lucent
         public static bool IsAtGate(float x, float z) { return z > 8.7f && z < 10f && Math.Abs(x + 2f) < 1.3f; }
 
         /// <summary>Cuối trảng, nơi lối mòn còn đi tiếp vào sương.</summary>
-        public static bool IsAtGladeEnd(float x, float z) { return z > Glade.WalkEnd - 2.5f && Glade.TrailDistance(x, z) < 2.5f; }
+        public static bool IsAtGladeEnd(float x, float z) { return z > 56.5f && z < 61f && Glade.TrailDistance(x, z) < 2.5f; }
 
         private static void PushOut(IEnumerable<float[]> obstacles, ref float x, ref float z)
         {

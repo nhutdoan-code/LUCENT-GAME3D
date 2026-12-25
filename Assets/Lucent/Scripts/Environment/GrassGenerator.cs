@@ -61,7 +61,7 @@ namespace Lucent
         public static float DistanceToWalkable(float x, float z)
         {
             float near = Math.Min(ToBox(x, z, 9f, -10f, 10f), ToBox(x, z, 13f, 10f, 27f));
-            return near <= 0f ? 0f : Math.Min(near, Math.Max(0f, Glade.Signed(x, z)));
+            return near <= 0f ? 0f : Math.Min(near, Math.Max(0f, Glade.Land(x, z)));
         }
 
         private static float ToBox(float x, float z, float halfWidth, float z0, float z1)

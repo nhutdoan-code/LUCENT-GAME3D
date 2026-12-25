@@ -7,12 +7,15 @@ namespace Lucent
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class MistBank : MonoBehaviour
     {
-        private const int Puffs = 60;
         private static readonly int DensityId = Shader.PropertyToID("_Density");
 
         [Header("Dải sương nằm dọc lối mòn, từ đâu tới đâu")]
         public float fromZ = 28.5f;
         public float toZ = 40f;
+        [Tooltip("Nếu có thì sương nằm dọc đường gấp khúc này (x, z) thay vì dọc lối mòn")]
+        public Vector2[] line;
+        public int puffs = 60;
+        public float halfWidth = 6.5f;
 
         private Mesh mesh;
         private MeshRenderer target;
@@ -52,19 +55,19 @@ namespace Lucent
         private void Awake()
         {
             System.Random random = new System.Random(8);
-            Vector3[] centers = new Vector3[Puffs * 4];
-            Vector2[] corners = new Vector2[Puffs * 4];
-            Color[] data = new Color[Puffs * 4];
-            int[] indices = new int[Puffs * 6];
-            for (int i = 0; i < Puffs; i++)
+            Vector3[] centers = new Vector3[puffs * 4];
+            Vector2[] corners = new Vector2[puffs * 4];
+            Color[] data = new Color[puffs * 4];
+            int[] indices = new int[puffs * 6];
+            for (int i = 0; i < puffs; i++)
             {
                 // Xếp từ xa đến gần để các lớp trong suốt chồng đúng thứ tự khi nhìn từ vườn.
-                float t = 1f - (i + (float)random.NextDouble()) / Puffs;
-                float z = Mathf.Lerp(fromZ, toZ, t);
+                float t = 1f - (i + (float)random.NextDouble()) / puffs;
+                Vector2 middle = PointAt(t);
                 float big = (float)random.NextDouble();
                 float size = 3f + 4.5f * big;
-                float side = ((float)random.NextDouble() * 2f - 1f) * (6.5f + 3f * t);
-                Vector3 c = new Vector3(GrassGenerator.PathCenter(z) + side, 0.5f + 1.1f * (float)random.NextDouble() + 1.6f * big * (float)random.NextDouble(), z);
+                float side = ((float)random.NextDouble() * 2f - 1f) * (halfWidth + 3f * t);
+                Vector3 c = new Vector3(middle.x + side, 0.5f + 1.1f * (float)random.NextDouble() + 1.6f * big * (float)random.NextDouble(), middle.y);
                 Color d = new Color(size / 8f, (float)random.NextDouble(), 0.55f + 0.45f * (float)random.NextDouble(), 1f);
                 for (int k = 0; k < 4; k++)
                 {
@@ -94,6 +97,18 @@ namespace Lucent
             block = new MaterialPropertyBlock();
             full = renderer.sharedMaterial.GetFloat(DensityId);
             Show();
+        }
+
+        private Vector2 PointAt(float t)
+        {
+            if (line == null || line.Length < 2)
+            {
+                float z = Mathf.Lerp(fromZ, toZ, t);
+                return new Vector2(GrassGenerator.PathCenter(z), z);
+            }
+            float along = t * (line.Length - 1);
+            int i = Mathf.Min((int)along, line.Length - 2);
+            return Vector2.Lerp(line[i], line[i + 1], along - i);
         }
 
         private void OnDestroy()

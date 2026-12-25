@@ -418,11 +418,47 @@ def page_ring(found):
     return p, r
 
 
+def ripples(layer, x0, x1, y, rows=5):
+    """Mat nuoc ve bang net luon."""
+    for k in range(rows):
+        yy = y + k * 17
+        x = x0 + rng.uniform(0, 60)
+        while x < x1 - 40:
+            l = rng.uniform(50, 190)
+            t = np.linspace(0, 1, 9)
+            stroke(layer, np.stack([x + t * l, yy + 3.5 * np.sin(t * 6.3 + k)], 1), np.array([.24, .33, .42]), 2, .55 - .06 * k)
+            x += l + rng.uniform(25, 90)
+
+
+def page_forget_me_not():
+    p, r = Layer(), Layer()
+    x, y, w, h = draw(p, 150, 150, solid("myosotis", 960), pitch=5.4)
+    ripples(p, 130, 780, 1105)
+    label(p, "nụ hồng", (690, 400), (x + w * .955, y + h * .145))
+    label(p, "nở ra thì xanh", (690, 250), (x + w * .88, y + h * .045))
+    label(p, "chân ngập nước", (640, 1060), (x + w * .47, y + h * .965))
+    heading(p, 1505, 205, "Lưu ly nước")
+    ink_text(p, 1310, 315, "Myosotis scorpioides", 52, INK, .75)
+    yy = note(p, 1120, 410, 820, "I. Nơi mọc: sát mép nước, chân lúc nào cũng ướt. Nửa nắng nửa bóng.", 60, indent=44)
+    yy = note(p, 1120, yy + 16, 820, "II. Chùm hoa cuộn lại như đuôi bọ cạp, nở tới đâu duỗi ra tới đó.", 60, indent=44)
+    note(p, 1120, yy + 16, 820, "III. Hạt rơi xuống suối thì nổi, trôi theo dòng mà đi.", 60, indent=44)
+    ripples(p, 1130, 1900, 1010, 4)
+    for k in range(4):   # hat nho den bong, troi xuoi
+        cx, cy = 1260 + 150 * k + rng.uniform(-20, 20), 985 + rng.uniform(-6, 6)
+        m = np.zeros((H, W), np.uint8)
+        cv2.ellipse(m, (int(cx), int(cy)), (15, 9), rng.uniform(-20, 20), 0, 360, 255, -1, cv2.LINE_AA)
+        p.over(INK, m.astype(np.float32) / 255 * .85)
+    stroke(p, [(1290, 940), (1460, 932), (1640, 940)], INK, 2, .7)
+    stroke(p, [(1612, 922), (1642, 940), (1610, 956)], INK, 2, .7)
+    note(r, 1130, 1215, 800, "Hạt này trôi xuôi. Có thứ khác thì không.", 60, RED)
+    return p, r
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     paper().save(os.path.join(OUT, "N_spread.png"))
     pages = {"index": page_index, "dandelion": page_dandelion, "birch": page_birch, "spruce": page_spruce, "pine": page_pine,
-             "ring": lambda: page_ring(False), "linnea": lambda: page_ring(True)}
+             "ring": lambda: page_ring(False), "linnea": lambda: page_ring(True), "forget": page_forget_me_not}
     for name, build in pages.items():
         ink, red = build()
         ink.image().save(os.path.join(OUT, "N_%s.png" % name))

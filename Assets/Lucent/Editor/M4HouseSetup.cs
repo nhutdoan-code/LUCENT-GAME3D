@@ -49,6 +49,7 @@ namespace Lucent.EditorTools
             complete &= Part(root, "DuongXiVaBuiThap", "env_undergrowth", false) != null;
             complete &= Part(root, "NenTrangCay", "env_glade_ground", false) != null;
             complete &= Part(root, "CayThapTrangCay", "env_glade_plants", false) != null;
+            complete &= Part(root, "CayVaDaBoSuoi", "env_creek_plants", false) != null;
             complete &= Part(root, "RungTrenDoiXa", "env_far_forest", false) != null;
             int count = PlantForest(root);
 
@@ -106,6 +107,11 @@ namespace Lucent.EditorTools
             ok &= SurfaceTextures.Assign(floor, "T_Litter", "_LitterTex", "_LitterNormal");
             ok &= SurfaceTextures.Assign(floor, "T_Moss", "_MossTex", "_MossNormal");
             ok &= SurfaceTextures.Assign(floor, "T_Path", "_DirtTex", "_DirtNormal");
+            Shader water = Shader.Find("Lucent/Water"), track = Shader.Find("Lucent/Track");
+            if (water == null || track == null) { Debug.LogError("Lucent: thiếu shader Lucent/Water hoặc Lucent/Track"); return false; }
+            Materials["Water"] = GetMaterial(water, "M_Water");
+            Materials["Track"] = GetMaterial(track, "M_Track");
+            ok &= SurfaceTextures.Assign(Materials["Track"], "T_Track");
             Materials["Glass"] = GetMaterial(glass, "M_WindowGlass");
             Materials["Plant"] = GetMaterial(plant, "M_MeadowDandelion");
             foreach (Material m in Materials.Values) EditorUtility.SetDirty(m);
@@ -221,7 +227,7 @@ namespace Lucent.EditorTools
         {
             List<Vector3> trunks = new List<Vector3>();
             foreach (Tree tree in ReadTrees())
-                if (tree.z > 24f && Glade.Signed(tree.x, tree.z) < 2.2f)
+                if ((tree.z > 24f || tree.x > 24f) && Glade.Land(tree.x, tree.z) < 2.2f)
                     trunks.Add(new Vector3(tree.x, (tree.name.Contains("birch") ? 0.17f : 0.26f) * tree.scale, tree.z));
             return trunks.ToArray();
         }

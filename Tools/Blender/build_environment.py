@@ -831,10 +831,10 @@ def place_trees():
 
 def on_trail(x, z, margin):
     """Cho nay thuoc loi mon hoac trang cay cua chuong 2, khong dat da hay bui vao."""
-    if z < 26:
+    if z < 16 or z < 26 and x < 24:
         return False
     import build_glade
-    return float(build_glade.signed(x, z)) < margin
+    return float(build_glade.open_land(x, z)) < margin or build_glade.in_stream(x, z)
 
 
 def forest_floor():
@@ -852,9 +852,9 @@ def forest_floor():
             x, z = math.sin(a) * (e - 0.8 + d), math.cos(a) * (e - 0.8 + d)
             w = 0.5 + 0.25 * math.sin(x * 0.9 + 1.3 * math.sin(z * 0.6)) + 0.25 * math.sin(z * 1.1 + 1.7 * math.sin(x * 0.5))
             P.append((x, 0.005 + (0.06 + 0.16 * w) * float(glade.smooth(0.3, 3.2, d)), z))
-            if z > 26:  # nhuong cho nen rieng cua loi mon va trang cay (build_glade.py)
-                P[-1] = (x, P[-1][1] - 0.5 * float(glade.smooth(28.5, 31, z) * (1 - glade.smooth(5.5, 8.0, glade.signed(x, z)))), z)
-            C.append(glade.weights(x, z, min(d, float(glade.signed(x, z)) if z > 30 else d)))
+            if z > 26 or x > 24 and z > 16:  # nhuong cho nen rieng cua loi mon va trang cay (build_glade.py)
+                P[-1] = (x, P[-1][1] - 0.5 * float((1.0 if x > 24 else glade.smooth(28.5, 31, z)) * (1 - glade.smooth(5.5, 8.0, glade.open_land(x, z) - 6 * glade.smooth(22, 30, x)))), z)
+            C.append(glade.weights(x, z, min(d, float(glade.open_land(x, z)) if z > 30 else d)))
             U.append((min(1.0, d / 2.6), 0))  # do phu: tu co chuyen dan sang nen rung
     P, C, U = np.array(P), np.array(C), np.array(U)
     f = []

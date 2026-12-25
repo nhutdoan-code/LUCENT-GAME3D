@@ -257,8 +257,73 @@ def fruit():
     return (0, 0, .62), 1.62, 0.05
 
 
+def myosotis():
+    """Luu ly nuoc phong to: hai chum hoa cuon, nu hong, hoa no xanh mat vang."""
+    m = M()
+    rng = random.Random(15)
+    green = np.array([.36, .48, .25])
+
+    def flower(at, face, size, bud=False):
+        up = np.array(face, float); up /= np.linalg.norm(up)
+        u = np.cross(up, [.2, 1, .3]); u /= np.linalg.norm(u)
+        v = np.cross(up, u)
+        if bud:
+            a, t = np.meshgrid(np.linspace(0, 2 * math.pi, 11), np.linspace(0, 1, 8))
+            q = np.sin(math.pi * np.clip(t * .94 + .03, 0, 1)) ** .8 * .42
+            p = at + size * (np.cos(a) * q)[..., None] * u + size * (np.sin(a) * q)[..., None] * v + (size * 1.5 * t)[..., None] * up
+            k = t[..., None]
+            m.grid(p, np.array([.42, .50, .30]) * (1 - k) + np.array([.88, .56, .72]) * k)
+            return
+        t0 = rng.uniform(0, 6.28)
+        for k in range(5):
+            a = t0 + k * 1.2566
+            d, n = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+            x, y = np.meshgrid(np.linspace(0, 1, 9), np.linspace(-1, 1, 9), indexing="ij")
+            w = .10 + .46 * np.sin(math.pi * np.clip(x, 0, 1) ** .9 * .62) ** 1.1 * np.sqrt(np.clip(1 - np.clip((x - .62) / .40, 0, 1) ** 2, 0, 1)) + .0
+            h = .10 * np.sin(x * 2.4) - .05 * y ** 2 + .015 * np.cos(y * 7) * x
+            p = at + size * ((.14 + .92 * x)[..., None] * d + (y * w)[..., None] * n + h[..., None] * up)
+            c = np.array([.46, .66, .92]) * (1 - .10 * np.abs(y))[..., None]
+            white = np.exp(-((x - .06) / .10) ** 2)[..., None]
+            m.grid(p, c * (1 - white) + np.array([.97, .95, .88]) * white)
+        a, t = np.meshgrid(np.linspace(0, 2 * math.pi, 15), np.linspace(0, 1, 5))
+        p = at + size * (.19 * np.cos(a) * (1 - .55 * t ** 2))[..., None] * u + size * (.19 * np.sin(a) * (1 - .55 * t ** 2))[..., None] * v + (size * .15 * t)[..., None] * up
+        m.grid(p, (.92, .72, .18))
+
+    def lance(at, yaw, length, up):
+        x, y = np.meshgrid(np.linspace(0, 1, 13), np.linspace(-1, 1, 7), indexing="ij")
+        w = .150 * np.sin(math.pi * np.clip(x * .93 + .05, 0, 1)) ** .8
+        d, n = np.array([math.cos(yaw), math.sin(yaw), 0]), np.array([-math.sin(yaw), math.cos(yaw), 0]) * .55 + np.array([-math.copysign(.45, math.cos(yaw)), 0, .80])
+        p = at + length * (x[..., None] * d * math.cos(up) + (y * w)[..., None] * n + (x * math.sin(up) - .42 * x ** 2 - .05 * np.exp(-(y / .15) ** 2))[..., None] * np.array([0, 0, 1.]))
+        m.grid(p, green * (1.0 + .22 * np.exp(-(y / .12) ** 2) - .12 * x)[..., None] * rng.uniform(.9, 1.1))
+    t = np.linspace(0, 1, 30)
+    stem = np.stack([.05 * np.sin(t * 2.4), 0 * t, t], 1)
+    m.tube(stem, .013 - .005 * t, green, 12)
+    for k, (q, yaw) in enumerate(((.05, .35), (.13, 2.9), (.24, -.15), (.36, 3.3), (.50, .25), (.63, 2.8), (.76, .1))):
+        lance(stem[int(q * 29)], yaw, .36 - .022 * k, .75)
+    for s, big in ((1, 1.0), (-1, .82)):
+        q = np.linspace(0, 1, 40)
+        ang = 1.15 - 3.9 * q ** 2.6
+        step = .52 * big / 40
+        x = np.cumsum(np.cos(ang) * step) * s
+        z = np.cumsum(np.sin(ang) * step)
+        cy = stem[-1] + np.stack([x, 0 * x, z], 1)
+        m.tube(cy, .0075 - .004 * q, green * 1.05, 9)
+        for k, f in enumerate((.16, .28, .40, .52, .64, .73, .81, .88, .94)):
+            i = int(f * 39)
+            side = (-1) ** k
+            out = np.array([-math.sin(ang[i]) * s, -.55, math.cos(ang[i])]) + np.array([.25 * side, 0, 0])
+            at = cy[i] + out / np.linalg.norm(out) * (.055 if k < 5 else .022)
+            m.tube([cy[i], (cy[i] + at) / 2 + np.array([0, 0, .004]), at], [.004, .0035, .005], green, 7)
+            if k < 5:
+                flower(at, out + np.array([0, -.75, .25]), .060 - .003 * k)
+            else:
+                flower(at, out, .030 - .004 * (k - 5), True)
+    m.object("myosotis")
+    return (.06, 0, .62), 1.50, .05
+
+
 ITEMS = {"dandelion": (dandelion, 1500, 1500), "leaf": (leaf, 500, 1300), "seed": (seed, 700, 1100), "spruce_cone": (lambda: cone("spruce"), 600, 1200),
-         "pine_cone": (lambda: cone("pine"), 900, 1000), "catkin": (catkin, 600, 1200), "linnea": (linnea, 1700, 1000), "fruit": (fruit, 700, 900)}
+         "pine_cone": (lambda: cone("pine"), 900, 1000), "catkin": (catkin, 600, 1200), "linnea": (linnea, 1700, 1000), "fruit": (fruit, 700, 900), "myosotis": (myosotis, 1300, 1500)}
 
 
 def simple(name, normal):

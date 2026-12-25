@@ -26,7 +26,7 @@ namespace Lucent
         }
 
         // Cùng thứ tự với NotebookPage. Loài chưa rõ thì không có tên.
-        private static readonly string[] Names = { "Bồ công anh", "Bạch dương", "Vân sam Na Uy", "Thông châu Âu", "", "Linnea" };
+        private static readonly string[] Names = { "Bồ công anh", "Bạch dương", "Vân sam Na Uy", "Thông châu Âu", "", "Linnea", "Lưu ly nước" };
 
         // Đường chấm để trống trên trang đầu.
         private static readonly NameLine[] Lines =

@@ -143,9 +143,36 @@ Shader "Lucent/Ground"
                 slope = lerp(turfSlope, dirtSlope, mask) * seen;
             }
 
+            // Nhánh dùng ảnh: chỉ tính đúng những gì cần, vì mặt đất chiếm nửa màn hình.
+            half4 Photographed(Varyings i, float2 p)
+            {
+                float distanceToEye = length(i.positionWS - _WorldSpaceCameraPos);
+                float broad = Fractal(p * _Scale * 0.22);
+
+                float onPatch = 0.0;
+                float toCenter = length(i.positionWS.xz - _Patch.xy);
+                if (_Patch.z > 0.01 && toCenter < _Patch.z * 1.6)
+                {
+                    float toPatch = toCenter + (Fractal(p * 3.3 / _Patch.z) - 0.5) * _Patch.z * 0.6;
+                    onPatch = 1.0 - smoothstep(_Patch.z * 0.75, _Patch.z * 1.15, toPatch);
+                }
+                float width = 0.60 + 0.20 * (Noise(p * 1.7) - 0.5);
+                float fromPath = abs(i.positionWS.x - PathCenter(i.positionWS.z));
+                float onPath = (1.0 - smoothstep(width - 0.08, width + 0.16, fromPath)) * step(-7.2, i.positionWS.z) * _PathAmount;
+
+                half3 albedo;
+                float2 tilt;
+                Textured(i.positionWS.xz, max(onPath, onPatch), onPatch, broad, saturate(1.0 - distanceToEye / 30.0), albedo, tilt);
+                float3 n = normalize(normalize(i.normalWS) + float3(tilt.x, 0, tilt.y) * _Bump * 2.2);
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                half3 color = albedo * (sun.color * sun.shadowAttenuation * saturate(dot(n, sun.direction)) + SampleSH(n));
+                return half4(MixFog(color, i.fogFactor), 1);
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 p = i.positionWS.xz + i.positionWS.y * 0.37;
+                if (_Textured > 0.5) return Photographed(i, p);
                 float distanceToEye = length(i.positionWS - _WorldSpaceCameraPos);
                 // Chi tiết nhỏ mờ dần theo khoảng cách để không nhấp nháy.
                 float detail = saturate(1.0 - distanceToEye / 14.0);
@@ -175,13 +202,6 @@ Shader "Lucent/Ground"
                 float2 e = float2(0.02 / _Scale, 0);
                 float2 slope = float2(Fractal((p + e.xy) * _Scale * 4.0) - fine, Fractal((p + e.yx) * _Scale * 4.0) - fine);
                 n = normalize(n - float3(slope.x, 0, slope.y) * _Bump * 5.0 * detail);
-
-                if (_Textured > 0.5)
-                {
-                    float2 tilt;
-                    Textured(i.positionWS.xz, max(onPath, onPatch), onPatch, broad, saturate(1.0 - distanceToEye / 30.0), albedo, tilt);
-                    n = normalize(normalize(i.normalWS) + float3(tilt.x, 0, tilt.y) * _Bump * 2.2);
-                }
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 color = albedo * sun.color * sun.shadowAttenuation * saturate(dot(n, sun.direction));

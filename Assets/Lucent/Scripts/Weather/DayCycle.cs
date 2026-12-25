@@ -64,16 +64,16 @@ namespace Lucent
         {
             zenith = new Color(0.30f, 0.36f, 0.58f), horizon = new Color(0.97f, 0.68f, 0.46f),
             cloud = new Color(0.98f, 0.72f, 0.58f),
-            skyLight = new Color(0.44f, 0.42f, 0.52f), sideLight = new Color(0.46f, 0.38f, 0.36f),
-            groundLight = new Color(0.24f, 0.21f, 0.19f)
+            skyLight = new Color(0.56f, 0.53f, 0.62f), sideLight = new Color(0.54f, 0.46f, 0.44f),
+            groundLight = new Color(0.29f, 0.25f, 0.23f)
         };
 
         private static readonly Palette Midnight = new Palette
         {
             zenith = new Color(0.07f, 0.11f, 0.23f), horizon = new Color(0.19f, 0.27f, 0.42f),
             cloud = new Color(0.21f, 0.27f, 0.40f),
-            skyLight = new Color(0.27f, 0.34f, 0.52f), sideLight = new Color(0.22f, 0.27f, 0.40f),
-            groundLight = new Color(0.13f, 0.15f, 0.20f)
+            skyLight = new Color(0.35f, 0.43f, 0.62f), sideLight = new Color(0.28f, 0.34f, 0.48f),
+            groundLight = new Color(0.17f, 0.19f, 0.25f)
         };
 
         private Material sky;

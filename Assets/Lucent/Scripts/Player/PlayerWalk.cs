@@ -116,6 +116,15 @@ namespace Lucent
             SetCursorLocked(!on && !IsSeated);
         }
 
+        /// <summary>Đưa người chơi sang chỗ khác. Chỉ gọi khi màn hình đang bị sương che kín.</summary>
+        public void MoveTo(float newX, float newZ, float yaw)
+        {
+            x = newX;
+            z = newZ;
+            ground = WalkMap.HeightAt(x, z);
+            look.TurnTo(yaw);
+        }
+
         /// <summary>Chơi lại từ đầu khi đang ở ngoài cổng thì đưa về chỗ ngồi.</summary>
         public void ReturnToGardenIfOutside()
         {

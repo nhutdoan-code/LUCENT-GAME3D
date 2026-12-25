@@ -29,7 +29,7 @@ namespace Lucent.EditorTools
             TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) { Debug.LogError("Lucent: thiếu ảnh " + path); return null; }
 
-            bool foliage = name.StartsWith("T_Foliage");
+            bool foliage = name.StartsWith("T_Foliage"), decal = name.StartsWith("T_Track");
             TextureImporterType type = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             if (importer.textureType != type || importer.anisoLevel != 8)
             {
@@ -38,7 +38,7 @@ namespace Lucent.EditorTools
                 importer.anisoLevel = 8;
                 importer.maxTextureSize = 2048;
                 importer.mipmapEnabled = true;
-                importer.wrapMode = foliage ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                importer.wrapMode = foliage || decal ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
                 if (foliage && !isNormal)
                 {
                     importer.alphaSource = TextureImporterAlphaSource.FromInput;

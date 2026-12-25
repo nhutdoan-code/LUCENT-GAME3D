@@ -37,7 +37,7 @@ namespace Lucent.EditorTools
 
             chapter.entryMist = game.story.GetComponentInChildren<MistBank>();
             Material mist = chapter.entryMist.GetComponent<MeshRenderer>().sharedMaterial;
-            M5ChapterOneSetup.PlaceMist(root, "SuongCuoiTrang", mist, 60.5f, 72f);
+            M5ChapterOneSetup.PlaceMist(root, "SuongCuoiTrang", mist, 60f, 69f);
 
             Transform ring = M4HouseSetup.AddModel(root, "VongHoaLinnea", "env_linnea_ring", false);
             Transform bed = M5ChapterOneSetup.Child(root, "MamLinnea", new Vector3(0.40f, 0.002f, 1.02f), 35f);
@@ -53,7 +53,7 @@ namespace Lucent.EditorTools
             chapter.sprout = bed.gameObject;
             chapter.trunks = M4HouseSetup.FindTrunks();
 
-            // Tiếng nước ở phía sau dải sương thứ hai, chỉ nghe được khi đã vào trảng.
+            // Tiếng nước, chỉ nghe được khi đã vào trảng. Chương 3 điều khiển vị trí.
             AudioSource brook = M5ChapterOneSetup.Child(root, "TiengSuoi", new Vector3(34f, 0f, 74f), 0f).gameObject.AddComponent<AudioSource>();
             brook.clip = clip;
             brook.loop = true;
@@ -67,6 +67,7 @@ namespace Lucent.EditorTools
             chapter.brook = brook;
 
             game.story.next = chapter;
+            chapter.next = null; // chương 3 do menu M5.5 dựng
             EditorUtility.SetDirty(game.story);
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);

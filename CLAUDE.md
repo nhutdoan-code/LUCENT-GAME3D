@@ -77,17 +77,21 @@ Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, ch�
 Mưa, gió và đo FPS của M4 chưa làm, sẽ xen vào giữa các bước của M5.
 
 Các chương:
-1. Khu vườn (đã chốt): lần thả hạt đầu, gió về phía cổng, vài hạt đợi trước cổng rồi bay vào rừng,
+1. Khu vườn (đã duyệt): lần thả hạt đầu, gió về phía cổng, vài hạt đợi trước cổng rồi bay vào rừng,
    then cổng tự bật ra. Cuốn sổ trên hiên có trang đầu vẽ bốn loài quanh nhà, bỏ trống tên; tìm ra cây
    thì tên được điền và trang loài đó hiện ra. Sau khi cổng mở, sổ tự có thêm trang về một loài chưa có tên.
-2. Rừng bạch dương (đã chốt hướng): đi theo hạt tới một trảng cây, gặp vòng hoa linnea, loài mới đầu tiên.
+2. Rừng bạch dương (đã duyệt): đi theo hạt tới một trảng cây, gặp vòng hoa linnea, loài mới đầu tiên.
    Mọi thân cây quanh trảng nghiêng về phía vườn. Khi về, cạnh bồ công anh có một mầm linnea
    không ai gieo. Cuối chương nghe tiếng nước ở xa.
    Sương đầu lối mòn chỉ loãng từ chiều muộn tới gần sáng, ứng với dòng đỏ "Thơm nhất khi chiều xuống".
    Chín hạt dẫn đường rồi nằm xuống giữa vòng hoa, ứng với dòng "Vẫn thiếu chín hạt".
    Hình dáng lối mòn và trảng nằm ở Glade.cs, phải khớp với build_glade.py.
-3. Con suối, đồi thông, trở về nhà: mới là đề xuất. Dòng đỏ trang linnea đã hẹn trước:
-   "Có tiếng nước. Đến gần thì lại xa hơn."
+3. Con suối (đã chốt): đi thẳng vào sương thì tiếng nước lùi xa và lại ra chỗ cũ, ứng với dòng đỏ
+   "Có tiếng nước. Đến gần thì lại xa hơn". Chìa khóa là "Quả có lông dính, bám vào lông thú mà đi":
+   sau khi thấy mầm lạ ở nhà, trong trảng có dấu chân nai và mầm linnea dẫn tới suối. Không bao giờ cho thấy con thú.
+   Loài mới: lưu ly nước. Hạt bồ công anh trôi ngược dòng, ứng với dòng "Hạt này trôi xuôi. Có thứ khác thì không".
+   Hình dáng lối thú và suối nằm ở Creek.cs, phải khớp với build_glade.py.
+4. Đồi thông (thượng nguồn con suối, nối với dòng đỏ trang thông về cây cao nhất) và 5. trở về nhà: mới là đề xuất.
 
 Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Manh mối lấy từ đặc điểm thật của cây: ưa nắng hay ưa bóng, đất khô hay ẩm, mọc gần nhà hay gần nước,

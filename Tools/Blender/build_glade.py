@@ -15,7 +15,12 @@ from build_environment import UP, Builder, boulder, flat_color, log, strip, unit
 
 GX, GZ, RADIUS, RING = 14.9, 51.0, 8.0, 2.3
 HOME = np.array([-14.9, 0, 1.35 - 51.0]) / math.hypot(14.9, 49.65)
-Z0, Z1 = 27.0, 62.0
+Z0, Z1 = 27.0, 66.0
+
+# Chuong 3: loi thu di tu trang sang bo suoi. Phai khop voi Creek.cs
+TRACK = np.array([(19.6, 44.6), (24.0, 42.5), (28.5, 44.5), (32.0, 43.0), (35.2, 45.2)])
+BANK = np.array([(35.2, 40.0), (35.2, 52.0)])
+WATER = 0.36
 
 
 def smooth(a, b, x):
@@ -45,16 +50,57 @@ def signed(x, z):
     return np.minimum(trail(x, z) - 1.3, ring(x, z) - RADIUS)
 
 
+def line_distance(x, z, points):
+    x, z = np.asarray(x, float), np.asarray(z, float)
+    best = np.full(np.broadcast(x, z).shape, 1e9)
+    for (ax, az), (bx, bz) in zip(points[:-1], points[1:]):
+        dx, dz = bx - ax, bz - az
+        t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+        best = np.minimum(best, np.hypot(x - ax - dx * t, z - az - dz * t))
+    return best
+
+
+def creek(x, z):
+    """Am la tren loi thu hoac bo suoi."""
+    return np.minimum(line_distance(x, z, TRACK) - 0.9, line_distance(x, z, BANK) - 3.0)
+
+
+def stream_x(z):
+    z = np.asarray(z, float)
+    return 38.6 + 1.5 * np.sin(z * 0.22) + 0.5 * np.sin(z * 0.55 + 1)
+
+
+def stream_width(z):
+    return 1.15 + 0.2 * np.sin(np.asarray(z, float) * 0.7)
+
+
+def stream(x, z):
+    """Khoang cach toi giua dong suoi."""
+    z = np.asarray(z, float)
+    k = 0.33 * np.cos(z * 0.22) + 0.275 * np.cos(z * 0.55 + 1)
+    return np.abs(np.asarray(x, float) - stream_x(z)) / np.sqrt(1 + k * k)
+
+
+def open_land(x, z):
+    """Khoang cach toi moi cho di duoc trong rung: loi mon, trang, loi thu, bo suoi."""
+    return np.minimum(signed(x, z), creek(x, z))
+
+
 def wave_at(x, z):
     x, z = np.asarray(x, float), np.asarray(z, float)
     return 0.5 + 0.25 * np.sin(x * 0.9 + 1.3 * np.sin(z * 0.6)) + 0.25 * np.sin(z * 1.1 + 1.7 * np.sin(x * 0.5))
 
 
 def height(x, z):
-    s, w = signed(x, z), wave_at(x, z)
+    s, w = open_land(x, z), wave_at(x, z)
     h = 0.035 + w * (0.03 + 0.17 * smooth(-1, 3, s))
     y = 0.006 + (h - 0.006) * smooth(27, 30.5, z)      # nam sat mat co o cua rung roi moi cao dan
-    return -0.25 + (y + 0.25) * (1 - smooth(7.5, 9.5, s))
+    d, half = stream(x, z), stream_width(z)
+    y = y + 0.42 * (1 - smooth(2.5, 10, d))
+    bed = 0.08 + 0.10 * wave_at(np.asarray(x, float) * 2.3, np.asarray(z, float) * 2.3)
+    y = bed + (y - bed) * smooth(half * 0.5, half + 0.6, d)
+    end = 7.5 + 6 * smooth(22, 30, x)
+    return -0.25 + (y + 0.25) * (1 - smooth(end, end + 2, s))
 
 
 def weights(x, z, depth):
@@ -67,22 +113,28 @@ def weights(x, z, depth):
     bare = 1 - smooth(1.55, 1.95, r + wob * 0.35)                                       # giua vong khong moc gi
     moss = moss * (1 - bare) * (1 - onpath)
     tone = 0.55 + 0.45 * wave_at(x * 2.7, z * 2.7 + 3) - 0.30 * bare
+    hoof = 0.62 * (1 - smooth(0.10, 0.42, line_distance(x, z, TRACK) + wob * 0.5))        # loi thu hep, dat am
+    d, half = stream(x, z), stream_width(z)
+    wet = 1 - smooth(half + 0.1, half + 0.8, d + wob)                                     # long suoi: soi va dat uot
+    onpath = np.maximum(np.maximum(onpath, hoof), wet)
+    moss = np.maximum(moss, 0.95 * smooth(half + 0.3, half + 0.9, d) * (1 - smooth(half + 1.4, half + 3.0, d + wob * 2))) * (1 - onpath)
+    tone = np.where(wet > 0.01, tone * (1 - 0.65 * wet), tone - 0.25 * hoof)
     return np.stack([onpath, moss, tone, 0.95 - 0.28 * smooth(0, 6, depth)], -1) * 255
 
 
 def ground():
     step = 0.3
-    xs, zs = np.arange(-9, 45, step), np.arange(26.2, 74, step)
+    xs, zs = np.arange(-9, 56, step), np.arange(18, 80, step)
     X, Z = np.meshgrid(xs, zs, indexing="ij")
     Y = height(X, Z)
     e = 0.05
     n = unit_rows(np.stack([-(height(X + e, Z) - height(X - e, Z)) / (2 * e), np.ones_like(X), -(height(X, Z + e) - height(X, Z - e)) / (2 * e)], -1).reshape(-1, 3))
-    s = signed(X, Z)
+    s = open_land(X, Z)
     C = weights(X, Z, s).reshape(-1, 4)
-    cover = np.clip((Z - 26.4) / 4.2, 0, 1)  # do phu: 0 la con co, 1 la nen rung hoan toan
+    cover = np.where(X > 24, 1.0, np.clip((Z - 26.4) / 4.2, 0, 1))  # do phu: 0 la con co, 1 la nen rung hoan toan
     UV = np.stack([cover, 0 * cover], -1).reshape(-1, 2)
     i = np.arange(X.size).reshape(X.shape)
-    keep = (s < 9.6)
+    keep = (s < 9.6 + 6 * smooth(22, 30, X)) & (Z > 26.1 - 9 * (X > 24))
     keep = keep[:-1, :-1] | keep[1:, 1:]
     a, b_, c, d = i[:-1, :-1][keep], i[1:, :-1][keep], i[1:, 1:][keep], i[:-1, 1:][keep]
     P = np.stack([X, Y, Z], -1).reshape(-1, 3)
@@ -244,7 +296,7 @@ def plants():
     while placed < 430:
         x, z = rng.uniform(-6, 34), rng.uniform(28, 68)
         s = float(signed(x, z))
-        if s < 0.35 or s > 7.5 or rng.random() > math.exp(-(s - 0.35) / 3.2):
+        if s < 0.35 or s > 7.5 or float(creek(x, z)) < 0.3 or rng.random() > math.exp(-(s - 0.35) / 3.2):
             continue
         c = np.array([x, float(height(x, z)), z])
         if rng.random() < 0.52:
@@ -256,7 +308,7 @@ def plants():
         x, z = rng.uniform(-4, 32), rng.uniform(29, 66)
         s = float(signed(x, z))
         r = rng.uniform(0.16, 0.62)
-        if s < 0.5 + r or s > 6:
+        if s < 0.5 + r or s > 6 or float(creek(x, z)) < 0.5 + r:
             continue
         boulder(b, rng, (x, float(height(x, z)) + r * 0.15, z), (r, r * rng.uniform(0.5, 0.8), r * rng.uniform(0.7, 1.0)), 3, moss=0.9)
     # Than bach duong do, va mot goc cay gay
@@ -284,6 +336,10 @@ def plants():
 
 
 # ---------------------------------------------------------------- Cay rung
+def in_stream(x, z):
+    return x > 28 and 14 < z < 84 and float(stream(x, z)) < 2.4
+
+
 def trees(lines):
     """Bo cay dung chan loi, them bach duong nghieng ve vuon va lap rung quanh trang."""
     rng = random.Random(90)
@@ -291,9 +347,9 @@ def trees(lines):
     for t in lines:
         name, x, z, s, yaw = t.split()
         x, z, s = float(x), float(z), float(s)
-        q = float(signed(x, z))
+        q = float(open_land(x, z))
         reach = 1.0 + (1.7 * s if "spruce" in name else 0.3)
-        if z > 24 and q < reach:
+        if z > 24 and q < reach or in_stream(x, z):
             continue
         out.append([name, x, z, s, float(yaw), 0.0])
     far = lambda x, z, gap: all((x - q[1]) ** 2 + (z - q[2]) ** 2 > gap * gap for q in out)
@@ -303,14 +359,14 @@ def trees(lines):
             break
         a, r = rng.uniform(0, 6.2832), RADIUS + 0.7 + 4.6 * rng.random() ** 1.2
         x, z = GX + math.sin(a) * r, GZ + math.cos(a) * r
-        if float(trail(x, z)) < 2.0 or not far(x, z, 1.75):
+        if float(trail(x, z)) < 2.0 or float(creek(x, z)) < 0.5 or not far(x, z, 1.75):
             continue
         out.append(["env_birch_0", x, z, rng.uniform(0.62, 0.98), rng.uniform(0, 360), rng.uniform(9, 16)])
         lean += 1
-    for _ in range(26000):
-        x, z = rng.uniform(-18, 56), rng.uniform(28, 84)
-        s = float(signed(x, z))
-        if s > 23 or s < 1.4 or not far(x, z, 2.5 if s < 9 else 2.3):
+    for _ in range(38000):
+        x, z = rng.uniform(-18, 64), rng.uniform(20, 84)
+        s = float(open_land(x, z))
+        if s > 21 or s < 1.4 or (z < 28 and x < 24) or in_stream(x, z) or not far(x, z, 2.5 if s < 9 else 2.3):
             continue
         near = float(ring(x, z)) < 16
         u = rng.random()
@@ -321,14 +377,256 @@ def trees(lines):
         out.append(["env_%s_0" % kind, x, z, size, rng.uniform(0, 360), 0.0])
     text = []
     for name, x, z, s, yaw, tilt in out:
-        q = float(signed(x, z))
+        q = float(open_land(x, z))
         kind = name[4:-2]
-        if z > 26 and q < 23:           # rung quanh loi mon: muc chi tiet theo khoang cach toi loi
-            lod, group = (0 if q < 5.5 else 1 if q < 11 else 2), "T" if z > 38 else "C"  # gan cua rung thi khong doi muc, tranh thay cay nhay
+        if (z > 26 or x > 24) and q < 21:           # rung quanh loi mon: muc chi tiet theo khoang cach toi loi
+            lod, group = (0 if q < 5.5 else 1 if q < 11 else 2), "T" if z > 38 or x > 22 else "C"  # gan cua rung thi khong doi muc, tranh thay cay nhay
         else:
             lod, group = int(name[-1]), "V" if z < 18 else "C"
         text.append("env_%s_%d %.2f %.2f %.3f %.1f %.1f %s" % (kind, lod, x, z, s, yaw, tilt, group))
     return text
+
+
+# ---------------------------------------------------------------- Con suoi
+def water():
+    b = Builder()
+    zs, u = np.arange(24, 74, 0.4), np.linspace(-1, 1, 11)
+    Z, U = np.meshgrid(zs, u, indexing="ij")
+    half = stream_width(Z) + 0.75
+    X = stream_x(Z) + U * half
+    depth = np.clip((WATER - height(X, Z)) / 0.24, 0, 1)
+    P = np.stack([X, np.full_like(X, WATER), Z], -1)
+    i = np.arange(X.size).reshape(X.shape)
+    q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+    f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    p = P.reshape(-1, 3)
+    if np.cross(p[f[0][1]] - p[f[0][0]], p[f[0][2]] - p[f[0][0]])[1] < 0:
+        f = f[:, [0, 2, 1]]
+    foam = np.zeros_like(X)
+    for (sx, sz, r) in STONES:  # bot trang phia sau da, nuoc chay ve phia z nho
+        dx, dz = X - sx, sz - Z
+        foam = np.maximum(foam, np.exp(-(dx / (r * 0.9)) ** 2) * np.exp(-((dz - r * 0.9) / (r * 1.6)) ** 2))
+        foam = np.maximum(foam, np.exp(-((np.hypot(dx, dz) - r * 1.05) / 0.10) ** 2) * 0.8)
+    C = np.stack([foam, depth, 0 * X, np.ones_like(X)], -1).reshape(-1, 4) * 255
+    b.add(p, (0, 1, 0), C, f, np.stack([Z, X - stream_x(Z)], -1).reshape(-1, 2), "Water")
+    return b
+
+
+def make_stones():
+    rng = random.Random(77)
+    out = []
+    for _ in range(400):
+        z = rng.uniform(24, 72)
+        x = float(stream_x(z)) + rng.uniform(-1.5, 1.5)
+        r = rng.uniform(0.14, 0.50) * (1.2 if rng.random() < 0.15 else 0.8)
+        if all(math.hypot(x - a, z - c) > r + q + 0.12 for a, c, q in out) and len(out) < 58:
+            out.append((x, z, r))
+    return out
+
+
+STONES = make_stones()
+
+
+def blade_strip(b, base, yaw, length, width, up, curl, color, seg=4):
+    t = np.linspace(0, 1, seg + 1)
+    ang = up - curl * t
+    fl = np.concatenate([[0], np.cumsum(np.cos(ang[:-1]))]) * length / seg
+    hi = np.concatenate([[0], np.cumsum(np.sin(ang[:-1]))]) * length / seg
+    d, n = np.array([math.sin(yaw), 0, math.cos(yaw)]), np.array([math.cos(yaw), 0, -math.sin(yaw)])
+    w = width * 0.5 * np.clip(1.02 - t ** 2, 0.04, 1)
+    mid = np.asarray(base) + d * fl[:, None] + UP * hi[:, None]
+    p = np.stack([mid - n * w[:, None], mid + n * w[:, None]], 1)
+    c = np.asarray(color) * (0.62 + 0.45 * t)[:, None]
+    grid(b, p, np.repeat(c[:, None], 2, 1))
+
+
+def creek_plants():
+    """Da phu reu, cay do bac ngang, duong xi, co lach o bo suoi."""
+    rng = random.Random(52)
+    b = Builder()
+    for x, z, r in STONES:
+        y = float(height(x, z))
+        boulder(b, rng, (x, y + r * 0.30, z), (r, r * rng.uniform(0.55, 0.85), r * rng.uniform(0.75, 1.05)), 3, moss=0.55)
+    n = 0
+    while n < 40:
+        z = rng.uniform(30, 64)
+        x = float(stream_x(z)) + rng.choice([-1, 1]) * rng.uniform(1.6, 4.2)
+        r = rng.uniform(0.12, 0.55)
+        if float(creek(x, z)) < 0.2 and r > 0.2 and float(stream(x, z)) > 2.0:
+            continue
+        boulder(b, rng, (x, float(height(x, z)) + r * 0.18, z), (r, r * rng.uniform(0.5, 0.8), r * rng.uniform(0.7, 1.0)), 3, moss=0.95)
+        n += 1
+    # Van sam do bac ngang suoi, goc be bat len
+    a, c = np.array([34.3, 0, 53.6]), np.array([43.6, 0, 56.4])
+    a[1], c[1] = float(height(a[0], a[2])) + 0.30, float(height(c[0], c[2])) + 0.42
+    log(b, rng, a, c, 0.24, 0.13, 14, 26, (118, 98, 82), 0.05, mat="BarkSpruce")
+    d = unit_rows(c - a)
+    side = unit_rows(np.cross(UP, d))
+    for k in range(11):
+        t = 0.30 + 0.62 * k / 10
+        at = a + (c - a) * t
+        q = side * rng.choice([-1, 1]) * rng.uniform(0.3, 0.8) + UP * rng.uniform(-0.1, 0.6) + d * 0.25
+        log(b, rng, at, at + q * rng.uniform(0.5, 1.0), 0.028, 0.008, 6, 5, (112, 94, 80), 0.03, cap=False, mat="BarkSpruce")
+
+    def fern(c, h):
+        n, tone = rng.randint(7, 11), rng.uniform(0.80, 1.15)
+        for k in range(n):
+            yaw = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / n
+            out = np.array([math.cos(yaw), 0, math.sin(yaw)])
+            l = h * rng.uniform(0.8, 1.15)
+            q = np.linspace(0, 1, 5)
+            pts = c + out * (l * 0.85 * q ** 1.2)[:, None] + UP * (l * (1.05 * q - 0.95 * q ** 2.2))[:, None]
+            strip(b, "fern", pts, l * 0.80, (-math.sin(yaw), 0, math.cos(yaw)), unit_rows(out * 0.35 + UP * 0.9), np.array([1.0, 1.0, 0.95]) * tone * rng.uniform(0.9, 1.1), 235)
+    n = 0
+    while n < 210:
+        x, z = rng.uniform(19, 48), rng.uniform(30, 64)
+        s, w = float(open_land(x, z)), float(stream(x, z))
+        bank = 1.75 < w < 4.5
+        if s < 0.25 or w < 1.75 or s > 9 or rng.random() > (0.55 if bank else math.exp(-s / 2.8)):
+            continue
+        fern(np.array([x, float(height(x, z)), z]), rng.uniform(0.35, 0.85))
+        n += 1
+    n = 0
+    while n < 150:  # co lach thanh bui sat mep nuoc
+        z = rng.uniform(30, 64)
+        half = float(stream_width(z))
+        x = float(stream_x(z)) + rng.choice([-1, 1]) * (half + rng.uniform(0.10, 1.1))
+        y = float(height(x, z))
+        if y < WATER - 0.10:
+            continue
+        tone = np.array([88.0, 112, 48]) * rng.uniform(0.8, 1.2)
+        for k in range(rng.randint(12, 20)):
+            yaw = rng.uniform(0, 6.283)
+            blade_strip(b, (x + math.sin(yaw) * 0.03, y - 0.01, z + math.cos(yaw) * 0.03), yaw, rng.uniform(0.22, 0.52), rng.uniform(0.004, 0.007),
+                        rng.uniform(1.1, 1.5), rng.uniform(0.6, 1.7), tone * rng.uniform(0.85, 1.15))
+        n += 1
+    return b
+
+
+FLOWERS = []
+
+
+def forget_me_not():
+    """Luu ly nuoc: than mem, la thuon, chum hoa cuon nhu duoi bo cap, nu hong no ra xanh."""
+    rng = random.Random(33)
+    b = Builder()
+
+    def flower(at, face, size, blue):
+        up = unit_rows(face)
+        u = unit_rows(np.cross(up, [0.3, 0.1, 1.0]))
+        v = np.cross(up, u)
+        turn_ = rng.uniform(0, 6.28)
+        for k in range(5):
+            a = turn_ + k * 1.2566
+            d, n = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+            pts = np.array([[d * .12 - n * .08, d * .12 + n * .08], [d * .62 - n * .34, d * .62 + n * .34], [d * 1.0 - n * .20, d * 1.0 + n * .20]]) * size
+            pts = pts + up * np.array([0.02, 0.10, 0.06])[:, None, None] * size + at
+            c = np.array([[250.0, 240, 215], blue, blue * 0.97])
+            grid(b, pts, np.repeat(c[:, None], 2, 1))
+        r = np.array([[u * math.cos(t) + v * math.sin(t) for t in np.linspace(0, 6.2832, 7)]])[0] * size * 0.17 + at + up * size * 0.09
+        grid(b, np.stack([r, np.repeat((at + up * size * 0.12)[None], 7, 0)]), (236, 190, 52))
+    n = 0
+    while n < 78:
+        z = rng.uniform(38.5, 53.0) if n < 60 else rng.uniform(32, 60)
+        half = float(stream_width(z))
+        x = float(stream_x(z)) - (half + rng.uniform(0.12, 0.62)) * (1 if n < 60 else -1)
+        y = float(height(x, z))
+        if y < WATER - 0.08 or any(math.hypot(x - q[0], z - q[1]) < q[2] + 0.05 for q in STONES):
+            continue
+        FLOWERS.append((x, y, z))
+        for _ in range(rng.randint(2, 4)):
+            at = np.array([x + rng.uniform(-.06, .06), y - 0.01, z + rng.uniform(-.06, .06)])
+            h, lean = rng.uniform(0.17, 0.30), unit_rows([rng.gauss(0, 1), 0, rng.gauss(0, 1)]) * rng.uniform(0.03, 0.10)
+            t = np.linspace(0, 1, 6)
+            stem = at + UP * (h * t)[:, None] + lean * (t ** 1.7)[:, None]
+            tube(b, stem, 0.0021, (96, 120, 62), 4)
+            for k in range(6):
+                yaw = k * 2.4 + rng.uniform(-.4, .4)
+                q = at + (stem[-1] - at) * (0.10 + 0.13 * k)
+                blade_strip(b, q, yaw, rng.uniform(0.045, 0.075), 0.015, rng.uniform(0.4, 0.9), 0.9, np.array([92.0, 124, 60]) * rng.uniform(0.85, 1.15), 3)
+            for s in (-1, 1):
+                d = unit_rows(np.cross(UP, lean + 0.01) * s + UP * 0.9)
+                q = np.linspace(0, 1, 7)
+                curl = stem[-1] + d * (0.045 * np.sin(q * 1.7))[:, None] + UP * (0.030 * q - 0.022 * q ** 3)[:, None]
+                tube(b, curl, 0.0011, (104, 124, 70), 3)
+                for k in range(6):
+                    p = curl[k + 1] + unit_rows([rng.gauss(0, 1), 1.2, rng.gauss(0, 1)]) * 0.005
+                    if k < 4:
+                        flower(p, unit_rows([rng.gauss(0, .5), 1, rng.gauss(0, .5)]), rng.uniform(0.0068, 0.0090), np.array([112.0, 164, 232]) * rng.uniform(0.92, 1.06))
+                    else:
+                        flower(p, UP, 0.0034, np.array([226.0, 150, 188]))
+        n += 1
+    return b
+
+
+HOOFS = np.array([(16.3, 50.6), (17.8, 47.2), (19.6, 44.6), (24.0, 42.5), (28.5, 44.5), (32.0, 43.0), (35.2, 45.2), (36.2, 46.6)])
+
+
+def along(points, step):
+    seg = np.hypot(*np.diff(points, axis=0).T)
+    total = np.concatenate([[0], np.cumsum(seg)])
+    for d in np.arange(0.3, total[-1], step):
+        k = min(np.searchsorted(total, d, side="right") - 1, len(seg) - 1)
+        t = (d - total[k]) / seg[k]
+        yield points[k] * (1 - t) + points[k + 1] * t, (points[k + 1] - points[k]) / seg[k]
+
+
+def tracks():
+    """Dau chan nai sung tam: mong che doi, trai phai so le, om theo mat dat."""
+    rng = random.Random(8)
+    b = Builder()
+    for k, (p, d) in enumerate(along(HOOFS, 0.78)):
+        side = np.array([d[1], -d[0]]) * (0.13 if k % 2 else -0.13)
+        c = p + side + np.array([rng.gauss(0, .03), rng.gauss(0, .03)])
+        yaw = math.atan2(d[0], d[1]) + rng.uniform(-.12, .12) + (0.08 if k % 2 else -0.08)
+        u, v = np.meshgrid(np.linspace(-1, 1, 5), np.linspace(-1, 1, 5), indexing="ij")
+        x = c[0] + (u * math.cos(yaw) + v * math.sin(yaw)) * 0.115
+        z = c[1] + (-u * math.sin(yaw) + v * math.cos(yaw)) * 0.115
+        P = np.stack([x, height(x, z) + 0.007, z], -1).reshape(-1, 3)
+        i = np.arange(25).reshape(5, 5)
+        q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+        f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+        if np.cross(P[f[0][1]] - P[f[0][0]], P[f[0][2]] - P[f[0][0]])[1] < 0:
+            f = f[:, [0, 2, 1]]
+        tone = rng.uniform(150, 255)
+        b.add(P, (0, 1, 0), (math.sin(yaw) * 127 + 128, math.cos(yaw) * 127 + 128, 0, tone), f, np.stack([(u + 1) / 2, (v + 1) / 2], -1).reshape(-1, 2), "Track")
+    return b
+
+
+def track_linnea():
+    """Mam linnea lac dac doc loi thu, dau voi ay rung tu long thu xuong."""
+    rng = random.Random(27)
+    b = Builder()
+    for k, (p, d) in enumerate(along(HOOFS[1:], 1.9)):
+        side = np.array([d[1], -d[0]]) * rng.choice([-1, 1]) * rng.uniform(0.35, 0.75)
+        for _ in range(rng.randint(1, 3)):
+            x, z = p + side + np.array([rng.gauss(0, .10), rng.gauss(0, .10)])
+            linnea(b, rng, (x, float(height(x, z)) + 0.004, z), rng.uniform(0, 6.28), rng.uniform(1.5, 1.9), 1 if k % 3 == 2 else 0)
+    return b
+
+
+def track_texture(folder, n=256):
+    """Mong nai lun xuong dat am: do cao -> phap tuyen, alpha."""
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    u, v = (x + .5) / n * 2 - 1, 1 - (y + .5) / n * 2       # v huong toi truoc
+    wob = (tile_noise(n, 6, 5, 4) - .5) * .10
+    h = np.zeros((n, n), np.float32)
+    for s in (-1, 1):
+        cx = s * (0.20 - 0.10 * np.clip(v, -1, 1))          # hai mong chum dau vao nhau
+        w = 0.185 * np.sqrt(np.clip(1 - ((v - 0.03) / 0.66) ** 2, 0, 1)) * (1 - 0.35 * np.clip(v, 0, 1))
+        d = np.abs(u - cx) / np.maximum(w, 1e-3) + wob * 2.2
+        h = np.maximum(h, np.clip((1.0 - d) * 2.4, 0, 1) * (w > .02))
+        h = np.maximum(h, np.clip(1 - np.hypot((u - s * .30) / .085, (v + .80) / .075) + wob, 0, 1) * .9)
+    blur = cv2.GaussianBlur(h, (0, 0), 2.2)
+    rim = np.clip(cv2.GaussianBlur(h, (0, 0), 9) * 1.7 - h, 0, 1) * .35
+    alpha = np.clip(blur * 1.15 + rim * .8, 0, 1)
+    col = np.array([52, 38, 28], np.float32) / 255 * (0.75 + .5 * tile_noise(n, 24, 6, 3))[..., None]
+    col = col * (1 - rim[..., None]) + np.array([104, 80, 58], np.float32) / 255 * rim[..., None]
+    z = rim * .6 - blur
+    dx, dy = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) * 7, (np.roll(z, -1, 0) - np.roll(z, 1, 0)) * 7
+    nn = np.stack([-dx, dy, np.ones_like(z)], -1); nn = nn / np.linalg.norm(nn, axis=-1, keepdims=True) * .5 + .5
+    cv2.imwrite(os.path.join(folder, "T_Track.png"), (np.clip(np.dstack([col[..., ::-1], alpha]), 0, 1) * 255 + .5).astype(np.uint8))
+    cv2.imwrite(os.path.join(folder, "T_Track_N.png"), (np.clip(nn, 0, 1)[..., ::-1] * 255 + .5).astype(np.uint8))
 
 
 # ---------------------------------------------------------------- Anh nen rung
@@ -470,6 +768,14 @@ def main():
     save(plants(), "env_glade_plants")
     save(linnea_ring(), "env_linnea_ring")
     save(sprout(), "env_linnea_sprout")
+    save(water(), "env_creek_water")
+    save(creek_plants(), "env_creek_plants")
+    save(forget_me_not(), "env_forget_me_not")
+    save(tracks(), "env_tracks")
+    save(track_linnea(), "env_track_linnea")
+    with open(os.path.join(out, "env_creek_flowers.txt"), "w") as f:
+        f.write("\n".join("%.2f %.2f %.2f" % q for q in FLOWERS) + "\n")
+    track_texture(tex)
     path = os.path.join(out, "env_trees.txt")
     base = [("env_%s_%d %.2f %.2f %.3f %.1f" % (env.KINDS[k], lod, x, z, s, yaw)) for k, lod, x, z, s, yaw in env.place_trees()]
     text = trees(base)

@@ -60,6 +60,7 @@ namespace Lucent.EditorTools
             SerializedObject so = new SerializedObject(pipeline);
             Set(so, "m_MainLightShadowmapResolution", 4096);
             Set(so, "m_ShadowCascadeCount", 3);
+            Set(so, "m_SoftShadowQuality", 1); // mức nhẹ: tán lá dày nên phải lọc bóng rất nhiều lần
             Set(so, "m_MSAA", 4);
             SerializedProperty distance = so.FindProperty("m_ShadowDistance");
             if (distance != null) distance.floatValue = 38f;
