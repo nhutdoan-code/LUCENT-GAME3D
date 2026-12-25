@@ -21,11 +21,13 @@ namespace Lucent
         private float x, z, ground;
         private Vector3 moveFrom;
         private float moving = 1f; // 0..1 khi đang ngồi xuống hoặc đứng lên
+        private bool reading;
 
         public WalkMap Map { get; private set; }
         public bool IsSeated { get; private set; }
         public bool HasStoodUp { get; private set; }
-        public bool IsAtLockedGate { get { return !IsSeated && WalkMap.IsAtGate(x, z); } }
+        public bool IsAtLockedGate { get { return !IsSeated && !Map.IsUnlocked(WalkArea.Meadow) && WalkMap.IsAtGate(x, z); } }
+        public bool IsAtMist { get { return !IsSeated && WalkMap.IsAtMist(x, z); } }
 
         /// <summary>Đủ gần để tưới, thả hạt hoặc ngồi xuống.</summary>
         public bool IsNearPlant
@@ -44,6 +46,7 @@ namespace Lucent
 
         private void Update()
         {
+            if (reading) return;
             if (Input.GetKeyDown(KeyCode.E) && moving >= 1f)
             {
                 if (IsSeated) StandUp();
@@ -93,7 +96,22 @@ namespace Lucent
 
             Vector3 right = Quaternion.Euler(0f, look.Yaw, 0f) * Vector3.right;
             transform.position = new Vector3(x, ground + StandingEye + motion.OffsetY, z) + right * motion.OffsetSide;
-            transform.rotation = transform.rotation * Quaternion.Euler(motion.Pitch, 0f, motion.Roll);
+            transform.rotation = look.Rotation * Quaternion.Euler(motion.Pitch, 0f, motion.Roll);
+        }
+
+        /// <summary>Đang đọc sổ: đứng yên, trả con trỏ chuột, không xoay nhìn.</summary>
+        public void SetReading(bool on)
+        {
+            reading = on;
+            look.enabled = !on;
+            SetCursorLocked(!on && !IsSeated);
+        }
+
+        /// <summary>Chơi lại từ đầu khi đang ở ngoài cổng thì đưa về chỗ ngồi.</summary>
+        public void ReturnToGardenIfOutside()
+        {
+            if (IsSeated || Map.CanStand(x, z)) return;
+            SitDown();
         }
 
         private void StandUp()

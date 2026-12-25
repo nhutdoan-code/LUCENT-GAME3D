@@ -91,6 +91,11 @@ namespace Lucent.EditorTools
             ok &= Surface(surface, "Stone", "T_Stone", 1.1f, 0.22f);
             Materials["Stone"].SetFloat("_Triplanar", 1f);
             Materials["Stone"].SetFloat("_Tiling", 1.7f);
+            // Da và giấy của cuốn sổ dùng lại ảnh có sẵn, thu nhỏ vân cho hợp cỡ.
+            ok &= Surface(surface, "Leather", "T_Stone", 0.5f, 0.28f);
+            Materials["Leather"].SetFloat("_Triplanar", 1f);
+            Materials["Leather"].SetFloat("_Tiling", 14f);
+            ok &= Surface(surface, "Paper", "T_WoodOld", 0.4f, 0.05f);
             Materials["Foliage"] = GetMaterial(foliage, "M_Foliage");
             ok &= SurfaceTextures.Assign(Materials["Foliage"], "T_Foliage");
             Materials["Glass"] = GetMaterial(glass, "M_WindowGlass");
@@ -140,6 +145,26 @@ namespace Lucent.EditorTools
                 count++;
             }
             return count;
+        }
+
+        /// <summary>Mỗi loài lấy các cây đứng gần chỗ người chơi đi được, để cuốn sổ nhận ra.</summary>
+        public static ChapterOne.SpeciesSpot[] FindSpecies()
+        {
+            List<ChapterOne.SpeciesSpot> spots = new List<ChapterOne.SpeciesSpot>();
+            foreach (string line in File.ReadAllLines(TreeList))
+            {
+                string[] p = line.Split(' ');
+                if (p.Length != 5) continue;
+                float x = Number(p[1]), z = Number(p[2]);
+                if (GrassGenerator.DistanceToWalkable(x, z) > 3.5f) continue;
+                spots.Add(new ChapterOne.SpeciesSpot
+                {
+                    page = p[0].Contains("birch") ? NotebookPage.Birch : p[0].Contains("pine") ? NotebookPage.Pine : NotebookPage.Spruce,
+                    position = new Vector3(x, 0f, z),
+                    radius = 4f
+                });
+            }
+            return spots.ToArray();
         }
 
         private static float Number(string text) { return float.Parse(text, CultureInfo.InvariantCulture); }

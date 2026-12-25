@@ -11,6 +11,7 @@ namespace Lucent
         public DandelionState plant = new DandelionState();
         public MeadowFlower[] flowers = new MeadowFlower[0];
         public float timeOfDay = 0.12f;
+        public StoryState story = new StoryState();
     }
 
     /// <summary>Lưu game thành một file JSON trong thư mục dữ liệu của người dùng.</summary>

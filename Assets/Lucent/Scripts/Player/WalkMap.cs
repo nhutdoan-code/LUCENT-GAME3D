@@ -3,7 +3,7 @@ using System;
 namespace Lucent
 {
     /// <summary>Các vùng trong game. Vùng nào mở khóa thì người chơi mới đi vào được.</summary>
-    public enum WalkArea { Garden = 0 }
+    public enum WalkArea { Garden = 0, Meadow = 1 }
 
     /// <summary>
     /// Bản đồ đi bộ: chỗ nào đứng được, cao bao nhiêu. Không phụ thuộc Unity nên kiểm thử riêng được.
@@ -32,7 +32,8 @@ namespace Lucent
             new Zone(WalkArea.Garden, -8.62f, -6.05f, -9.95f, 9.62f),  // bên trái nhà
             new Zone(WalkArea.Garden, -2.42f, -1.58f, -7.95f, -6.90f), // bậc thang
             new Zone(WalkArea.Garden, -5.15f, 1.15f, -8.55f, -7.80f),  // hiên, dọc lan can
-            new Zone(WalkArea.Garden, -3.35f, 1.15f, -9.08f, -7.80f)   // hiên, sát cửa
+            new Zone(WalkArea.Garden, -3.35f, 1.15f, -9.08f, -7.80f),  // hiên, sát cửa
+            new Zone(WalkArea.Meadow, -2.60f, -1.38f, 9.50f, 10.60f)   // lọt qua cổng
         };
 
         // Vật cản tròn: x, z, bán kính. Ụ bồ công anh được chừa ra để không giẫm lên cây.
@@ -40,20 +41,31 @@ namespace Lucent
         {
             new[] { PlantBed.CenterX, PlantBed.CenterZ, 0.36f },
             new[] { 6.6f, 3.2f, 0.16f },
-            new[] { 7.5f, 4.7f, 0.14f }
+            new[] { 7.5f, 4.7f, 0.14f },
+            new[] { 0.75f, -9.0f, 0.20f },   // ghế có cuốn sổ
+            new[] { -3.00f, 10.45f, 0.05f }, // cánh cổng khi đã mở
+            new[] { -3.08f, 10.90f, 0.05f },
+            new[] { -3.16f, 11.35f, 0.05f },
+            new[] { -3.24f, 11.80f, 0.05f },
+            new[] { 5.2f, 21.0f, 0.75f },    // cây lẻ ngoài bãi cỏ
+            new[] { -7.6f, 17.5f, 1.05f },
+            new[] { 11.0f, 17.0f, 0.18f },
+            new[] { -10.0f, 23.0f, 0.24f }
         };
 
         private readonly bool[] unlocked = new bool[Enum.GetValues(typeof(WalkArea)).Length];
 
         public WalkMap() { Unlock(WalkArea.Garden); }
 
-        public void Unlock(WalkArea area) { unlocked[(int)area] = true; }
+        public void Unlock(WalkArea area) { SetUnlocked(area, true); }
+        public void SetUnlocked(WalkArea area, bool open) { unlocked[(int)area] = open; }
         public bool IsUnlocked(WalkArea area) { return unlocked[(int)area]; }
 
         public bool CanStand(float x, float z)
         {
             bool inside = false;
             foreach (Zone zone in Zones) inside |= unlocked[(int)zone.area] && zone.Contains(x, z);
+            inside |= unlocked[(int)WalkArea.Meadow] && InMeadow(x, z);
             if (!inside) return false;
             foreach (float[] o in Obstacles)
             {
@@ -89,8 +101,25 @@ namespace Lucent
             return PlantBed.HeightAt(x, z);
         }
 
+        // Bãi cỏ ngoài cổng, tới sát mép rừng. Phía cuối lối mòn là sương.
+        private static bool InMeadow(float x, float z)
+        {
+            const float m = 1.6f;
+            return z > 10.35f && z < MistZ
+                && ForestClearing.Contains(x + m, z) && ForestClearing.Contains(x - m, z)
+                && ForestClearing.Contains(x, z + m);
+        }
+
+        private const float MistZ = 28f;
+
+        /// <summary>Đang đứng trước dải sương cuối lối mòn.</summary>
+        public static bool IsAtMist(float x, float z)
+        {
+            return z > MistZ - 2.2f && Math.Abs(x - GrassGenerator.PathCenter(z)) < 4f;
+        }
+
         /// <summary>Đang đứng sát cổng rừng còn khóa.</summary>
-        public static bool IsAtGate(float x, float z) { return z > 8.7f && Math.Abs(x + 2f) < 1.3f; }
+        public static bool IsAtGate(float x, float z) { return z > 8.7f && z < 10f && Math.Abs(x + 2f) < 1.3f; }
 
         private static void PushOut(ref float x, ref float z)
         {

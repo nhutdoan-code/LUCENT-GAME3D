@@ -18,6 +18,7 @@ namespace Lucent
         public GameHud hud;
         public GrassField grass;
         public PlayerWalk player;
+        public ChapterOne story;
 
         private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
@@ -90,6 +91,12 @@ namespace Lucent
                 return;
             }
             if (seedFlight.IsFlying) return;
+            bool first = story != null && story.IsFirstRelease;
+            if (first && Mathf.Abs(Wind.Yaw - ChapterOne.GateYaw) > 8f)
+            {
+                Say("Gió đang đổi hướng. Chờ một chút.");
+                return;
+            }
 
             SetFastForward(false);
             // Hạt nào rơi vào chỗ hợp thì nảy mầm. Kết quả lưu ngay để thoát game lúc hạt đang bay cũng không mất.
@@ -102,6 +109,7 @@ namespace Lucent
                 ? "Hạt bay " + Wind.DirectionName() + ". Bồ công anh mới sẽ mọc ở nơi hạt rơi."
                 : "Hạt bay vào rừng. Lần sau thử chờ gió đổi hướng nhé.");
 
+            if (first) story.OnSeedsReleased(plantView.HeadPosition);
             Plant.ReleaseSeeds();
             SaveNow();
         }
@@ -117,6 +125,9 @@ namespace Lucent
             if (look != null) look.ToggleFocus(plantView.HeadPosition);
         }
 
+        /// <summary>Truyện cần nhịp bình thường thì tắt tua nhanh.</summary>
+        public void SlowDown() { SetFastForward(false); }
+
         public void ToggleFastForward() { SetFastForward(!FastForward); }
 
         public void ResetGame()
@@ -130,6 +141,7 @@ namespace Lucent
 
         private void HandleInput()
         {
+            if (story != null && story.notebook.IsOpen) return;
             if (Input.GetKeyDown(KeyCode.Q)) WaterPlant();
             if (Input.GetKeyDown(KeyCode.Space)) ReleaseSeeds();
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
@@ -176,9 +188,10 @@ namespace Lucent
             meadow.Restore(data.flowers);
             day.TimeOfDay = Mathf.Repeat(data.timeOfDay, 1f);
             day.Apply();
+            if (story != null) story.Restore(this, data.story);
         }
 
-        private void SaveNow()
+        public void SaveNow()
         {
             saveTimer = 0f;
             if (Plant == null) return;
@@ -186,7 +199,8 @@ namespace Lucent
             {
                 plant = Plant.State,
                 flowers = meadow.Snapshot(),
-                timeOfDay = day.TimeOfDay
+                timeOfDay = day.TimeOfDay,
+                story = story != null ? story.State : new StoryState()
             });
         }
 
@@ -196,7 +210,7 @@ namespace Lucent
             Time.timeScale = on ? FastForwardScale : 1f;
         }
 
-        private void Say(string text)
+        public void Say(string text)
         {
             Message = text;
             messageUntil = Time.unscaledTime + 5f;

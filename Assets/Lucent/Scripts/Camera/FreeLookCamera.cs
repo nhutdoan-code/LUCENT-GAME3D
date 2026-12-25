@@ -34,6 +34,7 @@ namespace Lucent
         private bool focused, freeLook;
 
         public float Yaw { get { return yaw; } }
+        public Quaternion Rotation { get { return Quaternion.Euler(pitch, yaw, 0f); } }
 
         private void Awake()
         {

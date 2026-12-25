@@ -35,7 +35,7 @@ namespace Lucent
             detailMaterial = new Material(grassMaterial);
             detailMaterial.SetFloat(FadeStartId, FadeStart);
             detailMaterial.SetFloat(FadeEndId, FadeEnd);
-            BuildLayer(generator, GrassGenerator.Detail, 12f, detailMaterial);
+            BuildLayer(generator, GrassGenerator.Detail, 30f, detailMaterial);
         }
 
         private void BuildLayer(GrassGenerator generator, GrassGenerator.Layer layer, float extent, Material material)

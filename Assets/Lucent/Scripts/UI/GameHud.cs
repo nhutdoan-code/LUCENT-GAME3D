@@ -7,7 +7,6 @@ namespace Lucent
     {
         private const float PanelWidth = 270f;
         private const float SeatedHeight = 316f;
-        private const float WalkingHeight = 184f;
         private const float Margin = 10f;
 
         public GameController game;
@@ -16,6 +15,8 @@ namespace Lucent
         private float resetConfirmUntil;
 
         // Chỉ phóng theo số nguyên để chữ không bị nhòe.
+        private bool HasNotebook { get { return game.story != null && game.story.State.hasNotebook; } }
+        private float WalkingHeight { get { return HasNotebook ? 206f : 184f; } }
         private bool IsWalking { get { return game.player != null && !game.player.IsSeated; } }
         private static float Scale { get { return Mathf.Max(1f, Mathf.RoundToInt(Screen.height / 1000f)); } }
 
@@ -41,7 +42,7 @@ namespace Lucent
 
         private void OnGUI()
         {
-            if (game.Plant == null) return;
+            if (game.Plant == null || game.story != null && game.story.notebook.IsOpen) return;
             CreateStyles();
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1f));
 
@@ -67,6 +68,7 @@ namespace Lucent
             GUI.Label(new Rect(x, y, width, 20f), "Bồ công anh mới trong vườn: " + game.meadow.Count, label);
             y += 26f;
 
+            if (IsWalking && HasNotebook) GUI.Label(new Rect(x, y - 4f, width, 22f), "Nhấn N để mở sổ", label);
             if (IsWalking) DrawAimDot();
             else DrawButtons(x, y, width);
 
@@ -85,7 +87,7 @@ namespace Lucent
             y += 31f;
             if (GUI.Button(new Rect(x, y, width, 26f), "Ngắm gần cây (F)")) game.ToggleCloseLook();
             y += 31f;
-            GUI.Label(new Rect(x, y, width, 22f), "Nhấn E để đứng dậy đi dạo", label);
+            GUI.Label(new Rect(x, y, width, 22f), HasNotebook ? "E: đứng dậy đi dạo      N: mở sổ" : "Nhấn E để đứng dậy đi dạo", label);
         }
 
         private static void DrawAimDot()
@@ -109,6 +111,8 @@ namespace Lucent
         {
             bool near = game.player == null || game.player.IsNearPlant;
             if (IsWalking && Cursor.lockState != CursorLockMode.Locked) return "Bấm vào màn hình để đi tiếp.";
+            string told = game.story != null ? game.story.Hint() : null;
+            if (told != null) return told;
             if (IsWalking && game.player.IsAtLockedGate) return "Cổng cài then từ phía bên kia. Trong rừng im ắng lạ thường.";
             if (s.water < DandelionSim.ThirstyBelow)
                 return near ? "Cây đang khát. Nhấn Q để tưới." : "Cây bồ công anh đang khát. Hãy quay lại chỗ cây.";

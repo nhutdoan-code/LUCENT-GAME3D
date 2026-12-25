@@ -494,8 +494,104 @@ def gate():
     for y in (0.28, 0.98):  # ban le
         b.box((0.14, y, -0.040), (0.30, 0.045, 0.012), iron)
         b.box((-0.03, y, 0), (0.05, 0.07, 0.05), iron)
-    # Then cai nam o phia rung, tu trong vuon khong mo duoc
-    b.box((1.74, 0.70, 0.062), (0.44, 0.055, 0.035), flat_color(rng, (104, 88, 70)))
+    for x in (1.44, 1.76):  # hai dai sat giu then
+        b.box((x, 0.70, 0.088), (0.030, 0.105, 0.010), iron)
+        for y in (0.642, 0.758):
+            b.box((x, y, 0.062), (0.030, 0.012, 0.060), iron)
+    return b
+
+
+def gate_latch():
+    """Then cai nam o phia rung. Cung goc voi canh cong; truot theo -X 0.26 m la mo."""
+    rng = random.Random(42)
+    b = Builder()
+    b.box((1.74, 0.70, 0.062), (0.52, 0.055, 0.034), flat_color(rng, (112, 95, 76)), cuts=6)
+    b.box((1.60, 0.745, 0.062), (0.026, 0.05, 0.026), flat_color(rng, (96, 80, 64)))
+    return b
+
+
+def stool():
+    """Ghe dau go nho tren hien. Goc o san hien, mat ghe cao 0.42 m."""
+    rng = random.Random(51)
+    b = Builder()
+    tone = (150, 124, 94)
+    for k in range(3):  # ba tam van mat ghe
+        b.box((rng.uniform(-0.006, 0.006), 0.400, -0.105 + 0.105 * k), (0.44 + rng.uniform(-0.008, 0.008), 0.034, 0.100), flat_color(rng, tone), cuts=8)
+    for x in (-0.15, 0.15):
+        b.box((x, 0.365, 0), (0.045, 0.038, 0.27), flat_color(rng, (128, 104, 80)), cuts=5)
+        for z in (-0.11, 0.11):
+            log(b, rng, (x * 1.18, 0.0, z * 1.18), (x, 0.375, z), 0.021, 0.018, 10, 6, (132, 108, 82), 0.004)
+    log(b, rng, (-0.165, 0.15, 0), (0.165, 0.15, 0), 0.012, 0.012, 8, 4, (126, 104, 80), 0.003)
+    return b
+
+
+def notebook():
+    """So bia da khep lai, day buoc quanh. Goc o mat duoi, gay so o phia -X, rong 0.15, cao 0.21 m."""
+    rng = random.Random(61)
+    b = Builder()
+    leather = flat_color(rng, (96, 58, 38), spread=0.16)
+    nx, nz = 12, 16
+    W, H, T = 0.150, 0.210, 0.030
+
+    def cover(y, up):
+        """Bia da hoi vong, goc tron, mep vat."""
+        P, F = [], []
+        for side in (1, -1):
+            for i in range(nx + 1):
+                for j in range(nz + 1):
+                    u, v = i / nx * 2 - 1, j / nz * 2 - 1
+                    k = 0.10 * u * u * v * v * (1 if u > 0 else 0)
+                    x, z = u * W / 2 * (1 - k), v * H / 2 * (1 - k * 0.7)
+                    edge = max(abs(u), abs(v)) ** 14
+                    bend = up * (0.0022 * (1 - u * u) + 0.0010 * math.sin(3.1 * u + 2.3 * v)) + (0.0016 * u * u * v * v * up)
+                    P.append((x, y + bend + side * 0.0017 * (1 - 0.85 * edge), z))
+        P = np.array(P)
+        m = (nx + 1) * (nz + 1)
+        for s in range(2):
+            for i in range(nx):
+                for j in range(nz):
+                    a = s * m + i * (nz + 1) + j
+                    q = (a, a + 1, a + nz + 2, a + nz + 1)
+                    q = q if s == 0 else q[::-1]
+                    F += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+        F = np.array(F)
+        g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+        N = np.zeros_like(P)
+        for k in range(3):
+            np.add.at(N, F[:, k], g)
+        b.add(P, unit_rows(N), leather(P), F, P[:, [0, 2]] * 6, "Leather")
+    cover(0.0025, -0.3)
+    cover(T, 1)
+    # Gay so bo tron
+    a = np.linspace(-math.pi / 2, math.pi / 2, 9)
+    P, N, F = [], [], []
+    for i, t in enumerate(a):
+        for j in range(nz + 1):
+            z = (j / nz * 2 - 1) * H / 2
+            rib = 0.0016 * sum(math.exp(-((z - q) / 0.006) ** 2) for q in (-0.06, 0.0, 0.06))
+            n = np.array([-math.cos(t), math.sin(t), 0])
+            P.append(np.array([-W / 2 + 0.002, T / 2 + 0.001, z]) + n * np.array([0.010 + rib, T / 2 + 0.0008 + rib, 0]))
+            N.append(n)
+    for i in range(len(a) - 1):
+        for j in range(nz):
+            q = i * (nz + 1) + j
+            F += [(q, q + 1, q + nz + 2), (q, q + nz + 2, q + nz + 1)]
+    P, N, F = np.array(P), np.array(N), np.array(F)
+    if np.dot(np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]), N[F[0][0]]) < 0:
+        F = F[:, [0, 2, 1]]
+    b.add(P, N, leather(P), F, P[:, [2, 1]] * 6, "Leather")
+    # Ruot giay: nhieu tap mong lech nhau mot chut
+    for k in range(9):
+        y = 0.0052 + 0.00245 * k
+        b.box((0.001 + rng.uniform(-0.0016, 0.0016), y + 0.0011, rng.uniform(-0.001, 0.001)), (W - 0.012 + rng.uniform(-0.002, 0.002), 0.00215, H - 0.012 + rng.uniform(-0.002, 0.002)),
+              flat_color(rng, (226, 208, 172), spread=0.06), mat="Paper")
+    # Day da buoc ngang, but chi gai ben canh
+    for x0, x1, y in ((-W / 2 - 0.009, W / 2 + 0.002, T + 0.0055),):
+        for z in (0.018,):
+            b.box(((x0 + x1) / 2, y, z), (x1 - x0, 0.0022, 0.007), leather, cuts=6, mat="Leather")
+            b.box((x1, T / 2 + 0.002, z), (0.0022, T + 0.008, 0.007), leather, mat="Leather")
+    log(b, rng, (0.105, 0.0042, -0.075), (0.118, 0.0042, 0.085), 0.0038, 0.0038, 6, 2, (150, 96, 52), 0.0, mat="WoodOld")
+    log(b, rng, (0.118, 0.0042, 0.085), (0.1192, 0.0042, 0.100), 0.0038, 0.0007, 6, 2, (206, 176, 130), 0.0, mat="WoodOld")
     return b
 
 
@@ -895,6 +991,9 @@ def main():
     save(glass, "env_house_glass")
     save(fence(), "env_fence")
     save(gate(), "env_gate")
+    save(gate_latch(), "env_gate_latch")
+    save(stool(), "env_stool")
+    save(notebook(), "env_notebook")
     save(spruce(1, 13.0, 44, 8, 4, 3, 1.0), "env_spruce_0")
     save(spruce(2, 13.0, 30, 7, 2, 1, 1.25), "env_spruce_1")
     save(spruce(3, 13.0, 17, 6, 1, 1, 1.75), "env_spruce_2")

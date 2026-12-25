@@ -14,14 +14,14 @@ namespace Lucent
 
     /// <summary>
     /// Sinh các lá cỏ theo từng ô vuông. Không phụ thuộc Unity.
-    /// Mật độ tính theo khoảng cách tới khu vườn, nơi người chơi đi lại, chứ không theo vị trí camera.
+    /// Mật độ tính theo khoảng cách tới nơi người chơi đi lại chứ không theo vị trí camera.
     /// </summary>
     public class GrassGenerator
     {
         public struct Layer
         {
             public string name;
-            public float from, to;        // khoảng cách tới mép vườn, mét
+            public float from, to;        // khoảng cách tới nơi đi được, mét
             public float perSquareMeter, width, cell;
             public int segments;
         }
@@ -54,10 +54,15 @@ namespace Lucent
             return -2f + 0.10f * (float)Math.Sin(z * 0.9f) + 0.010f * beyondGate * beyondGate;
         }
 
-        /// <summary>Khoảng cách tới khu vườn, 0 nếu ở trong vườn.</summary>
-        public static float DistanceToGarden(float x, float z)
+        /// <summary>Khoảng cách tới nơi người chơi đi được: vườn và bãi cỏ ngoài cổng. 0 nếu ở trong đó.</summary>
+        public static float DistanceToWalkable(float x, float z)
         {
-            float dx = Math.Max(0f, Math.Abs(x) - 9f), dz = Math.Max(0f, Math.Abs(z) - 10f);
+            return Math.Min(ToBox(x, z, 9f, -10f, 10f), ToBox(x, z, 13f, 10f, 27f));
+        }
+
+        private static float ToBox(float x, float z, float halfWidth, float z0, float z1)
+        {
+            float dx = Math.Max(0f, Math.Abs(x) - halfWidth), dz = Math.Max(0f, Math.Max(z0 - z, z - z1));
             return (float)Math.Sqrt(dx * dx + dz * dz);
         }
 
@@ -65,11 +70,14 @@ namespace Lucent
         {
             vertices.Clear();
             indices.Clear();
+            // Ô nằm hẳn ngoài phạm vi của lớp này thì bỏ qua cho nhanh.
+            float half = layer.cell * 0.5f;
+            if (DistanceToWalkable(x0 + half, z0 + half) > layer.to + half * 1.42f) return;
             int count = (int)(layer.cell * layer.cell * layer.perSquareMeter);
             for (int i = 0; i < count; i++)
             {
                 float x = x0 + Range(0f, layer.cell), z = z0 + Range(0f, layer.cell);
-                float d = DistanceToGarden(x, z);
+                float d = DistanceToWalkable(x, z);
                 if (d < layer.from || d >= layer.to || IsBare(x, z)) continue;
                 AddBlade(x, PlantBed.HeightAt(x, z), z, layer.width, layer.segments, BladeHeight(x, z));
             }

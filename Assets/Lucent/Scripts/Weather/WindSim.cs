@@ -35,6 +35,13 @@ namespace Lucent
             if (holdSeconds <= 0f) PickTarget();
         }
 
+        /// <summary>Gọi liên tục để gió quay về một hướng và giữ ở đó.</summary>
+        public void TurnTo(float yaw)
+        {
+            targetYaw = yaw;
+            holdSeconds = 12f;
+        }
+
         /// <summary>Tên hướng gió thổi tới, gọi theo nơi chốn nên đúng cả khi người chơi đi lại. Mặt trời mọc ở phía đông.</summary>
         public string DirectionName()
         {

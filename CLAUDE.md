@@ -75,8 +75,16 @@ Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, ch�
 
 Mưa, gió và đo FPS của M4 chưa làm, sẽ xen vào giữa các bước của M5.
 
-Bố cục các chương mới là đề xuất, chưa chốt: vườn và hiên nhà, rừng bạch dương, con suối,
-đồi thông, trở về nhà.
+Các chương:
+1. Khu vườn (đã chốt): lần thả hạt đầu, gió về phía cổng, vài hạt đợi trước cổng rồi bay vào rừng,
+   then cổng tự bật ra. Cuốn sổ trống trên hiên, đến gần loài nào thì trang loài đó hiện ra.
+   Sau khi cổng mở, sổ tự có thêm trang vẽ một vòng tròn dở dang, không lời.
+2. Rừng bạch dương (đã chốt hướng): đi theo hạt tới một trảng cây, gặp vòng hoa linnea, loài mới đầu tiên.
+   Mọi thân cây quanh trảng nghiêng về phía vườn. Khi về, cạnh bồ công anh có một mầm linnea
+   không ai gieo. Cuối chương nghe tiếng nước ở xa.
+3. Con suối, đồi thông, trở về nhà: mới là đề xuất.
+
+Vùng rừng chưa mở được che bằng sương ở lối vào, không dùng tường vô hình giữa chỗ trống.
 
 ## 5. Quy tắc
 
@@ -96,6 +104,8 @@ Bố cục các chương mới là đề xuất, chưa chốt: vườn và hiên
   không dùng màu trơn.
 - Tránh: hoa lá đều tăm tắp, gân lá kẻ sọc song song, lá xếp tròn như sao biển,
   màu quá bão hòa, phát sáng quá mức.
+- Tranh trong sổ dựng từ chính model trong game (Tools/Blender/build_notebook.py).
+  Font chữ: Patrick Hand, giấy phép SIL OFL 1.1, bản quyền Patrick Wagesreiter.
 - Dựng theo ảnh thật. Ghi nguồn, tác giả và giấy phép của ảnh tham khảo.
 
 ### Bông hoa đã duyệt
@@ -117,7 +127,7 @@ Assets/Lucent/
   Art/        model, texture, material
   Prefabs/
   Scenes/     Garden.unity
-  Scripts/    Core, Plant, Weather, Camera, Player, Environment, Seeds, UI, Save
+  Scripts/    Core, Plant, Weather, Camera, Player, Environment, Seeds, Story, UI, Save
   Tests/
 Docs/         TIEN_DO.md, Y_TUONG_SAU.md
 SourceArt/    file .blend

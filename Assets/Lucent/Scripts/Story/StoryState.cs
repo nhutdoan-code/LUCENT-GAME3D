@@ -1,0 +1,27 @@
+using System;
+
+namespace Lucent
+{
+    /// <summary>Các trang trong sổ. Thứ tự này được lưu vào file, chỉ thêm vào cuối, không đổi chỗ.</summary>
+    public enum NotebookPage { Dandelion = 0, Birch = 1, Spruce = 2, Pine = 3, Ring = 4 }
+
+    /// <summary>Phần truyện được lưu lại.</summary>
+    [Serializable]
+    public class StoryState
+    {
+        public bool seedsWaiting; // vài hạt đang lơ lửng trước cổng
+        public bool gateOpen;
+        public bool hasNotebook;
+        public int pages;         // mỗi bit là một trang đã hiện ra
+
+        public bool HasPage(NotebookPage page) { return (pages & (1 << (int)page)) != 0; }
+
+        /// <returns>true nếu trang này vừa mới hiện ra.</returns>
+        public bool AddPage(NotebookPage page)
+        {
+            if (HasPage(page)) return false;
+            pages |= 1 << (int)page;
+            return true;
+        }
+    }
+}
