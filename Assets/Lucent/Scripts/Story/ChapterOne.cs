@@ -214,6 +214,8 @@ namespace Lucent
             {
                 string told = next.Hint();
                 if (told != null) return told;
+                // Dải sương tự gợi lúc nào nên quay lại.
+                if (!state.gladeOpen && game.player.IsAtMist && !next.IsEvening) return "Nắng còn cao, sương vẫn đặc.";
             }
             if (state.gateOpen && !state.gladeOpen && game.player.IsAtMist) return "Sương dày quá, chưa thấy lối đi tiếp. Những hạt trắng đã khuất vào trong đó.";
             return null;

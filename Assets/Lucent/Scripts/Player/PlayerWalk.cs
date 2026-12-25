@@ -4,7 +4,7 @@ namespace Lucent
 {
     /// <summary>
     /// Người chơi góc nhìn thứ nhất: ngồi ngắm cây hoặc đứng dậy đi dạo.
-    /// WASD: đi. Chuột: nhìn. E: ngồi xuống cạnh cây hoặc đứng dậy.
+    /// WASD: đi. Giữ Shift: chạy. Chuột: nhìn. E: ngồi xuống cạnh cây hoặc đứng dậy.
     /// </summary>
     [RequireComponent(typeof(FreeLookCamera))]
     public class PlayerWalk : MonoBehaviour
@@ -92,7 +92,8 @@ namespace Lucent
             }
 
             bool active = Cursor.lockState == CursorLockMode.Locked;
-            motion.Steer(dt, active ? Axis(KeyCode.W, KeyCode.S) : 0f, active ? Axis(KeyCode.D, KeyCode.A) : 0f, look.Yaw);
+            motion.Steer(dt, active ? Axis(KeyCode.W, KeyCode.S) : 0f, active ? Axis(KeyCode.D, KeyCode.A) : 0f, look.Yaw,
+                Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
 
             float oldX = x, oldZ = z;
             Map.Move(ref x, ref z, motion.VelocityX * dt, motion.VelocityZ * dt);

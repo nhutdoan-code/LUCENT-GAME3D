@@ -16,6 +16,8 @@ namespace Lucent
         private const float MistSeconds = 9f;
         private const float WalkableBelow = 0.55f; // sương loãng tới mức này thì đi vào được
         private const float ThinMist = 0.14f;
+        private const float EveningMist = 0.72f;   // chiều xuống thì sương mỏng đi thấy được từ xa
+        private const float HomeYaw = -160f;       // hướng từ trảng về vườn
 
         [Header("Do menu Lucent > M5.4 gán")]
         public MistBank entryMist;
@@ -28,7 +30,8 @@ namespace Lucent
         private GameController game;
         private ChapterOne story;
         private bool trunksAdded;
-        private float waited, looked;
+        private float waited, looked, glanced;
+        private bool windTold;
 
         private StoryState State { get { return story.State; } }
 
@@ -36,7 +39,8 @@ namespace Lucent
         {
             game = owner;
             story = chapterOne;
-            waited = looked = 0f;
+            waited = looked = glanced = 0f;
+            windTold = false;
             if (!trunksAdded)
             {
                 foreach (Vector3 t in trunks) game.player.Map.AddTrunk(t.x, t.z, t.y);
@@ -66,14 +70,29 @@ namespace Lucent
             }
             UpdateLinnea(eye);
             UpdateSprout();
+            UpdateWind(eye);
         }
+
+        // Tìm ra linnea rồi thì gió trong rừng thổi về phía vườn, cùng hướng những thân cây nghiêng.
+        private void UpdateWind(Vector3 eye)
+        {
+            if (!State.linneaFound || State.sproutSeen || eye.z < 24f) return;
+            game.Wind.TurnTo(HomeYaw);
+            if (windTold || story.IsBusy || State.hasNotebook && !State.HasPage(NotebookPage.Linnea)) return;
+            glanced += Time.unscaledDeltaTime;
+            if (glanced < 2.5f) return;
+            windTold = true;
+            story.Tell("Gió vừa đổi. Cả trảng cây cùng ngả theo một phía.");
+        }
+
+        public bool IsEvening { get { return game.day.TimeOfDay > EveningFrom && game.day.TimeOfDay < EveningTo; } }
 
         private void UpdateMist()
         {
             if (!State.gladeOpen)
             {
-                float t = game.day.TimeOfDay;
-                bool ready = t > EveningFrom && t < EveningTo && game.player.IsAtMist && story.guides.IsIdle && !story.IsBusy;
+                entryMist.FadeTo(IsEvening ? EveningMist : 1f, 12f);
+                bool ready = IsEvening && game.player.IsAtMist && story.guides.IsIdle && !story.IsBusy;
                 waited = ready ? waited + Time.unscaledDeltaTime : 0f;
                 if (waited < WaitSeconds) return;
                 State.gladeOpen = true;

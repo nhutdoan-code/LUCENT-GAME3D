@@ -53,8 +53,21 @@ def wave_at(x, z):
 def height(x, z):
     s, w = signed(x, z), wave_at(x, z)
     h = 0.035 + w * (0.03 + 0.17 * smooth(-1, 3, s))
-    region = smooth(26.5, 29.5, z) * (1 - smooth(7.5, 9.5, s))
-    return -0.25 + (h + 0.25) * region
+    y = 0.006 + (h - 0.006) * smooth(27, 30.5, z)      # nam sat mat co o cua rung roi moi cao dan
+    return -0.25 + (y + 0.25) * (1 - smooth(7.5, 9.5, s))
+
+
+def weights(x, z, depth):
+    """Ti le loi mon, reu, do sang, do che khuat. Dung chung cho nen loi mon va nen rung quanh vuon nen khong lo mep."""
+    r, t = ring(x, z), trail(x, z)
+    wob = 0.16 * np.sin(x * 2.1 + z) + 0.12 * np.sin(z * 3.3 - x * 1.4)
+    onpath = (1 - smooth(0.42, 0.95, t + wob)) * smooth(5.5, 8.0, r)
+    moss = smooth(0.42, 0.72, wave_at(x * 0.83 + 5, z * 0.83)) * 0.85
+    moss = np.maximum(moss, 1 - smooth(0.35, 1.0, np.abs(r - RING) + wob * 0.4))         # reu day duoi vong hoa
+    bare = 1 - smooth(1.55, 1.95, r + wob * 0.35)                                       # giua vong khong moc gi
+    moss = moss * (1 - bare) * (1 - onpath)
+    tone = 0.55 + 0.45 * wave_at(x * 2.7, z * 2.7 + 3) - 0.30 * bare
+    return np.stack([onpath, moss, tone, 0.95 - 0.28 * smooth(0, 6, depth)], -1) * 255
 
 
 def ground():
@@ -64,16 +77,10 @@ def ground():
     Y = height(X, Z)
     e = 0.05
     n = unit_rows(np.stack([-(height(X + e, Z) - height(X - e, Z)) / (2 * e), np.ones_like(X), -(height(X, Z + e) - height(X, Z - e)) / (2 * e)], -1).reshape(-1, 3))
-    s, r, t = signed(X, Z), ring(X, Z), trail(X, Z)
-    wob = 0.16 * np.sin(X * 2.1 + Z) + 0.12 * np.sin(Z * 3.3 - X * 1.4)
-    onpath = (1 - smooth(0.42, 0.95, t + wob)) * smooth(5.5, 8.0, r)
-    moss = smooth(0.42, 0.72, wave_at(X * 0.83 + 5, Z * 0.83)) * 0.85
-    moss = np.maximum(moss, 1 - smooth(0.35, 1.0, np.abs(r - RING) + wob * 0.4))         # reu day duoi vong hoa
-    bare = 1 - smooth(1.55, 1.95, r + wob * 0.35)                                       # giua vong khong moc gi
-    moss = moss * (1 - bare) * (1 - onpath)
-    tone = 0.55 + 0.45 * wave_at(X * 2.7, Z * 2.7 + 3) - 0.30 * bare
-    ao = 0.95 - 0.28 * smooth(0, 6, s)
-    C = np.stack([onpath, moss, tone, ao], -1).reshape(-1, 4) * 255
+    s = signed(X, Z)
+    C = weights(X, Z, s).reshape(-1, 4)
+    cover = np.clip((Z - 26.4) / 4.2, 0, 1)  # do phu: 0 la con co, 1 la nen rung hoan toan
+    UV = np.stack([cover, 0 * cover], -1).reshape(-1, 2)
     i = np.arange(X.size).reshape(X.shape)
     keep = (s < 9.6)
     keep = keep[:-1, :-1] | keep[1:, 1:]
@@ -88,7 +95,7 @@ def ground():
     P = P[used]
     if np.cross(P[f[0][1]] - P[f[0][0]], P[f[0][2]] - P[f[0][0]])[1] < 0:
         f = f[:, [0, 2, 1]]
-    b.add(P, n[used], C[used], f, P[:, [0, 2]], "ForestGround")
+    b.add(P, n[used], C[used], f, UV[used], "ForestGround")
     return b
 
 

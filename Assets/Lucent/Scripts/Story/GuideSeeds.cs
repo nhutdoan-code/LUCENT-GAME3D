@@ -27,7 +27,7 @@ namespace Lucent
         private const float LeadStart = 31.5f;
         private const float LeadEnd = 45.2f;
         private const float LeadAhead = 5.5f;   // giữ khoảng cách này với người chơi
-        private const float LeadSpeed = 1.45f;  // xấp xỉ nhịp đi bộ
+        private const float LeadSpeed = 3.3f;   // kịp cả khi người chơi chạy
         private const float SettleSeconds = 8f;
         private const float RestScale = 1.7f;
         private float leadZ, leadSpeed;

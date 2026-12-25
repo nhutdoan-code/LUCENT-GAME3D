@@ -13,7 +13,8 @@ những hạt đó để khám phá khu rừng.
 ### Đã chốt với người dùng
 - Nền tảng: PC Windows.
 - Người chơi ngồi ngắm cây (tầm mắt 0,95 m) hoặc đứng dậy đi bộ (tầm mắt 1,62 m).
-  Nhịp đi như người thật: không giật, không trơn tuột. Không chạy, không nhảy, không chiến đấu.
+  Nhịp đi như người thật: không giật, không trơn tuột. Giữ Shift để chạy bộ nhẹ (3,1 m/s).
+  Không nhảy, không chiến đấu.
 - Mở khóa vùng nào thì chỉ đi được trong vùng đó.
 - Bí ẩn của truyện là chính khu rừng, theo hướng huyền ảo. Đây chưa phải đáp án cuối:
   không giải thích trong game, để người chơi tự khám phá thêm.
@@ -96,6 +97,7 @@ Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Không nói ai viết sổ. Mỗi dòng đỏ phải có chỗ ứng nghiệm trong một chương.
 
 Vùng rừng chưa mở được che bằng sương ở lối vào, không dùng tường vô hình giữa chỗ trống.
+Hai loại nền gặp nhau phải tan dần vào nhau theo mảng loang, không để lộ đường ranh.
 
 ## 5. Quy tắc
 

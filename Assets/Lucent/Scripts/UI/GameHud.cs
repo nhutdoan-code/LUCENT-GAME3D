@@ -122,7 +122,7 @@ namespace Lucent
                     ? "Hạt đã chín, gió đang thổi " + game.Wind.DirectionName() + ". Nhấn Space để thả hạt."
                     : "Hạt đã chín. Hãy quay lại chỗ cây.";
             if (IsWalking && near) return "Nhấn E để ngồi xuống ngắm cây.";
-            if (game.player != null && !game.player.HasStoodUp) return "Nhấn E để đứng dậy. Đi bằng W A S D, nhìn bằng chuột.";
+            if (game.player != null && !game.player.HasStoodUp) return "Nhấn E để đứng dậy. Đi bằng W A S D, giữ Shift để chạy, nhìn bằng chuột.";
             return null;
         }
 

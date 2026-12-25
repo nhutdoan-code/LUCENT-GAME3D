@@ -842,7 +842,8 @@ def forest_floor():
     nrng = np.random.default_rng(3)
     b = Builder()
     na, nr = 300, 34
-    P, C = [], []
+    import build_glade as glade
+    P, C, U = [], [], []
     for i in range(na):
         a = 2 * math.pi * i / na
         e = edge_distance(a)
@@ -850,14 +851,12 @@ def forest_floor():
             d = (j / (nr - 1)) ** 1.7 * 42
             x, z = math.sin(a) * (e - 0.8 + d), math.cos(a) * (e - 0.8 + d)
             w = 0.5 + 0.25 * math.sin(x * 0.9 + 1.3 * math.sin(z * 0.6)) + 0.25 * math.sin(z * 1.1 + 1.7 * math.sin(x * 0.5))
-            k = min(1.0, d / 3.0)
-            P.append((x, -0.06 + 0.12 * k + 0.16 * w * k, z))
+            P.append((x, 0.005 + (0.06 + 0.16 * w) * float(glade.smooth(0.3, 3.2, d)), z))
             if z > 26:  # nhuong cho nen rieng cua loi mon va trang cay (build_glade.py)
-                import build_glade
-                P[-1] = (x, P[-1][1] - 0.5 * float(build_glade.smooth(26.5, 28.5, z) * (1 - build_glade.smooth(6.5, 9.0, build_glade.signed(x, z)))), z)
-            under = np.array([74, 92, 42.0]) * w + np.array([92, 72, 50.0]) * (1 - w)
-            C.append(np.append((np.array([80, 94, 46.0]) * (1 - k) + under * k) * nrng.uniform(0.85, 1.12), 235 - 70 * k))
-    P, C = np.array(P), np.array(C)
+                P[-1] = (x, P[-1][1] - 0.5 * float(glade.smooth(28.5, 31, z) * (1 - glade.smooth(5.5, 8.0, glade.signed(x, z)))), z)
+            C.append(glade.weights(x, z, min(d, float(glade.signed(x, z)) if z > 30 else d)))
+            U.append((min(1.0, d / 2.6), 0))  # do phu: tu co chuyen dan sang nen rung
+    P, C, U = np.array(P), np.array(C), np.array(U)
     f = []
     for i in range(na):
         for j in range(nr - 1):
@@ -870,7 +869,7 @@ def forest_floor():
     n = np.zeros_like(P)
     for k in range(3):
         np.add.at(n, f[:, k], g)
-    b.add(P, unit_rows(n), C, f, P[:, [0, 2]] / 0.9, "Floor")
+    b.add(P, unit_rows(n), C, f, U, "ForestGround")
     rng = random.Random(9)
     for _ in range(120):  # da tang phu reu
         a = rng.uniform(0, 6.2832)

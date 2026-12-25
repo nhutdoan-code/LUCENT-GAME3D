@@ -50,12 +50,16 @@ namespace Lucent
             if (s > 9.5f) return 0f;
             double wave = 0.5 + 0.25 * Math.Sin(x * 0.9 + 1.3 * Math.Sin(z * 0.6)) + 0.25 * Math.Sin(z * 1.1 + 1.7 * Math.Sin(x * 0.5));
             float h = 0.035f + (float)wave * (0.03f + 0.17f * Smooth(-1f, 3f, s));
-            float region = Smooth(26.5f, 29.5f, z) * (1f - Smooth(7.5f, 9.5f, s));
-            return Math.Max(0f, -0.25f + (h + 0.25f) * region);
+            // Nằm sát mặt cỏ ở cửa rừng rồi mới cao dần, để hai nền chuyển vào nhau.
+            float y = 0.006f + (h - 0.006f) * Smooth(27f, 30.5f, z);
+            return Math.Max(0f, -0.25f + (y + 0.25f) * (1f - Smooth(7.5f, 9.5f, s)));
         }
 
-        /// <summary>Vùng này có nền rừng riêng, cỏ mọc theo quy tắc riêng.</summary>
-        public static bool Covers(float x, float z) { return z > 29f && Signed(x, z) < 6f; }
+        /// <summary>0: cỏ mọc như ngoài bãi. 1: cỏ mọc theo quy tắc của rừng. Chuyển dần qua vài bước chân.</summary>
+        public static float ForestShare(float x, float z)
+        {
+            return z > 27f && Signed(x, z) < 6f ? Smooth(27f, 31f, z) : 0f;
+        }
 
         /// <summary>Tỉ lệ cỏ mọc so với bãi cỏ thường. Giữa vòng hoa không mọc gì.</summary>
         public static float GrassChance(float x, float z)

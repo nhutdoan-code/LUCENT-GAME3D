@@ -177,7 +177,7 @@ namespace Lucent
                 if (random.NextDouble() > chance) return true;
             }
 
-            if (Glade.Covers(x, z)) return random.NextDouble() > Glade.GrassChance(x, z);
+            if (random.NextDouble() < Glade.ForestShare(x, z)) return random.NextDouble() > Glade.GrassChance(x, z);
             if (IsHouse(x, z)) return true;
             // Dưới tán rừng cỏ mọc rất thưa.
             if (!ForestClearing.Contains(x, z) && random.NextDouble() > 0.05) return true;

@@ -1,5 +1,6 @@
 // Nền rừng: lá kim khô, rêu và đất lối mòn, phủ ảnh theo tọa độ thế giới.
-// Màu đỉnh không phải màu mà là tỉ lệ: đỏ là lối mòn, xanh lá là rêu, xanh dương là độ sáng tối, alpha là độ che khuất.
+// Mép tấm nền tan dần vào thảm cỏ nằm dưới, theo mảng loang chứ không theo đường thẳng.
+// uv.x là độ phủ: 0 còn là cỏ, 1 là nền rừng. Màu đỉnh không phải màu mà là tỉ lệ: đỏ là lối mòn, xanh lá là rêu, xanh dương là độ sáng tối, alpha là độ che khuất.
 Shader "Lucent/ForestGround"
 {
     Properties
@@ -16,7 +17,7 @@ Shader "Lucent/ForestGround"
 
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" }
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry+20" "RenderPipeline" = "UniversalPipeline" }
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -31,6 +32,8 @@ Shader "Lucent/ForestGround"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite On
 
             HLSLPROGRAM
             #pragma target 3.5
@@ -56,17 +59,31 @@ Shader "Lucent/ForestGround"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 half4 mix : TEXCOORD2;
-                float fogFactor : TEXCOORD3;
+                float2 fogCover : TEXCOORD3;
             };
 
-            Varyings Vert(float4 positionOS : POSITION, float3 normalOS : NORMAL, half4 color : COLOR)
+            float Hash(float2 q)
+            {
+                q = frac(q * float2(123.34, 456.21));
+                q += dot(q, q + 45.32);
+                return frac(q.x * q.y);
+            }
+
+            float Noise(float2 q)
+            {
+                float2 c = floor(q), f = frac(q);
+                f = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(Hash(c), Hash(c + float2(1, 0)), f.x), lerp(Hash(c + float2(0, 1)), Hash(c + float2(1, 1)), f.x), f.y);
+            }
+
+            Varyings Vert(float4 positionOS : POSITION, float3 normalOS : NORMAL, half4 color : COLOR, float2 uv : TEXCOORD0)
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(normalOS);
                 o.mix = color;
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                o.fogCover = float2(ComputeFogFactor(o.positionCS.z), uv.x);
                 return o;
             }
 
@@ -81,7 +98,9 @@ Shader "Lucent/ForestGround"
                 float2 slope = lerp(UnpackNormal(SAMPLE_TEXTURE2D(_LitterNormal, sampler_LitterNormal, a)).xy,
                                     float2(nb.x * 0.7986 + nb.y * 0.6018, nb.y * 0.7986 - nb.x * 0.6018), pick);
 
-                half3 moss = SAMPLE_TEXTURE2D(_MossTex, sampler_LitterTex, p / 1.25).rgb;
+                // Rêu cũng phủ hai cỡ để các đệm rêu không tròn đều nhau.
+                half3 moss = lerp(SAMPLE_TEXTURE2D(_MossTex, sampler_LitterTex, p / 1.25).rgb, SAMPLE_TEXTURE2D(_MossTex, sampler_LitterTex, b * 2.7).rgb, 0.45);
+                moss *= half3(0.66, 0.74, 0.70);
                 float2 mossSlope = UnpackNormal(SAMPLE_TEXTURE2D(_MossNormal, sampler_LitterNormal, p / 1.25)).xy;
                 half3 dirt = SAMPLE_TEXTURE2D(_DirtTex, sampler_LitterTex, p).rgb * half3(0.60, 0.55, 0.50);
                 float2 dirtSlope = UnpackNormal(SAMPLE_TEXTURE2D(_DirtNormal, sampler_LitterNormal, p)).xy;
@@ -101,8 +120,13 @@ Shader "Lucent/ForestGround"
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 color = albedo * sun.color * saturate(dot(n, sun.direction)) * sun.shadowAttenuation;
                 color += albedo * SampleSH(n) * i.mix.a;
-                color = MixFog(color, i.fogFactor);
-                return half4(color, 1);
+                color = MixFog(color, i.fogCover.x);
+
+                // Lá kim sáng nổi lên trước, chỗ tối nhường cho cỏ, nên hai nền cài vào nhau.
+                float patches = Noise(p * 1.3) * 0.5 + Noise(p * 3.7 + 5.0) * 0.3 + Noise(p * 11.0) * 0.2;
+                half cover = smoothstep(0.38, 0.62, i.fogCover.y * 1.5 - 0.25 + (patches - 0.5) * 0.9 * (1.0 - abs(i.fogCover.y * 2.0 - 1.0)) + (tone - 0.05) * 0.8);
+                cover = i.fogCover.y < 0.01 ? 0.0 : cover;
+                return half4(color, cover);
             }
             ENDHLSL
         }
