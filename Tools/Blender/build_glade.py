@@ -571,25 +571,80 @@ def along(points, step):
         yield points[k] * (1 - t) + points[k + 1] * t, (points[k + 1] - points[k]) / seg[k]
 
 
+HOOF_HALF = 0.17      # nua canh cua mot o dau chan (m)
+
+
+def hoof(variant, n=512):
+    """Mot dau mong nai sung tam in tren dat mem. Tra ve do cao (m), mau, do trong va do uot.
+
+    Hai nua mong ban rong hinh giot nuoc, mui nhon huong toi truoc, khe giua hep, phia sau la
+    hai vet mong phu. Dat bi day len thanh go quanh mep, la kim bi gat ra."""
+    rng = np.random.RandomState(40 + variant)
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    X, V = ((x + .5) / n * 2 - 1) * HOOF_HALF, (1 - (y + .5) / n * 2) * HOOF_HALF
+    noise = lambda f, k: np.roll(tile_noise(n, f, 5 + variant, k), tuple(rng.randint(0, n, 2)), (0, 1)) - .5
+    X, V = X + noise(5, 3) * .008, V + noise(6, 3) * .008
+    splay = (.05, .10, .02, .14)[variant]
+    toes, claws = np.zeros((n, n), bool), np.zeros((n, n), bool)
+    for s in (-1, 1):
+        lead = rng.uniform(-.004, .004)
+        ox, a = s * X, splay
+        q, w = (V - lead) * math.cos(a) + ox * math.sin(a), ox * math.cos(a) - (V - lead) * math.sin(a) - splay * .02
+        t = np.clip((q + .072) / .152, 0, 1)
+        outer = .006 + .057 * (1 - (1 - np.clip(t / .45, 0, 1)) ** 2.4) ** .5 * np.clip(1 - t ** 2.7, 0, 1) ** .62
+        inner = .0055 + .004 * t
+        toes |= (w > inner) & (w < outer) & (q > -.072) & (q < .080)
+        claws |= ((ox - .043) / .012) ** 2 + ((V + .118 + lead) / .016) ** 2 < 1
+    m = toes | claws
+    inside = cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 5) * (2 * HOOF_HALF / n)
+    away = cv2.distanceTransform((~m).astype(np.uint8), cv2.DIST_L2, 5) * (2 * HOOF_HALF / n)
+    wall = smooth(0, .007, inside)
+    front = .75 + .45 * smooth(-.05, .10, V)
+    crumb = np.clip(1 + noise(14, 4) * 1.5, .3, 1.8)
+    rim = smooth(-.004, .005, away) * np.exp(-(away / .014) ** 2) * front * crumb
+    edge = 1 - smooth(.80, .98, np.maximum(np.abs(x / n * 2 - 1), np.abs(y / n * 2 - 1)))
+    z = (.0115 * rim * (1 - wall) + .003 * (1 - wall) * np.exp(-(away / .03) ** 2) * crumb + .0015 * noise(40, 3) * (1 - .6 * wall)) * edge
+    z = cv2.GaussianBlur(z.astype(np.float32), (0, 0), 1.6)
+    # Che khuat: day dau chan toi hon khi vach dat cao hon vung quanh no.
+    deep = np.clip((cv2.GaussianBlur(z, (0, 0), 14) - z) / .006, 0, 1)
+    soil = np.array([98, 73, 51], np.float32) / 255
+    mud = np.array([44, 31, 22], np.float32) / 255
+    grain = (.78 + .9 * (noise(50, 3) + .5) * .5 + .5 * noise(9, 4))[..., None]
+    col = soil * grain * (1 - .15 * rim[..., None])
+    col = col * (1 - wall[..., None]) + mud * (.8 + .5 * (noise(22, 4) + .5))[..., None] * wall[..., None]
+    col = col * (1 - .45 * (deep * wall)[..., None])
+    alpha = np.clip((.046 + .030 * noise(7, 4) + .050 * noise(30, 3) - away) / .042, 0, 1) * edge
+    return z, np.clip(col, 0, 1), np.maximum(alpha, wall * edge)
+
+
 def tracks():
-    """Dau chan nai sung tam: mong che doi, trai phai so le, om theo mat dat."""
+    """Dau chan nai sung tam: mong che doi, trai phai so le, go dat noi that quanh mep."""
     rng = random.Random(8)
     b = Builder()
+    prints = [cv2.GaussianBlur(hoof(k)[0], (0, 0), 3) for k in range(4)]
+    m = 29
+    u, v = np.meshgrid(np.linspace(-1, 1, m), np.linspace(-1, 1, m), indexing="ij")
+    i = np.arange(m * m).reshape(m, m)
+    q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
     for k, (p, d) in enumerate(along(HOOFS, 0.78)):
         side = np.array([d[1], -d[0]]) * (0.13 if k % 2 else -0.13)
         c = p + side + np.array([rng.gauss(0, .03), rng.gauss(0, .03)])
         yaw = math.atan2(d[0], d[1]) + rng.uniform(-.12, .12) + (0.08 if k % 2 else -0.08)
-        u, v = np.meshgrid(np.linspace(-1, 1, 5), np.linspace(-1, 1, 5), indexing="ij")
-        x = c[0] + (u * math.cos(yaw) + v * math.sin(yaw)) * 0.115
-        z = c[1] + (-u * math.sin(yaw) + v * math.cos(yaw)) * 0.115
-        P = np.stack([x, height(x, z) + 0.007, z], -1).reshape(-1, 3)
-        i = np.arange(25).reshape(5, 5)
-        q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+        kind = rng.randrange(4)
+        x = c[0] + (u * math.cos(yaw) + v * math.sin(yaw)) * HOOF_HALF
+        z = c[1] + (-u * math.sin(yaw) + v * math.cos(yaw)) * HOOF_HALF
+        n = prints[kind].shape[0]
+        px, py = ((u + 1) / 2 * (n - 1)).astype(np.float32), ((1 - v) / 2 * (n - 1)).astype(np.float32)
+        lift = cv2.remap(prints[kind], px, py, cv2.INTER_LINEAR)
+        G = np.stack([x, height(x, z) + 0.005 + lift * 1.15, z], -1)
+        N = np.cross(np.gradient(G, axis=1), np.gradient(G, axis=0))
+        N = N / np.linalg.norm(N, axis=-1, keepdims=True) * np.sign(N[..., 1:2])
+        P = G.reshape(-1, 3)
         f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
         if np.cross(P[f[0][1]] - P[f[0][0]], P[f[0][2]] - P[f[0][0]])[1] < 0:
             f = f[:, [0, 2, 1]]
-        tone = rng.uniform(150, 255)
-        b.add(P, (0, 1, 0), (math.sin(yaw) * 127 + 128, math.cos(yaw) * 127 + 128, 0, tone), f, np.stack([(u + 1) / 2, (v + 1) / 2], -1).reshape(-1, 2), "Track")
+        tu, tv = ((u + 1) / 2 + kind % 2) / 2, ((v + 1) / 2 + kind // 2) / 2
+        b.add(P, N.reshape(-1, 3), (math.sin(yaw) * 127 + 128, math.cos(yaw) * 127 + 128, 0, rng.uniform(215, 255)), f, np.stack([tu, tv], -1).reshape(-1, 2), "Track")
     return b
 
 
@@ -605,28 +660,19 @@ def track_linnea():
     return b
 
 
-def track_texture(folder, n=256):
-    """Mong nai lun xuong dat am: do cao -> phap tuyen, alpha."""
-    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
-    u, v = (x + .5) / n * 2 - 1, 1 - (y + .5) / n * 2       # v huong toi truoc
-    wob = (tile_noise(n, 6, 5, 4) - .5) * .10
-    h = np.zeros((n, n), np.float32)
-    for s in (-1, 1):
-        cx = s * (0.20 - 0.10 * np.clip(v, -1, 1))          # hai mong chum dau vao nhau
-        w = 0.185 * np.sqrt(np.clip(1 - ((v - 0.03) / 0.66) ** 2, 0, 1)) * (1 - 0.35 * np.clip(v, 0, 1))
-        d = np.abs(u - cx) / np.maximum(w, 1e-3) + wob * 2.2
-        h = np.maximum(h, np.clip((1.0 - d) * 2.4, 0, 1) * (w > .02))
-        h = np.maximum(h, np.clip(1 - np.hypot((u - s * .30) / .085, (v + .80) / .075) + wob, 0, 1) * .9)
-    blur = cv2.GaussianBlur(h, (0, 0), 2.2)
-    rim = np.clip(cv2.GaussianBlur(h, (0, 0), 9) * 1.7 - h, 0, 1) * .35
-    alpha = np.clip(blur * 1.15 + rim * .8, 0, 1)
-    col = np.array([52, 38, 28], np.float32) / 255 * (0.75 + .5 * tile_noise(n, 24, 6, 3))[..., None]
-    col = col * (1 - rim[..., None]) + np.array([104, 80, 58], np.float32) / 255 * rim[..., None]
-    z = rim * .6 - blur
-    dx, dy = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) * 7, (np.roll(z, -1, 0) - np.roll(z, 1, 0)) * 7
-    nn = np.stack([-dx, dy, np.ones_like(z)], -1); nn = nn / np.linalg.norm(nn, axis=-1, keepdims=True) * .5 + .5
-    cv2.imwrite(os.path.join(folder, "T_Track.png"), (np.clip(np.dstack([col[..., ::-1], alpha]), 0, 1) * 255 + .5).astype(np.uint8))
-    cv2.imwrite(os.path.join(folder, "T_Track_N.png"), (np.clip(nn, 0, 1)[..., ::-1] * 255 + .5).astype(np.uint8))
+def track_texture(folder, n=512):
+    """Bon kieu dau mong trong mot anh 2 x 2: mau, do trong va phap tuyen dung tu do cao that."""
+    color, normal = np.zeros((2 * n, 2 * n, 4), np.float32), np.zeros((2 * n, 2 * n, 3), np.float32)
+    for k in range(4):
+        z, col, alpha = hoof(k, n)
+        step = 2 * HOOF_HALF / n
+        dx, dy = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * step), (np.roll(z, -1, 0) - np.roll(z, 1, 0)) / (2 * step)
+        nn = np.stack([-dx, dy, np.ones_like(z)], -1)
+        r, c = (1 - k // 2) * n, (k % 2) * n          # v tang len tren, hang anh tang xuong duoi
+        color[r:r + n, c:c + n] = np.dstack([col[..., ::-1], alpha])
+        normal[r:r + n, c:c + n] = (nn / np.linalg.norm(nn, axis=-1, keepdims=True) * .5 + .5)[..., ::-1]
+    cv2.imwrite(os.path.join(folder, "T_Track.png"), (np.clip(color, 0, 1) * 255 + .5).astype(np.uint8))
+    cv2.imwrite(os.path.join(folder, "T_Track_N.png"), (np.clip(normal, 0, 1) * 255 + .5).astype(np.uint8))
 
 
 # ---------------------------------------------------------------- Anh nen rung

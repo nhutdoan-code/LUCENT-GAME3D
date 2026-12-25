@@ -27,6 +27,7 @@ Material:
     m_Floats:
     - _FlowSpeed: 0.45
     - _Ripple: 0.32
+    - _Wave: 1
     m_Colors:
     - _DeepColor: {r: 0.054999977, g: 0.07499998, b: 0.059999965, a: 1}
   m_BuildTextureStacks: []

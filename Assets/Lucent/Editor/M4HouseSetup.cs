@@ -111,6 +111,7 @@ namespace Lucent.EditorTools
             if (water == null || track == null) { Debug.LogError("Lucent: thiếu shader Lucent/Water hoặc Lucent/Track"); return false; }
             Materials["Water"] = GetMaterial(water, "M_Water");
             Materials["Track"] = GetMaterial(track, "M_Track");
+            Materials["Track"].SetFloat("_Strength", 1f);
             ok &= SurfaceTextures.Assign(Materials["Track"], "T_Track");
             Materials["Glass"] = GetMaterial(glass, "M_WindowGlass");
             Materials["Plant"] = GetMaterial(plant, "M_MeadowDandelion");
