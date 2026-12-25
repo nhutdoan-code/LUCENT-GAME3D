@@ -24,6 +24,7 @@ namespace Lucent
         private readonly List<Vector2> detailCenters = new List<Vector2>();
         // Cỏ trong vườn ở xa chỉ vẽ một nửa số lá: lá lúc đó nhỏ hơn một điểm ảnh, nền đã có ảnh thảm cỏ.
         private const float HalfDistance = 15f;
+        private const float GladeGrassDistance = 26f;
         private readonly List<MeshRenderer> thinned = new List<MeshRenderer>();
         private readonly List<Vector2> thinnedCenters = new List<Vector2>();
         private readonly List<bool> isHalf = new List<bool>();
@@ -43,7 +44,7 @@ namespace Lucent
             detailMaterial = new Material(grassMaterial);
             detailMaterial.SetFloat(FadeStartId, FadeStart);
             detailMaterial.SetFloat(FadeEndId, FadeEnd);
-            BuildLayer(generator, GrassGenerator.Detail, 30f, detailMaterial);
+            BuildLayer(generator, GrassGenerator.Detail, 60f, detailMaterial);
         }
 
         private void BuildLayer(GrassGenerator generator, GrassGenerator.Layer layer, float extent, Material material)
@@ -83,7 +84,14 @@ namespace Lucent
             for (int i = 0; i < thinned.Count; i++)
             {
                 float dx = thinnedCenters[i].x - eye.x, dz = thinnedCenters[i].y - eye.z;
-                bool half = dx * dx + dz * dz > HalfDistance * HalfDistance;
+                float away = dx * dx + dz * dz;
+                // Cỏ trong trảng đứng từ vườn không nhìn thấy, khỏi vẽ.
+                if (thinnedCenters[i].y > 30f)
+                {
+                    bool visible = away < GladeGrassDistance * GladeGrassDistance;
+                    if (thinned[i].enabled != visible) thinned[i].enabled = visible;
+                }
+                bool half = away > HalfDistance * HalfDistance;
                 if (isHalf[i] == half) continue;
                 isHalf[i] = half;
                 // Lưới có hai phần; chỉ gán một vật liệu thì Unity chỉ vẽ phần đầu.

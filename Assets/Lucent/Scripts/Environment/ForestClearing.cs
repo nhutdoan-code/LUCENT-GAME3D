@@ -4,7 +4,7 @@ namespace Lucent
 {
     /// <summary>
     /// Khoảng trống giữa rừng: vườn, bãi cỏ phía trước và lối đi.
-    /// Phải khớp với in_clearing trong Tools/Blender/build_environment.py.
+    /// Khớp với in_clearing trong Tools/Blender/build_environment.py, trừ lối mòn từ z = 30 trở đi: chỗ đó thuộc Glade.
     /// </summary>
     public static class ForestClearing
     {
@@ -14,7 +14,7 @@ namespace Lucent
             if (Math.Abs(x) < side && z > -19.5f && z < 13f) return true;
             double dx = x / (15.5 + 1.6 * Math.Sin(z * 0.5)), dz = (z - 13) / (17.0 + 2.0 * Math.Sin(x * 0.45));
             if (z >= 13f && dx * dx + dz * dz < 1) return true;
-            return z > 0f && z < 52f && Math.Abs(x - GrassGenerator.PathCenter(z)) < 2.6f;
+            return z > 0f && z < 30f && Math.Abs(x - GrassGenerator.PathCenter(z)) < 2.6f;
         }
 
         /// <summary>Chỗ hạt bồ công anh có thể mọc: trên cỏ, tránh nhà, lối đi, ụ đất và chỗ người chơi.</summary>

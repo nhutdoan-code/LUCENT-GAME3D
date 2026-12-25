@@ -82,7 +82,11 @@ Các chương:
 2. Rừng bạch dương (đã chốt hướng): đi theo hạt tới một trảng cây, gặp vòng hoa linnea, loài mới đầu tiên.
    Mọi thân cây quanh trảng nghiêng về phía vườn. Khi về, cạnh bồ công anh có một mầm linnea
    không ai gieo. Cuối chương nghe tiếng nước ở xa.
-3. Con suối, đồi thông, trở về nhà: mới là đề xuất.
+   Sương đầu lối mòn chỉ loãng từ chiều muộn tới gần sáng, ứng với dòng đỏ "Thơm nhất khi chiều xuống".
+   Chín hạt dẫn đường rồi nằm xuống giữa vòng hoa, ứng với dòng "Vẫn thiếu chín hạt".
+   Hình dáng lối mòn và trảng nằm ở Glade.cs, phải khớp với build_glade.py.
+3. Con suối, đồi thông, trở về nhà: mới là đề xuất. Dòng đỏ trang linnea đã hẹn trước:
+   "Có tiếng nước. Đến gần thì lại xa hơn."
 
 Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Manh mối lấy từ đặc điểm thật của cây: ưa nắng hay ưa bóng, đất khô hay ẩm, mọc gần nhà hay gần nước,

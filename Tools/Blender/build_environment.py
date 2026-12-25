@@ -829,6 +829,14 @@ def place_trees():
     return out
 
 
+def on_trail(x, z, margin):
+    """Cho nay thuoc loi mon hoac trang cay cua chuong 2, khong dat da hay bui vao."""
+    if z < 26:
+        return False
+    import build_glade
+    return float(build_glade.signed(x, z)) < margin
+
+
 def forest_floor():
     """Nen rung: reu, la kim, go ghe, bat dau tu mep khoang trong."""
     nrng = np.random.default_rng(3)
@@ -844,6 +852,9 @@ def forest_floor():
             w = 0.5 + 0.25 * math.sin(x * 0.9 + 1.3 * math.sin(z * 0.6)) + 0.25 * math.sin(z * 1.1 + 1.7 * math.sin(x * 0.5))
             k = min(1.0, d / 3.0)
             P.append((x, -0.06 + 0.12 * k + 0.16 * w * k, z))
+            if z > 26:  # nhuong cho nen rieng cua loi mon va trang cay (build_glade.py)
+                import build_glade
+                P[-1] = (x, P[-1][1] - 0.5 * float(build_glade.smooth(26.5, 28.5, z) * (1 - build_glade.smooth(6.5, 9.0, build_glade.signed(x, z)))), z)
             under = np.array([74, 92, 42.0]) * w + np.array([92, 72, 50.0]) * (1 - w)
             C.append(np.append((np.array([80, 94, 46.0]) * (1 - k) + under * k) * nrng.uniform(0.85, 1.12), 235 - 70 * k))
     P, C = np.array(P), np.array(C)
@@ -865,17 +876,18 @@ def forest_floor():
         a = rng.uniform(0, 6.2832)
         r = edge_distance(a) + rng.uniform(-0.6, 9)
         s = rng.uniform(0.18, 0.75) * (1.3 if rng.random() < 0.2 else 0.8)
-        boulder(b, rng, (math.sin(a) * r, s * 0.18, math.cos(a) * r), (s, s * rng.uniform(0.5, 0.8), s * rng.uniform(0.7, 1.0)), 3 if r < 22 else 2, moss=0.85)
+        boulder(Builder() if on_trail(math.sin(a) * r, math.cos(a) * r, 1.0 + s) else b, rng, (math.sin(a) * r, s * 0.18, math.cos(a) * r), (s, s * rng.uniform(0.5, 0.8), s * rng.uniform(0.7, 1.0)), 3 if r < 22 else 2, moss=0.85)
     return b
 
 
 def undergrowth():
     """Duong xi va bui viet quat o mep rung."""
     rng = random.Random(13)
-    b = Builder()
+    whole = Builder()
     for _ in range(560):
         a = rng.uniform(0, 6.2832)
         r = edge_distance(a) + rng.uniform(-0.8, 1.2) + 8 * rng.random() ** 2
+        b = Builder() if on_trail(math.sin(a) * r, math.cos(a) * r, 0.6) else whole
         c = np.array([math.sin(a) * r, 0.02, math.cos(a) * r])
         if rng.random() < 0.55:  # duong xi
             n, h = rng.randint(7, 11), rng.uniform(0.45, 0.85)
@@ -898,7 +910,7 @@ def undergrowth():
                 d = unit_rows(out * rng.uniform(0.1, 0.9) + UP)
                 strip(b, "birch", [base, base + d * h * rng.uniform(0.8, 1.3)], h * 0.85,
                       unit_rows(np.cross(d, [rng.gauss(0, 1), 0.2, rng.gauss(0, 1)])), unit_rows(d + out * 0.3), tone, 235)
-    return b
+    return whole
 
 
 # ---------------------------------------------------------------- Rung tren doi xa
@@ -1013,7 +1025,7 @@ def main():
     save(undergrowth(), "env_undergrowth")
     save(far_forest(), "env_far_forest")
     save(meadow_dandelion(), "meadow_dandelion")
-    trees = place_trees()
+    trees = place_trees()  # build_glade.py se ghi lai danh sach nay, them rung quanh trang
     with open(os.path.join(out, "env_trees.txt"), "w") as f:
         for kind, lod, x, z, s, yaw in trees:
             f.write("env_%s_%d %.2f %.2f %.3f %.1f\n" % (KINDS[kind], lod, x, z, s, yaw))

@@ -57,10 +57,11 @@ namespace Lucent
             return -2f + 0.10f * (float)Math.Sin(z * 0.9f) + 0.010f * beyondGate * beyondGate;
         }
 
-        /// <summary>Khoảng cách tới nơi người chơi đi được: vườn và bãi cỏ ngoài cổng. 0 nếu ở trong đó.</summary>
+        /// <summary>Khoảng cách tới nơi người chơi đi được: vườn, bãi cỏ ngoài cổng, lối mòn và trảng cây. 0 nếu ở trong đó.</summary>
         public static float DistanceToWalkable(float x, float z)
         {
-            return Math.Min(ToBox(x, z, 9f, -10f, 10f), ToBox(x, z, 13f, 10f, 27f));
+            float near = Math.Min(ToBox(x, z, 9f, -10f, 10f), ToBox(x, z, 13f, 10f, 27f));
+            return near <= 0f ? 0f : Math.Min(near, Math.Max(0f, Glade.Signed(x, z)));
         }
 
         private static float ToBox(float x, float z, float halfWidth, float z0, float z1)
@@ -111,11 +112,13 @@ namespace Lucent
                 float px = x + (float)Math.Sin(yaw) * spread * outward, pz = z + (float)Math.Cos(yaw) * spread * outward;
                 float tone = Range(0.80f, 1.22f);
                 float dry = random.NextDouble() < 0.05 ? 1f : 0f;
-                AddBlade(px, PlantBed.HeightAt(px, pz), pz, yaw, width * Range(0.65f, 1.3f), segments,
+                AddBlade(px, GroundAt(px, pz), pz, yaw, width * Range(0.65f, 1.3f), segments,
                     height * Range(0.55f, 1.2f), 1.45f - 0.75f * outward * Range(0.5f, 1.2f), Range(0.25f, 1.25f),
                     Mix(r * tone, 166f, dry), Mix(g * tone, 148f, dry), Mix(b * tone, 98f, dry));
             }
         }
+
+        private static float GroundAt(float x, float z) { return PlantBed.HeightAt(x, z) + Glade.HeightAt(x, z); }
 
         private static float Mix(float a, float b, float t) { return a + (b - a) * t; }
 
@@ -130,7 +133,7 @@ namespace Lucent
                 if (patch < 0.66f || random.NextDouble() > (patch - 0.62f) * 4.5f) continue;
                 if (DistanceToWalkable(x, z) > 0.8f || PlantBed.GrassAmount(x, z) < 1f || IsBare(x, z)) continue;
 
-                float y = PlantBed.HeightAt(x, z) + Range(0.012f, 0.030f);
+                float y = GroundAt(x, z) + Range(0.012f, 0.030f);
                 float size = Range(0.0065f, 0.0125f), turn = Range(0f, 6.2832f), tone = Range(0.82f, 1.15f);
                 byte r = ToByte(66f * tone), g = ToByte(98f * tone), b = ToByte(46f * tone);
                 byte lr = ToByte(88f * tone), lg = ToByte(118f * tone), lb = ToByte(66f * tone);
@@ -174,6 +177,7 @@ namespace Lucent
                 if (random.NextDouble() > chance) return true;
             }
 
+            if (Glade.Covers(x, z)) return random.NextDouble() > Glade.GrassChance(x, z);
             if (IsHouse(x, z)) return true;
             // Dưới tán rừng cỏ mọc rất thưa.
             if (!ForestClearing.Contains(x, z) && random.NextDouble() > 0.05) return true;

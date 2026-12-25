@@ -1,9 +1,10 @@
 using System;
+using System.Collections.Generic;
 
 namespace Lucent
 {
     /// <summary>Các vùng trong game. Vùng nào mở khóa thì người chơi mới đi vào được.</summary>
-    public enum WalkArea { Garden = 0, Meadow = 1 }
+    public enum WalkArea { Garden = 0, Meadow = 1, Glade = 2 }
 
     /// <summary>
     /// Bản đồ đi bộ: chỗ nào đứng được, cao bao nhiêu. Không phụ thuộc Unity nên kiểm thử riêng được.
@@ -53,6 +54,7 @@ namespace Lucent
             new[] { -10.0f, 23.0f, 0.24f }
         };
 
+        private readonly List<float[]> trunks = new List<float[]>();
         private readonly bool[] unlocked = new bool[Enum.GetValues(typeof(WalkArea)).Length];
 
         public WalkMap() { Unlock(WalkArea.Garden); }
@@ -66,13 +68,21 @@ namespace Lucent
             bool inside = false;
             foreach (Zone zone in Zones) inside |= unlocked[(int)zone.area] && zone.Contains(x, z);
             inside |= unlocked[(int)WalkArea.Meadow] && InMeadow(x, z);
-            if (!inside) return false;
-            foreach (float[] o in Obstacles)
+            inside |= unlocked[(int)WalkArea.Glade] && Glade.CanWalk(x, z);
+            return inside && !Hits(Obstacles, x, z) && !Hits(trunks, x, z);
+        }
+
+        /// <summary>Thêm gốc cây trong rừng làm vật cản.</summary>
+        public void AddTrunk(float x, float z, float radius) { trunks.Add(new[] { x, z, radius }); }
+
+        private static bool Hits(IEnumerable<float[]> obstacles, float x, float z)
+        {
+            foreach (float[] o in obstacles)
             {
                 float dx = x - o[0], dz = z - o[1], r = o[2] + BodyRadius - 0.001f;
-                if (dx * dx + dz * dz < r * r) return false;
+                if (dx * dx + dz * dz < r * r) return true;
             }
-            return true;
+            return false;
         }
 
         /// <summary>Di chuyển và trượt dọc theo rào, tường, gốc cây thay vì đứng khựng lại.</summary>
@@ -84,7 +94,8 @@ namespace Lucent
             for (int i = 0; i < steps; i++)
             {
                 float nx = x + dx, nz = z + dz;
-                PushOut(ref nx, ref nz);
+                PushOut(Obstacles, ref nx, ref nz);
+                PushOut(trunks, ref nx, ref nz);
                 if (CanStand(nx, nz)) { x = nx; z = nz; }
                 else if (CanStand(x + dx, z)) x += dx;
                 else if (CanStand(x, z + dz)) z += dz;
@@ -98,7 +109,7 @@ namespace Lucent
             if (z < -7.38f && z > -9.5f && x > -5.7f && x < 1.7f) return DeckHeight;
             if (Math.Abs(x + 2f) < 0.80f && z < -6.53f && z >= -7.38f)
                 return z < -7.10f ? 0.46f : z < -6.82f ? 0.31f : 0.16f;
-            return PlantBed.HeightAt(x, z);
+            return PlantBed.HeightAt(x, z) + Glade.HeightAt(x, z);
         }
 
         // Bãi cỏ ngoài cổng, tới sát mép rừng. Phía cuối lối mòn là sương.
@@ -121,9 +132,12 @@ namespace Lucent
         /// <summary>Đang đứng sát cổng rừng còn khóa.</summary>
         public static bool IsAtGate(float x, float z) { return z > 8.7f && z < 10f && Math.Abs(x + 2f) < 1.3f; }
 
-        private static void PushOut(ref float x, ref float z)
+        /// <summary>Cuối trảng, nơi lối mòn còn đi tiếp vào sương.</summary>
+        public static bool IsAtGladeEnd(float x, float z) { return z > Glade.WalkEnd - 2.5f && Glade.TrailDistance(x, z) < 2.5f; }
+
+        private static void PushOut(IEnumerable<float[]> obstacles, ref float x, ref float z)
         {
-            foreach (float[] o in Obstacles)
+            foreach (float[] o in obstacles)
             {
                 float dx = x - o[0], dz = z - o[1], r = o[2] + BodyRadius;
                 float d = (float)Math.Sqrt(dx * dx + dz * dz);

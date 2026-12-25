@@ -33,6 +33,8 @@ namespace Lucent
         public GameObject bookOnStool;
         public NotebookView notebook;
         public SpeciesSpot[] spots;
+        [Header("Do menu Lucent > M5.4 gán")]
+        public ChapterTwo next;
 
         private GameController game;
         private StoryState state = new StoryState();
@@ -58,7 +60,11 @@ namespace Lucent
             notebook.Close();
             guides.Hide();
             if (state.seedsWaiting) guides.AppearWaiting(game.plantView.realSeedMesh, game.plantView.realSeedMaterial);
+            if (next != null) next.Restore(game, this);
         }
+
+        /// <summary>Đang có dòng chữ của truyện trên màn hình, hoặc đang đọc sổ.</summary>
+        public bool IsBusy { get { return notebook.IsOpen || Time.unscaledTime < quietUntil; } }
 
         public void OnSeedsReleased(Vector3 head)
         {
@@ -128,7 +134,7 @@ namespace Lucent
             }
 
             if (Input.GetKeyDown(KeyCode.N) || notebook.IsOpen && Input.GetKeyDown(KeyCode.Escape)) ToggleNotebook();
-            if (notebook.IsOpen || Time.unscaledTime < quietUntil) return;
+            if (IsBusy) return;
 
             // Trang lạ: chỉ có sau khi cổng mở, không kèm lời nào.
             if (state.gateOpen && !guides.IsWaiting && state.AddPage(NotebookPage.Ring))
@@ -145,10 +151,16 @@ namespace Lucent
             if (state.AddPage(seen)) Announce(seen, "Sổ vừa hiện thêm một trang: " + NotebookView.NameOf(seen) + ". Nhấn N để xem.");
         }
 
-        private void Announce(NotebookPage page, string text)
+        public void Announce(NotebookPage page, string text)
+        {
+            notebook.ShowNext(page);
+            Tell(text);
+        }
+
+        /// <summary>Nói một câu và giữ yên một lúc cho người chơi đọc.</summary>
+        public void Tell(string text)
         {
             quietUntil = Time.unscaledTime + 6f;
-            notebook.ShowNext(page);
             game.Say(text);
             game.SaveNow();
         }
@@ -198,7 +210,12 @@ namespace Lucent
         {
             if (IsNearBook) return "Nhấn E để cầm cuốn sổ lên.";
             if (guides.IsWaiting && noticed <= 0f) return "Vài hạt không rơi xuống. Chúng lơ lửng trước cổng rừng.";
-            if (state.gateOpen && game.player.IsAtMist) return "Sương dày quá, chưa thấy lối đi tiếp. Những hạt trắng đã khuất vào trong đó.";
+            if (next != null)
+            {
+                string told = next.Hint();
+                if (told != null) return told;
+            }
+            if (state.gateOpen && !state.gladeOpen && game.player.IsAtMist) return "Sương dày quá, chưa thấy lối đi tiếp. Những hạt trắng đã khuất vào trong đó.";
             return null;
         }
     }

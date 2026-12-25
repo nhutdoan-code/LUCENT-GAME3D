@@ -29,6 +29,8 @@ namespace Lucent
         public bool IsAtLockedGate { get { return !IsSeated && !Map.IsUnlocked(WalkArea.Meadow) && WalkMap.IsAtGate(x, z); } }
         public bool IsAtMist { get { return !IsSeated && WalkMap.IsAtMist(x, z); } }
 
+        public bool IsAtGladeEnd { get { return !IsSeated && WalkMap.IsAtGladeEnd(x, z); } }
+
         /// <summary>Đủ gần để tưới, thả hạt hoặc ngồi xuống.</summary>
         public bool IsNearPlant
         {

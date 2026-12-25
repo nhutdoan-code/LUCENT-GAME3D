@@ -8,10 +8,46 @@ namespace Lucent
     public class MistBank : MonoBehaviour
     {
         private const int Puffs = 60;
-        private const float FromZ = 28.5f;
-        private const float ToZ = 45.5f;
+        private static readonly int DensityId = Shader.PropertyToID("_Density");
+
+        [Header("Dải sương nằm dọc lối mòn, từ đâu tới đâu")]
+        public float fromZ = 28.5f;
+        public float toZ = 40f;
 
         private Mesh mesh;
+        private MeshRenderer target;
+        private MaterialPropertyBlock block;
+        private float full, amount = 1f, wanted = 1f, seconds = 1f;
+
+        /// <summary>1 là đặc như ban đầu, 0 là tan hết.</summary>
+        public float Amount { get { return amount; } }
+
+        public void SetAmount(float value)
+        {
+            amount = wanted = value;
+            Show();
+        }
+
+        public void FadeTo(float value, float duration)
+        {
+            wanted = value;
+            seconds = Mathf.Max(0.1f, duration);
+        }
+
+        private void Update()
+        {
+            if (Mathf.Approximately(amount, wanted)) return;
+            amount = Mathf.MoveTowards(amount, wanted, Time.deltaTime / seconds);
+            Show();
+        }
+
+        private void Show()
+        {
+            if (target == null) return;
+            block.SetFloat(DensityId, full * amount);
+            target.SetPropertyBlock(block);
+            target.enabled = amount > 0.01f;
+        }
 
         private void Awake()
         {
@@ -24,7 +60,7 @@ namespace Lucent
             {
                 // Xếp từ xa đến gần để các lớp trong suốt chồng đúng thứ tự khi nhìn từ vườn.
                 float t = 1f - (i + (float)random.NextDouble()) / Puffs;
-                float z = Mathf.Lerp(FromZ, ToZ, t);
+                float z = Mathf.Lerp(fromZ, toZ, t);
                 float big = (float)random.NextDouble();
                 float size = 3f + 4.5f * big;
                 float side = ((float)random.NextDouble() * 2f - 1f) * (6.5f + 3f * t);
@@ -54,6 +90,10 @@ namespace Lucent
             MeshRenderer renderer = GetComponent<MeshRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            target = renderer;
+            block = new MaterialPropertyBlock();
+            full = renderer.sharedMaterial.GetFloat(DensityId);
+            Show();
         }
 
         private void OnDestroy()

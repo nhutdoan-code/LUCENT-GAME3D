@@ -47,6 +47,8 @@ namespace Lucent.EditorTools
             complete &= Part(root, "HangRao", "env_fence", true) != null;
             complete &= Part(root, "NenRung", "env_forest_floor", false) != null;
             complete &= Part(root, "DuongXiVaBuiThap", "env_undergrowth", false) != null;
+            complete &= Part(root, "NenTrangCay", "env_glade_ground", false) != null;
+            complete &= Part(root, "CayThapTrangCay", "env_glade_plants", false) != null;
             complete &= Part(root, "RungTrenDoiXa", "env_far_forest", false) != null;
             int count = PlantForest(root);
 
@@ -98,6 +100,12 @@ namespace Lucent.EditorTools
             ok &= Surface(surface, "Paper", "T_WoodOld", 0.4f, 0.05f);
             Materials["Foliage"] = GetMaterial(foliage, "M_Foliage");
             ok &= SurfaceTextures.Assign(Materials["Foliage"], "T_Foliage");
+            Shader forest = Shader.Find("Lucent/ForestGround");
+            if (forest == null) { Debug.LogError("Lucent: thiếu shader Lucent/ForestGround"); return false; }
+            Material floor = Materials["ForestGround"] = GetMaterial(forest, "M_ForestGround");
+            ok &= SurfaceTextures.Assign(floor, "T_Litter", "_LitterTex", "_LitterNormal");
+            ok &= SurfaceTextures.Assign(floor, "T_Moss", "_MossTex", "_MossNormal");
+            ok &= SurfaceTextures.Assign(floor, "T_Path", "_DirtTex", "_DirtNormal");
             Materials["Glass"] = GetMaterial(glass, "M_WindowGlass");
             Materials["Plant"] = GetMaterial(plant, "M_MeadowDandelion");
             foreach (Material m in Materials.Values) EditorUtility.SetDirty(m);
@@ -113,54 +121,122 @@ namespace Lucent.EditorTools
             return SurfaceTextures.Assign(m, texture);
         }
 
-        // Mỗi dòng: tên model, x, z, tỉ lệ, góc xoay. Đuôi _0, _1, _2 của tên là mức chi tiết gần, vừa, xa.
+        private struct Tree
+        {
+            public string name, group;
+            public int lod;
+            public float x, z, scale, yaw, lean;
+            public string File(int level) { return name + "_" + level; }
+        }
+
+        // Mỗi dòng: tên model, x, z, tỉ lệ, góc xoay, độ nghiêng về phía vườn, cụm.
+        // Đuôi _0, _1, _2 của tên là mức chi tiết gần, vừa, xa. Cụm: V quanh vườn, T quanh trảng, C luôn giữ nguyên.
+        private static List<Tree> ReadTrees()
+        {
+            List<Tree> trees = new List<Tree>();
+            foreach (string line in File.ReadAllLines(TreeList))
+            {
+                string[] p = line.Trim().Split(' ');
+                if (p.Length < 5) continue;
+                trees.Add(new Tree
+                {
+                    name = p[0].Substring(0, p[0].Length - 2),
+                    lod = p[0][p[0].Length - 1] - '0',
+                    x = Number(p[1]), z = Number(p[2]), scale = Number(p[3]), yaw = Number(p[4]),
+                    lean = p.Length > 5 ? Number(p[5]) : 0f,
+                    group = p.Length > 6 ? p[6] : "C"
+                });
+            }
+            return trees;
+        }
+
+        private static readonly Dictionary<string, Model> TreeModels = new Dictionary<string, Model>();
+
+        private static Model TreeModel(string file)
+        {
+            Model model;
+            if (!TreeModels.TryGetValue(file, out model))
+                TreeModels[file] = model = File.Exists(Source + file + ".lmesh") ? Load(file) : null;
+            return model;
+        }
+
         private static int PlantForest(Transform root)
         {
             Transform forest = new GameObject("Rung").transform;
             forest.SetParent(root, false);
-            Dictionary<string, Model> models = new Dictionary<string, Model>();
-            Dictionary<string, Model> shadows = new Dictionary<string, Model>();
-            int count = 0;
-            foreach (string line in File.ReadAllLines(TreeList))
-            {
-                string[] p = line.Split(' ');
-                if (p.Length != 5) continue;
-                Model model;
-                if (!models.TryGetValue(p[0], out model))
-                {
-                    models[p[0]] = model = Load(p[0]);
-                    string light = p[0] + "_shadow";
-                    shadows[p[0]] = File.Exists(Source + light + ".lmesh") ? Load(light) : null;
-                }
-                if (model == null) continue;
-                Model shadow = shadows[p[0]];
+            TreeModels.Clear();
+            ForestDetail detail = forest.gameObject.AddComponent<ForestDetail>();
+            Transform always = Group(forest, "LuonVe");
+            detail.gardenNear = Group(forest, "QuanhVuon_Ky").gameObject;
+            detail.gardenFar = Group(forest, "QuanhVuon_Nhe").gameObject;
+            detail.gladeNear = Group(forest, "QuanhTrang_Ky").gameObject;
+            detail.gladeFar = Group(forest, "QuanhTrang_Nhe").gameObject;
 
-                Transform t = Place(forest, p[0], model, shadow == null && !p[0].EndsWith("_2"));
-                // Cây nhìn thấy giữ đủ chi tiết, còn bóng đổ dùng một bản nhẹ hơn nhiều.
-                if (shadow != null)
-                    Place(t, "Bong", shadow, true).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-                t.localPosition = new Vector3(Number(p[1]), 0f, Number(p[2]));
-                t.localScale = Vector3.one * Number(p[3]);
-                t.localRotation = Quaternion.Euler(0f, Number(p[4]), 0f);
+            int count = 0;
+            foreach (Tree tree in ReadTrees())
+            {
+                bool swaps = tree.lod < 2 && tree.group != "C";
+                Transform near = !swaps ? always : tree.group == "V" ? detail.gardenNear.transform : detail.gladeNear.transform;
+                if (!PlantTree(near, tree, tree.lod)) continue;
+                if (swaps) PlantTree(tree.group == "V" ? detail.gardenFar.transform : detail.gladeFar.transform, tree, 2);
                 count++;
             }
+            detail.gardenFar.SetActive(false);
+            detail.gladeFar.SetActive(false);
             return count;
+        }
+
+        private static bool PlantTree(Transform parent, Tree tree, int level)
+        {
+            Model model = TreeModel(tree.File(level));
+            if (model == null) { Debug.LogError("Lucent: thiếu cây " + tree.File(level)); return false; }
+            Model shadow = TreeModel(tree.File(level) + "_shadow");
+
+            Transform t = Place(parent, tree.File(level), model, shadow == null && level < 2);
+            // Cây nhìn thấy giữ đủ chi tiết, còn bóng đổ dùng một bản nhẹ hơn nhiều.
+            if (shadow != null)
+                Place(t, "Bong", shadow, true).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            t.localPosition = new Vector3(tree.x, 0f, tree.z);
+            t.localScale = Vector3.one * tree.scale;
+            Quaternion turn = Quaternion.Euler(0f, tree.yaw, 0f);
+            if (tree.lean > 0f)
+            {
+                // Mọi cây nghiêng về đúng một điểm: ụ bồ công anh trong vườn.
+                Vector3 home = new Vector3(PlantBed.CenterX - tree.x, 0f, PlantBed.CenterZ - tree.z).normalized;
+                turn = Quaternion.AngleAxis(tree.lean, Vector3.Cross(Vector3.up, home)) * turn;
+            }
+            t.localRotation = turn;
+            return true;
+        }
+
+        private static Transform Group(Transform parent, string name)
+        {
+            Transform t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            return t;
+        }
+
+        /// <summary>Gốc cây nằm trong hoặc sát chỗ đi được của chương 2. x, z là vị trí, y là bán kính.</summary>
+        public static Vector3[] FindTrunks()
+        {
+            List<Vector3> trunks = new List<Vector3>();
+            foreach (Tree tree in ReadTrees())
+                if (tree.z > 24f && Glade.Signed(tree.x, tree.z) < 2.2f)
+                    trunks.Add(new Vector3(tree.x, (tree.name.Contains("birch") ? 0.17f : 0.26f) * tree.scale, tree.z));
+            return trunks.ToArray();
         }
 
         /// <summary>Mỗi loài lấy các cây đứng gần chỗ người chơi đi được, để cuốn sổ nhận ra.</summary>
         public static ChapterOne.SpeciesSpot[] FindSpecies()
         {
             List<ChapterOne.SpeciesSpot> spots = new List<ChapterOne.SpeciesSpot>();
-            foreach (string line in File.ReadAllLines(TreeList))
+            foreach (Tree tree in ReadTrees())
             {
-                string[] p = line.Split(' ');
-                if (p.Length != 5) continue;
-                float x = Number(p[1]), z = Number(p[2]);
-                if (GrassGenerator.DistanceToWalkable(x, z) > 3.5f) continue;
+                if (GrassGenerator.DistanceToWalkable(tree.x, tree.z) > 3.5f) continue;
                 spots.Add(new ChapterOne.SpeciesSpot
                 {
-                    page = p[0].Contains("birch") ? NotebookPage.Birch : p[0].Contains("pine") ? NotebookPage.Pine : NotebookPage.Spruce,
-                    position = new Vector3(x, 0f, z),
+                    page = tree.name.Contains("birch") ? NotebookPage.Birch : tree.name.Contains("pine") ? NotebookPage.Pine : NotebookPage.Spruce,
+                    position = new Vector3(tree.x, 0f, tree.z),
                     radius = 4f
                 });
             }
@@ -170,9 +246,9 @@ namespace Lucent.EditorTools
         private static float Number(string text) { return float.Parse(text, CultureInfo.InvariantCulture); }
 
         /// <summary>Thêm một model lẻ, dùng chung vật liệu với nhà và rừng.</summary>
-        public static Transform AddModel(Transform root, string name, string file)
+        public static Transform AddModel(Transform root, string name, string file, bool castShadow = true)
         {
-            return PrepareMaterials() ? Part(root, name, file, true) : null;
+            return PrepareMaterials() ? Part(root, name, file, castShadow) : null;
         }
 
         private static Model Load(string file)

@@ -26,7 +26,7 @@ namespace Lucent
         }
 
         // Cùng thứ tự với NotebookPage. Loài chưa rõ thì không có tên.
-        private static readonly string[] Names = { "Bồ công anh", "Bạch dương", "Vân sam Na Uy", "Thông châu Âu", "" };
+        private static readonly string[] Names = { "Bồ công anh", "Bạch dương", "Vân sam Na Uy", "Thông châu Âu", "", "Linnea" };
 
         // Đường chấm để trống trên trang đầu.
         private static readonly NameLine[] Lines =
@@ -63,7 +63,12 @@ namespace Lucent
             pages.Clear();
             pages.Add(IndexPage);
             for (int i = 0; i < Names.Length; i++)
-                if (state.HasPage((NotebookPage)i)) pages.Add(i + 1);
+            {
+                NotebookPage page = (NotebookPage)i;
+                // Tìm ra linnea rồi thì trang chưa có tên được thay bằng chính nó, đã tô màu.
+                if (page == NotebookPage.Ring && state.HasPage(NotebookPage.Linnea)) continue;
+                if (state.HasPage(page)) pages.Add(i + 1);
+            }
             if (next.HasValue) current = pages.IndexOf(next.Value);
             next = null;
             current = Mathf.Max(0, Mathf.Min(current, pages.Count - 1));

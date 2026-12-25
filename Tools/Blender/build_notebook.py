@@ -414,7 +414,7 @@ def page_ring(found):
     y = note(p, 1120, 865, 820, "I. Nơi mọc: ưa bóng, rêu ẩm, gần bạch dương. Nắng trưa không chạm tới.", 60, indent=44)
     note(p, 1120, y + 12, 560, "II. Quả có lông dính, bám vào lông thú mà đi.", 60, indent=44)
     draw(p, 1735, 990, solid("fruit", 230, 10), color=.9 if found else 0)
-    note(r, 1130, 1255, 600, "Thơm nhất khi chiều xuống.", 62, RED)
+    note(r, 1130, 1255, 600, "Có tiếng nước. Đến gần thì lại xa hơn." if found else "Thơm nhất khi chiều xuống.", 60, RED, GRID * 1.2)
     return p, r
 
 

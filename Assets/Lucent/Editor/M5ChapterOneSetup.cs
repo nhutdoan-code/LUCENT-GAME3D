@@ -12,7 +12,7 @@ namespace Lucent.EditorTools
         private const string MistPath = "Assets/Lucent/Art/Environment/M_Mist.mat";
 
         // Trang đầu, rồi cùng thứ tự với NotebookPage.
-        private static readonly string[] Pages = { "N_index", "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring" };
+        private static readonly string[] Pages = { "N_index", "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring", "N_linnea" };
 
         [MenuItem("Lucent/M5.3 - Chương 1: cổng rừng và cuốn sổ")]
         public static void Build()
@@ -88,10 +88,17 @@ namespace Lucent.EditorTools
                 material = new Material(shader);
                 AssetDatabase.CreateAsset(material, MistPath);
             }
-            GameObject mist = Child(root, "Suong", Vector3.zero, 0f).gameObject;
-            mist.AddComponent<MistBank>();
-            mist.GetComponent<MeshRenderer>().sharedMaterial = material;
+            PlaceMist(root, "Suong", material, 28.5f, 40f);
             return true;
+        }
+
+        public static MistBank PlaceMist(Transform root, string name, Material material, float fromZ, float toZ)
+        {
+            MistBank mist = Child(root, name, Vector3.zero, 0f).gameObject.AddComponent<MistBank>();
+            mist.fromZ = fromZ;
+            mist.toZ = toZ;
+            mist.GetComponent<MeshRenderer>().sharedMaterial = material;
+            return mist;
         }
 
         private static Texture2D Picture(string name)
@@ -112,7 +119,7 @@ namespace Lucent.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        private static Transform Child(Transform root, string name, Vector3 position, float yaw)
+        public static Transform Child(Transform root, string name, Vector3 position, float yaw)
         {
             Transform t = new GameObject(name).transform;
             t.SetParent(root, false);
