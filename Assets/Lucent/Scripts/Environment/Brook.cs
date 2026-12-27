@@ -105,14 +105,14 @@ namespace Lucent
 
         // ---------------------------------------------------------------- Nước
         /// <summary>Lúc khô ráo suối vẫn có nước ngấm từ rừng ra, lít mỗi giây.</summary>
-        public const float BaseFlow = 18f;
+        public const float BaseFlow = 25f;
 
-        // Hơn ba héc-ta rừng dốc về suối; đất rừng ngấm gần hết, chỉ chừng 12% nước mưa chảy tràn ra ngay.
-        private const float Catchment = 34000f, RunoffShare = 0.12f;
+        // Gần năm héc-ta rừng dốc về suối; đất rừng ngấm gần hết, chỉ chừng 12% nước mưa chảy tràn ra ngay.
+        private const float Catchment = 47600f, RunoffShare = 0.12f;
 
         public static float StormInflow(float rain) { return RainWater.MillimetresPerHour(rain) * Catchment * RunoffShare / 3600f; }
 
-        private const float Fall = 0.0021f, Roughness = 0.042f; // độ dốc mặt nước; độ nhám lòng sỏi có cỏ (Manning)
+        private const float Fall = 0.0021f, Roughness = 0.030f; // độ dốc mặt nước; độ nhám lòng sỏi có cỏ (Manning)
         private const int Steps = 40;
         private const float Deepest = 0.20f;
         private static readonly float[] Flows = Measure();

@@ -48,6 +48,12 @@ namespace Lucent.EditorTools
             Add(parts, "DauChan", "brook_tracks", ref ok);
             brook.water = Add(root, "MatNuoc", "brook_water", ref ok);
 
+            // Gờ nước dồn trước đá và giọt bắn: nằm dưới mặt nước để cùng dâng hạ.
+            Transform pillow = brook.water == null ? null : Add(brook.water, "GoNuocQuanhDa", "brook_pillow", ref ok);
+            Transform spray = brook.water == null ? null : Add(brook.water, "GiotBan", "brook_spray", ref ok);
+            Shader sprayShader = Shader.Find("Lucent/Spray");
+            if (sprayShader == null) { Debug.LogError("Lucent: thiếu shader Lucent/Spray"); ok = false; }
+
             Material meadow = AssetDatabase.LoadAssetAtPath<Material>(Meadow);
             AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(BrookSound);
             if (meadow == null) { Debug.LogError("Lucent: thiếu " + Meadow); ok = false; }
@@ -75,6 +81,12 @@ namespace Lucent.EditorTools
                 water.SetFloat("_Wave", 1.3f);
                 ok &= FlowMap(water, "T_BrookFlow", "_FlowTex") & FlowMap(water, "T_BrookWake", "_WakeTex");
                 surface.sharedMaterial = water;
+                Material pile = Copy(water, "M_BrookPillow");
+                pile.SetFloat("_Pillow", 1f);
+                pile.renderQueue = water.renderQueue + 1; // vẽ đè lên mặt suối
+                pillow.GetComponent<MeshRenderer>().sharedMaterial = pile;
+                Material drops = Copy(new Material(sprayShader), "M_BrookSpray");
+                spray.GetComponent<MeshRenderer>().sharedMaterial = drops;
 
                 AudioSource sound = M5ChapterOneSetup.Child(root, "TiengSuoiNho", new Vector3(4f, 0f, 0f), 0f).gameObject.AddComponent<AudioSource>();
                 sound.clip = clip;

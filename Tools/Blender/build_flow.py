@@ -40,6 +40,7 @@ def bake(B, folder):
     da, ds = total / LONG, 2 * HALF / WIDE
     X = B.place(S, Z)
     ground = B.height(X, Z)
+    fields = []
     flow, wake = np.zeros((2 * WIDE, LONG, 4), np.uint8), np.zeros((2 * WIDE, LONG, 3), np.uint8)
     for n, level in enumerate(LEVELS):
         surface = B.mean_bed(Z) + level
@@ -99,6 +100,7 @@ def bake(B, folder):
         ua, us = np.where(solid, 0, ua) / mean, np.where(solid, 0, us) / mean
         print("muc", level, "luu luong lech doc suoi %.2f%%" % (100 * np.ptp(through) / through.mean()), "da nho len", len(stones))
 
+        fields.append((total, np.hypot(ua, us)))
         speed2 = ua ** 2 + us ** 2
         rise = np.clip(1 - speed2, -3, 1) * (~solid)  # Bernoulli: cho nuoc dung lai thi dang len, cho chay nhanh thi ha xuong
         fill = gaussian_filter((~solid).astype(float), 1.0) + 1e-3
@@ -119,9 +121,9 @@ def bake(B, folder):
             ua[box] += .28 * core
             us[box] += -.30 * np.sign(e) * np.exp(-((np.abs(e) - .5 * r) / (.4 * r)) ** 2) * np.exp(-((behind - 1.9) / .7) ** 2)
             # Hai vet song xien toe ra hai ben, cang xa cang mo
-            for k, gain in ((0, .85), (1, .45), (2, .25)):
-                line = np.abs(e) - (r * 1.02 + .30 * np.clip(d + along, 0, None)) - k * .045
-                rise[box] += gain * np.exp(-(line / .011) ** 2) * np.exp(-np.clip(d + along, 0, None) / (5.5 * r)) * (d > -along * 1.1)
+            for k, gain in ((0, .70), (1, .28)):
+                line = np.abs(e) - (r * 1.02 + .34 * np.clip(d + along, 0, None) ** .85 * (.5 * r + .02) ** .15) - k * .065 - .005 * np.sin(d * 17 + ca * 7)
+                rise[box] += gain * np.exp(-(line / .021) ** 2) * np.exp(-np.clip(d + along, 0, None) / (2.6 * r + .03)) * (d > -along * 1.1)
             edge = np.exp(-((np.abs(e) - grown * .95) / (.45 * r)) ** 2) * np.exp(-behind / 5.5) * (d > 0)
             swirl[box] = np.maximum(swirl[box], np.clip(.55 * calm + .9 * edge, 0, 1))
         still = solid | (depth <= 0)
@@ -136,3 +138,91 @@ def bake(B, folder):
     cv2.imwrite(os.path.join(folder, "T_BrookFlow.png"), flow[::-1][..., [2, 1, 0, 3]])
     cv2.imwrite(os.path.join(folder, "T_BrookWake.png"), wake[::-1][..., ::-1])
     print("LUCENT_FLOW_OK", flow.shape)
+    return fields
+
+
+def outline(P, tri, y, middle, angles):
+    """Vet cat cua hon da o do cao y: ban kinh theo tung huong tinh tu middle."""
+    a, b = P[tri[:, [0, 1, 2]].ravel()], P[tri[:, [1, 2, 0]].ravel()]
+    hit = (a[:, 1] - y) * (b[:, 1] - y) < 0
+    a, b = a[hit], b[hit]
+    if len(a) < 6:
+        return None
+    q = a + (b - a) * ((y - a[:, 1]) / (b[:, 1] - a[:, 1]))[:, None]
+    dx, dz = q[:, 0] - middle[0], q[:, 2] - middle[1]
+    t, r = np.arctan2(dz, dx), np.hypot(dx, dz)
+    order = np.argsort(t)
+    t, r = t[order], r[order]
+    return np.interp(angles, np.concatenate([t - 2 * np.pi, t, t + 2 * np.pi]), np.concatenate([r, r, r]))
+
+
+REACH = np.array([-.045, -.018, -.004, .004, .012, .022, .035, .052, .075, .105, .14])
+
+
+def pillows(B, fields):
+    """Go nuoc don o mat truoc moi hon da, va cac giot ban len khi nuoc dap vao.
+    Vi tri la luc kho rao; phap tuyen giu do lech sang luc nuoc lon. Mau: do so ngau nhien cua hon da, luc khoang cach toi da,
+    xanh duong va alpha: nuoc dap vao manh chung nao (toc do so voi trung binh) o hai muc nuoc."""
+    rng = np.random.default_rng(5)
+    pillow, spray = B.Builder(), B.Builder()
+    N, count = 56, 0
+    angles = (np.arange(N) + .5) / N * 2 * np.pi - np.pi
+    for P, tri in zip(B.SHAPES, B.FACES):
+        c = P.mean(0)
+        if np.ptp(P[:, 0]) < .06 or not B.TO + .6 < c[2] < B.FROM - .6:
+            continue
+        rings, hits = [], []
+        for level, (total, speed) in zip(LEVELS, fields):
+            y = float(B.mean_bed(c[2])) + level
+            low = P[np.abs(P[:, 1] - y) < .02]
+            middle = (low if len(low) > 5 else P)[:, [0, 2]].mean(0)
+            r = outline(P, tri, y, middle, angles) if P[:, 1].max() > y + .006 else None
+            if r is None:
+                rings.append(rings[0] if rings else None)
+                hits.append(np.zeros(N))
+                continue
+            x, z = middle[0] + np.cos(angles) * r, middle[1] + np.sin(angles) * r
+            # Huong nguoc dong tai day va nuoc truoc mat da sau bao nhieu, chay nhanh bao nhieu
+            k = float(B.slope(middle[1]))
+            up = np.array([k, 1]) / math.hypot(k, 1)
+            facing = np.cos(angles) * up[0] + np.sin(angles) * up[1]
+            ox, oz = x + np.cos(angles) * .04, z + np.sin(angles) * .04
+            deep = B.mean_bed(oz) + level - B.height(ox, oz)
+            half = r.mean()
+            ahead = np.array([[middle[0] + up[0] * half * g + up[1] * half * e, 0, middle[1] + up[1] * half * g - up[0] * half * e] for g in (1.6, 2.2, 3.0) for e in (-.6, 0, .6)])
+            at = np.round(to_pixel(B, total, ahead)).astype(int)
+            fast = np.sort(speed[np.clip(at[:, 1], 0, WIDE - 1), np.clip(at[:, 0], 0, LONG - 1)])[-5:].mean()
+            soft = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))
+            hits.append(fast * np.sqrt(soft(-.15, .85, facing)) * soft(.005, .045, deep))
+            rings.append((middle, r))
+        if rings[0] is None or max(h.max() for h in hits) < .15:
+            continue
+        count += 1
+        seed = rng.uniform(0, 255)
+
+        def spot(n, reach, t=angles, i=slice(None)):
+            middle, r = rings[n]
+            x, z = middle[0] + np.cos(t) * (r[i] + reach), middle[1] + np.sin(t) * (r[i] + reach)
+            return np.stack([x, np.asarray(B.mean_bed(z), float), z], -1)
+
+        loop = np.append(np.arange(N), 0)
+        A0 = np.stack([spot(0, d) for d in REACH], 0)[:, loop]
+        A1 = np.stack([spot(1, d) for d in REACH], 0)[:, loop]
+        m, n = A0.shape[:2]
+        C = np.stack([np.full((m, n), seed), np.repeat(((REACH + .045) / .185 * 255)[:, None], n, 1),
+                      np.repeat(np.clip(hits[0] / 2.5 * 255, 0, 255)[loop][None], m, 0), np.repeat(np.clip(hits[1] / 2.5 * 255, 0, 255)[loop][None], m, 0)], -1)
+        q = A0.reshape(-1, 3)
+        s = B.across(q[:, 0], q[:, 2])
+        U = np.stack([B.ways(q[:, 2]) + s * B.slope(q[:, 2]), s], -1)
+        i = np.arange(m * n).reshape(m, n)
+        f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+        pillow.add(q, (A1 - A0).reshape(-1, 3), C.reshape(-1, 4), np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]), U, "Water")
+
+        power = np.maximum(hits[0], hits[1])
+        for _ in range(int(np.clip(46 * power.max() * (.5 + rings[0][1].mean() * 6), 24, 110))):
+            i = rng.choice(N, p=power ** 2 / (power ** 2).sum())
+            a0, a1 = spot(0, .004, angles[i], i), spot(1, .004, angles[i], i)
+            col = (rng.uniform(0, 255), (angles[i] / (2 * np.pi) + .5) * 255, min(255, hits[0][i] / 2.5 * 255), min(255, hits[1][i] / 2.5 * 255))
+            spray.add(np.tile(a0, (4, 1)), np.tile(a1 - a0, (4, 1)), np.tile(col, (4, 1)), np.array([[0, 2, 1], [1, 2, 3]]), np.array([[0, 0], [1, 0], [0, 1], [1, 1]], float) + (2 * count, 0), "Water")  # uv.x giu ca so thu tu hon da
+    print("go nuoc quanh", count, "hon da")
+    return pillow, spray

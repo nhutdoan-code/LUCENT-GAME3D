@@ -119,12 +119,21 @@ Shader "Lucent/Surface"
 
                 half3 albedo = saturate(i.color.rgb * _BaseColor.rgb * detail * 4.6);
                 // Gỗ, đá ngấm nước thì sẫm lại và bóng lên.
-                half wet = Wetness(i.positionWS, n0), under = 0.0;
+                half wet = Wetness(i.positionWS, n0), under = 0.0, film = 0.0;
                 if (_InBrook > 0.5)
                 {
                     // Phần chìm và viền vừa bị nước liếm thì sẫm màu, phần khô ở trên thì nhạt.
                     float above = i.positionWS.y - BrookSurface(i.positionWS.z);
-                    wet = max(wet, 1.0 - smoothstep(0.008, 0.035, above));
+                    // Mặt đón dòng: nước trườn lên rồi chảy rút xuống thành vệt, nên ướt cao hơn và luôn loáng nước.
+                    float bend = BrookBend(i.positionWS.z), across = BrookAcross(i.positionWS.xz);
+                    float faces = saturate(dot(n0.xz, float2(bend, 1.0) / sqrt(1.0 + bend * bend)) * 1.25 + 0.10);
+                    float inWater = step(abs(across), 1.8) * smoothstep(0.01, 0.05, BrookSurface(i.positionWS.z) - BrookHeight(across, i.positionWS.z));
+                    float3 w3 = i.positionWS;
+                    float fingers = 0.75 + 0.35 * sin(w3.x * 61.0 + 2.0 * sin(w3.z * 37.0)) * sin(w3.z * 53.0 + 1.7 * sin(w3.x * 43.0));
+                    float run = BrookRunUp(_LucentFlow.x * 1.45) * faces * inWater * fingers;
+                    float now = run * BrookSurge(frac(floor(w3.x * 1.7) * 0.37 + floor(w3.z * 1.7) * 0.61), 0.0);
+                    wet = max(wet, 1.0 - smoothstep(0.008 + run * 1.9, 0.030 + run * 2.3, above));
+                    film = smoothstep(now + 0.004, now * 0.5, above) * step(0.0, above) * smoothstep(0.001, 0.004, run);
                     under = smoothstep(0.004, -0.004, above);
                 }
                 albedo *= lerp(1.0h, 0.60h, wet);
@@ -144,6 +153,14 @@ Shader "Lucent/Surface"
                 #endif
                 half3 color = light * lambert * (albedo + gloss) + albedo * SampleSH(n) * ambientAo;
                 half rim = pow(1.0 - saturate(dot(n, viewDir)), 4.0);
+                if (film > 0.0)
+                {
+                    // Màng nước mỏng phủ trên đá: nhẵn, bắt sáng trời, mép trên có viền sáng.
+                    float3 m = normalize(n0 + (n - n0) * 0.25);
+                    half shine = 0.05 + 0.95 * pow(1.0 - saturate(dot(m, viewDir)), 3.0);
+                    color = lerp(color, SampleSH(float3(0, 1, 0)) * 0.95, film * saturate(shine * 0.75 + 0.10));
+                    color += light * pow(saturate(dot(m, halfway)), 300.0) * film * 0.8;
+                }
                 color += SampleSH(reflect(-viewDir, n)) * wet * (1.0h - under) * (0.025h + 0.42h * rim) * ambientAo;
                 return half4(MixFog(clamp(color, 0.0, 6.0), i.uvFog.z), 1);
             }

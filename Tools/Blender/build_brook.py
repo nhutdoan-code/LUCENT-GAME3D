@@ -174,6 +174,7 @@ def river_stone(b, rng, at, size, level, kind, yaw, tilt, moss=0.0):
     low = (p[:, 1] - p[:, 1].min()) / max(1e-6, np.ptp(p[:, 1]))
     P = p + np.asarray(at, float)
     SHAPES.append(P)
+    FACES.append(tri)
     b.add(P, n, np.concatenate([np.clip(c, 0, 255), (120 + 135 * glade.smooth(0, .55, low))[:, None]], 1), tri, P[:, [0, 2]], "Stone")
     return float(P[:, 1].max())
 
@@ -286,7 +287,7 @@ def plants():
     return b
 
 
-LAID, ROCKS, SHAPES = [], [], []
+LAID, ROCKS, SHAPES, FACES = [], [], [], []
 
 
 def tracks():
@@ -330,7 +331,10 @@ def main():
     print("BOULDERS", ", ".join("new[] { %.2ff, %.2ff, %.2ff }" % (x, z, r * .85) for x, z, r, _ in ROCKS if r > .19))
     if len(sys.argv) > sys.argv.index("--") + 2:
         import build_flow
-        build_flow.bake(sys.modules[__name__], sys.argv[sys.argv.index("--") + 2])
+        fields = build_flow.bake(sys.modules[__name__], sys.argv[sys.argv.index("--") + 2])
+        pillow, spray = build_flow.pillows(sys.modules[__name__], fields)
+        save(pillow, "brook_pillow")
+        save(spray, "brook_spray")
     print("LUCENT_BROOK_OK")
 
 

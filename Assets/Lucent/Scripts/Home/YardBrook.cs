@@ -161,7 +161,7 @@ namespace Lucent
             Vector3 place = new Vector3(Brook.CenterX(at), 0f, at);
             float k = 1f - Mathf.Exp(-dt / 0.5f);
             sound.transform.position = sound.isPlaying ? Vector3.Lerp(sound.transform.position, place, k) : place;
-            sound.volume = Mathf.Lerp(sound.volume, Mathf.Lerp(0.16f, 0.50f, Mathf.InverseLerp(12f, 60f, flow)), k);
+            sound.volume = Mathf.Lerp(sound.volume, Mathf.Lerp(0.16f, 0.50f, Mathf.InverseLerp(17f, 84f, flow)), k);
             sound.pitch = 1.18f; // suối nhỏ nghe trong hơn suối rừng
             if (!sound.isPlaying) sound.Play();
         }

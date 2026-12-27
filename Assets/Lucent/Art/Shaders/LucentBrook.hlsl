@@ -2,6 +2,7 @@
 #ifndef LUCENT_BROOK_INCLUDED
 #define LUCENT_BROOK_INCLUDED
 
+float4 _LucentFlow;  // x: tốc độ trung bình của mặt nước (m/s), y: đồng hồ, z: suối dài bao nhiêu mét
 float4 _LucentBrook; // x: 1 khi suối đã có, y: nước sâu bao nhiêu mét, z: độ đục 0..1, w: quãng đường nước đã trôi
 
 float BrookNarrow(float z)
@@ -46,6 +47,23 @@ float BrookMud(float s, float z)
 
 // Cỏ mọc xuống bờ tới đâu: chỗ chấm nước, chỗ lùi lại để lộ sỏi. Tính theo độ sâu so với mặt sân.
 float BrookGrassLine(float s, float z) { return 0.125 + 0.045 * sin(z * 1.9 + (s < 0.0 ? 0.0 : 2.4)) + 0.02 * sin(z * 4.7); }
+
+float BrookBend(float z)
+{
+    return 0.170 * cos(z * 0.50 + 1.1) + 0.117 * cos(z * 1.17) + 0.12 * max(z - 9.0, 0.0) - 0.21 * max(-z, 0.0);
+}
+
+// Nước đập vào đá không đều tay: dâng lên, rút xuống, lâu lâu vỗ mạnh một cái. seed riêng từng hòn. Trung bình khoảng 1.
+float BrookSurge(float seed, float side)
+{
+    float t = _LucentFlow.y * 0.9 + seed * 61.0;
+    float swell = 0.5 + 0.5 * sin(t * 4.1 + 1.7 * sin(t * 1.3) + side), chop = 0.5 + 0.5 * sin(t * 9.7 + side * 3.0 + 2.0 * sin(t * 2.9));
+    float slap = pow(0.5 + 0.5 * sin(t * 1.57 + 2.0 * sin(t * 0.61 + seed * 17.0)), 6.0);
+    return 0.50 + 0.45 * swell + 0.20 * chop + 0.85 * slap * swell;
+}
+
+// Nước chạy u m/s bị chặn đứng thì dâng cao u^2 / 2g. Vẽ cao hơn thật một chút để đứng nhìn xuống vẫn thấy.
+float BrookRunUp(float u) { return u * u / 19.62 * lerp(3.4, 2.4, saturate((u - 0.35) / 0.35)); }
 
 // Nền phẳng nhường chỗ cho lòng suối khoét thật.
 void BrookCut(float2 p) { if (abs(BrookAcross(p)) < 1.80) discard; }
