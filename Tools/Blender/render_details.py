@@ -653,7 +653,7 @@ def petal_flower(m, at, face, size, rng, blue=(.36, .56, .90), bud=0):
         a = t0 + k * 1.2566
         d, n = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
         x, y = np.meshgrid(np.linspace(0, 1, 11), np.linspace(-1, 1, 9), indexing="ij")
-        half = .47 * np.sin(math.pi * np.clip(x * .80 + .05, 0, 1)) ** .75
+        half = .43 * np.clip(x * 1.5 + .22, 0, 1) * np.clip(1 - x ** 4, 0, 1) ** .5
         lift = .05 * x + .07 * np.abs(y) * half - .05 * x ** 3
         p = at + size * ((.13 + .87 * x * (1 - .05 * np.exp(-(y / .2) ** 2)))[..., None] * d + (y * half)[..., None] * n + lift[..., None] * f)
         ray = (np.exp(-(y / .16) ** 2) * np.clip(1 - x * 1.5, 0, 1))[..., None]
@@ -789,12 +789,38 @@ def forget_cutting():
     return (.04, 0, .10), 1.75, 0
 
 
+def fern_sori():
+    """Mat duoi mot la chet: thuy tron, o bao tu hinh than xep hai hang doc gan giua."""
+    m, rng = M(), random.Random(4)
+    q = np.linspace(0, 1, 30)
+    m.tube(np.stack([0 * q, 0 * q - .01, -1 + 2.0 * q], 1), .022 - .012 * q, (.60, .52, .32), 8)
+    for k in range(12):
+        z = -.92 + 1.80 * k / 11
+        l = .60 * math.sin(math.pi * (.22 + .74 * k / 11)) ** .8
+        for s in (-1, 1):
+            d = np.array([s * .97, 0, .24]); n = np.array([-.24 * s, 0, .97])
+            x, y = np.meshgrid(np.linspace(0, 1, 13), np.linspace(-1, 1, 9), indexing="ij")
+            half = .088 * np.clip((1 - x ** 5), 0, 1) ** .5 * (.86 + .14 * np.cos(x * 34))
+            p = np.array([0, 0, z]) + (l * x)[..., None] * d + (y * half)[..., None] * n + (-.02 * np.abs(y) ** 2)[..., None] * np.array([0, -1.0, 0])
+            m.grid(p, np.array([.55, .64, .36]) * (1 - .14 * np.exp(-(y / .12) ** 2))[..., None] * rng.uniform(.93, 1.06))
+            count = max(1, int(l / .115))
+            for j in range(count):
+                for w in (-1, 1):
+                    c = np.array([0, -.02, z]) + d * l * (.14 + .58 * (j + .5) / count) + n * w * .040
+                    a, t = np.meshgrid(np.linspace(0, 2 * math.pi, 17), np.linspace(0, math.pi / 2, 5))
+                    r = .030 * (1 - .42 * np.exp(-((np.cos(a - (1.5708 if w > 0 else -1.5708)) - 1) / .22) ** 2))
+                    b = np.stack([np.cos(a) * np.sin(t) * r, -np.cos(t) * .014, np.sin(a) * np.sin(t) * r], -1) + c
+                    m.grid(b, np.array([.52, .32, .18]) * rng.uniform(.85, 1.15) * (1 + .25 * np.cos(t))[..., None])
+    m.object("fern_sori")
+    return (0, 0, 0), 2.12, 0
+
+
 ITEMS = {"dandelion": (dandelion, 1500, 1500), "leaf": (leaf, 500, 1300), "seed": (seed, 700, 1100), "spruce_cone": (lambda: cone("spruce"), 600, 1200),
          "pine_cone": (lambda: cone("pine"), 900, 1000), "catkin": (catkin, 600, 1200), "linnea": (linnea, 1700, 1000), "fruit": (fruit, 700, 900), "myosotis": (myosotis, 1300, 1500),
          "clover": (clover, 1550, 1400), "clover_leaf": (clover_leaf, 1100, 1100), "bilberry": (bilberry, 1400, 1200), "berry": (berry, 900, 1000),
          "crozier": (crozier, 1000, 1200), "moss": (moss, 1700, 1400), "moss_step": (moss_step, 1200, 1200), "sedge": (sedge, 1300, 1500), "sedge_cut": (sedge_cut, 1700, 900),
          "forget_plant": (forget_plant, 1900, 2100), "forget_flower": (forget_flower, 900, 900), "forget_bud": (forget_bud, 1000, 1000), "forget_seed": (forget_seed, 1200, 900),
-         "forget_cutting": (forget_cutting, 800, 1200), "birch_leaf": (birch_leaf, 900, 1200), "winged": (winged, 900, 1000), "needles": (needles, 800, 1100)}
+         "forget_cutting": (forget_cutting, 800, 1200), "fern_sori": (fern_sori, 900, 1300), "birch_leaf": (birch_leaf, 900, 1200), "winged": (winged, 900, 1000), "needles": (needles, 800, 1100)}
 
 
 def simple(name, normal):

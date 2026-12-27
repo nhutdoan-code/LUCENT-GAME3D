@@ -6,7 +6,7 @@ namespace Lucent
     /// <summary>
     /// Cuốn sổ mở ra trên màn hình. Hình và chữ đã vẽ sẵn trong ảnh (Tools/Blender/build_notebook.py).
     /// Mỗi vùng có một trang chung: loài chưa gặp là một bóng mực, gặp rồi thì bóng tan ra thành hình có màu.
-    /// Mỗi loài có trang chính và trang ghi thêm.
+    /// Mỗi loài có một trang kiểu bảo tàng: đường nối từ chữ tới bộ phận, dấu ăn được hay có độc, nguồn ở chân trang.
     /// Dòng mực đỏ hiện chậm hơn phần còn lại: nó gợi chuyện, không chỉ đường.
     /// </summary>
     public class NotebookView : MonoBehaviour
@@ -26,7 +26,7 @@ namespace Lucent
 
         private static readonly Rect RedStrip = new Rect(1024f, 1140f, 1024f, 220f);
 
-        private enum Kind { Zone, Species, More }
+        private enum Kind { Zone, Species }
 
         private struct Sheet
         {
@@ -46,7 +46,7 @@ namespace Lucent
         public Texture2D spread;
         public Texture2D cards, guestCards, tabs;
         public Texture2D[] zoneInk, zoneRed;         // theo thứ tự trong NotebookZones
-        public Texture2D[] ink, redInk, more;  // cùng thứ tự với NotebookPage
+        public Texture2D[] ink, redInk;  // cùng thứ tự với NotebookPage
         public Font font;
 
         private readonly List<Sheet> sheets = new List<Sheet>();
@@ -98,7 +98,6 @@ namespace Lucent
                 {
                     if (!state.HasPage(card.page) || (int)card.page >= ink.Length) continue; // con vật chỉ có hình trên trang chung
                     Add(Kind.Species, (int)card.page);
-                    Add(Kind.More, (int)card.page);
                 }
                 // Trang lạ nằm cuối phần quanh nhà. Tìm ra linnea rồi thì nó được thay bằng trang có tên.
                 if (zone == NotebookZones.Home && state.HasPage(NotebookPage.Ring) && !state.HasPage(NotebookPage.Linnea))
@@ -183,16 +182,15 @@ namespace Lucent
                 DrawCards(at, k, sheet.id, seconds, page);
                 DrawRed(at, k, zoneRed[sheet.id], seconds);
             }
-            else if (sheet.kind == Kind.Species)
+            else
             {
                 GUI.DrawTexture(book, ink[sheet.id]);
                 DrawRed(at, k, redInk[sheet.id], seconds);
             }
-            else GUI.DrawTexture(book, more[sheet.id]);
             GUI.color = Color.white;
 
             string zones = NotebookZones.IsOpen(NotebookZones.Glade, state) ? "W, S: sang vùng khác      " : "";
-            GUI.Label(Place(at, k, 150f, 1286f, 900f, 64f), "A, D: lật trang      " + zones + "N: gấp sổ", footer);
+            GUI.Label(Place(at, k, 150f, 1312f, 850f, 56f), "A, D: lật trang      " + zones + "N: gấp sổ", footer);
         }
 
         // Thẻ vải thò ra trên mép sổ, thẻ của vùng đang xem kéo lên cao hơn.

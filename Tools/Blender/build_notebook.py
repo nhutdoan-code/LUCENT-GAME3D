@@ -298,79 +298,6 @@ def ground(layer, x0, x1, y, blades=26):
         stroke(layer, [(x, y + 6), (x + rng.uniform(-4, 4), y - h * .5), (x + rng.uniform(-14, 14), y - h)], np.array([.32, .35, .24]), 2, .7)
 
 
-def page_dandelion():
-    p, r = Layer(), Layer()
-    x, y, w, h = draw(p, 100, 205, solid("dandelion", 1000))
-    label(p, "cầu hạt", (720, 250), (x + w * .60, y + h * .055))
-    label(p, "hoa khép, đang kết hạt", (118, 275), (x + w * .385, y + h * .275))
-    label(p, "lá răng cưa", (770, 560), (x + w * .83, y + h * .475))
-    label(p, "rễ cọc", (720, 1070), (x + w * .575, y + h * .82))
-    stroke(p, [(130, y + h * .645), (360, y + h * .655), (430, y + h * .648)], INK, 2, .5)
-    stroke(p, [(650, y + h * .648), (800, y + h * .655), (950, y + h * .647)], INK, 2, .5)
-    heading(p, 1505, 205, "Bồ công anh")
-    ink_text(p, 1310, 315, "Taraxacum officinale", 52, INK, .75)
-    y = note(p, 1120, 410, 820, "I. Nơi mọc: chỗ nhiều nắng, đất gần nhà, ven lối đi. Đất nén chặt vẫn sống.", 60, indent=44)
-    y = note(p, 1120, y + 16, 820, "II. Tưởng là một bông, thật ra là cả trăm hoa nhỏ chen nhau trên một đế.", 60, indent=44)
-    note(p, 1120, y + 16, 500, "III. Hạt mang chùm lông. Gió đưa đi xa, gặp đất trống thì nảy mầm.", 60, indent=44)
-    draw(p, 1660, 770, solid("seed", 400, 11))
-    label(p, "hạt, phóng to", (1420, 1010), (1800, 1060), 46)
-    note(r, 1130, 1235, 560, "Đếm lại hai lần. Vẫn thiếu chín hạt.", 60, RED, GRID * 1.3)
-    return p, r
-
-
-def page_birch():
-    p, r = Layer(), Layer()
-    ground(p, 170, 760, 1192)
-    x, y, w, h = draw(p, 200, 150, tree("birch", 1040), pitch=5.0)
-    label(p, "tán rủ, thưa", (690, 330), (x + w * .80, y + h * .32))
-    label(p, "vỏ trắng, bong", (690, 1010), (x + w * .56, y + h * .90))
-    ink_text(p, 690, 1062, "như giấy", 48)
-    heading(p, 1505, 205, "Bạch dương")
-    ink_text(p, 1355, 315, "Betula pendula", 52, INK, .75)
-    y = note(p, 1120, 410, 820, "I. Nơi mọc: ưa sáng, đất hơi ẩm. Rừng có chỗ trống thì đến trước các loài khác.", 60, indent=44)
-    draw(p, 1100, 700, branch("birch", 470, 24))
-    draw(p, 1500, 735, solid("catkin", 400, -4))
-    label(p, "đuôi sóc", (1700, 800), (1640, 850))
-    note(p, 1690, 890, 260, "II. Hạt rất nhỏ, có cánh mỏng.", 56, leading=GRID * 1.35)
-    note(r, 1130, 1225, 800, "Có một đám không mọc thẳng. Tất cả ngả về cùng một phía.", 60, RED, GRID * 1.3)
-    return p, r
-
-
-def page_spruce():
-    p, r = Layer(), Layer()
-    ground(p, 150, 800, 1192)
-    x, y, w, h = draw(p, 210, 140, tree("spruce", 1050), pitch=5.0, tone_shift=-.08)
-    label(p, "cành thấp rủ", (690, 900), (x + w * .86, y + h * .80))
-    ink_text(p, 690, 952, "sát đất", 48)
-    label(p, "ngọn nhọn", (640, 230), (x + w * .53, y + h * .05))
-    heading(p, 1505, 205, "Vân sam Na Uy", 72)
-    ink_text(p, 1400, 315, "Picea abies", 52, INK, .75)
-    note(p, 1120, 410, 820, "I. Nơi mọc: chịu bóng, ưa đất mát và ẩm. Quanh gốc rêu lên dày.", 60, indent=44)
-    draw(p, 1110, 650, branch("spruce", 500, 16), detail=.8, tone_shift=-.10)
-    x, y, w, h = draw(p, 1560, 680, solid("spruce_cone", 470, -5))
-    label(p, "quả nón", (1770, 780), (x + w * .72, y + h * .30))
-    note(p, 1770, 860, 190, "treo chúc xuống, dài gần bằng bàn tay", 50, leading=GRID * 1.2)
-    note(r, 1130, 1235, 800, "Dưới gốc già, chỗ rêu dày, có thứ gì bò sát đất.", 60, RED, GRID * 1.3)
-    return p, r
-
-
-def page_pine():
-    p, r = Layer(), Layer()
-    ground(p, 170, 780, 1192)
-    x, y, w, h = draw(p, 190, 140, tree("pine", 1050), pitch=5.0)
-    label(p, "vỏ cam", (690, 640), (x + w * .56, y + h * .47))
-    label(p, "vỏ nâu, nứt sâu", (680, 1000), (x + w * .56, y + h * .86))
-    heading(p, 1505, 205, "Thông châu Âu", 70)
-    ink_text(p, 1360, 315, "Pinus sylvestris", 52, INK, .75)
-    note(p, 1120, 410, 820, "I. Nơi mọc: đất cát, khô, đồi cao nhiều nắng. Rễ cọc đâm sâu tìm nước.", 60, indent=44)
-    draw(p, 1100, 640, branch("pine", 500, 10), detail=.8)
-    x, y, w, h = draw(p, 1600, 640, solid("pine_cone", 330, 6))
-    label(p, "quả nón", (1730, 1030), (x + w * .55, y + h * .92))
-    note(p, 1560, 1095, 390, "Lá kim mọc từng đôi.", 56)
-    note(r, 1130, 1235, 800, "Đêm lặng gió, đứng dưới cây cao nhất thì nghe thấy nước.", 60, RED, GRID * 1.3)
-    return p, r
-
-
 def page_ring(found):
     """Loai chua biet: chi co net muc. Khi nguoi choi tim ra thi moi co mau va ten."""
     p, r = Layer(), Layer()
@@ -413,98 +340,6 @@ def ripples(layer, x0, x1, y, rows=5):
             x += l + rng.uniform(25, 90)
 
 
-def page_forget_me_not():
-    p, r = Layer(), Layer()
-    x, y, w, h = draw(p, 150, 150, solid("myosotis", 960), pitch=5.4)
-    ripples(p, 130, 780, 1105)
-    label(p, "nụ", (740, 400), (x + w * .955, y + h * .145))
-    label(p, "mắt vàng", (700, 250), (x + w * .80, y + h * .075))
-    label(p, "chân ngập nước", (640, 1060), (x + w * .47, y + h * .965))
-    heading(p, 1505, 205, "Lưu ly nước")
-    ink_text(p, 1310, 315, "Myosotis scorpioides", 52, INK, .75)
-    yy = note(p, 1120, 410, 820, "I. Nơi mọc: sát mép nước, chân lúc nào cũng ướt. Nửa nắng nửa bóng.", 60, indent=44)
-    yy = note(p, 1120, yy + 16, 820, "II. Chùm hoa cuộn lại như đuôi bọ cạp, nở tới đâu duỗi ra tới đó.", 60, indent=44)
-    note(p, 1120, yy + 16, 820, "III. Hạt rơi xuống suối thì nổi, trôi theo dòng mà đi.", 60, indent=44)
-    ripples(p, 1130, 1900, 1010, 4)
-    for k in range(4):   # hat nho den bong, troi xuoi
-        cx, cy = 1260 + 150 * k + rng.uniform(-20, 20), 985 + rng.uniform(-6, 6)
-        m = np.zeros((H, W), np.uint8)
-        cv2.ellipse(m, (int(cx), int(cy)), (15, 9), rng.uniform(-20, 20), 0, 360, 255, -1, cv2.LINE_AA)
-        p.over(INK, m.astype(np.float32) / 255 * .85)
-    stroke(p, [(1290, 940), (1460, 932), (1640, 940)], INK, 2, .7)
-    stroke(p, [(1612, 922), (1642, 940), (1610, 956)], INK, 2, .7)
-    note(r, 1130, 1215, 800, "Hạt này trôi xuôi. Có thứ khác thì không.", 60, RED)
-    return p, r
-
-
-def page_species(item, title, latin, notes, red, labels=(), at=(120, 190), title_size=76, base=None):
-    """Khung chung cho cac loai them sau: ben trai la ca cay, ben phai la ten va ba doan ghi chep."""
-    p, r = Layer(), Layer()
-    if base == "ground":
-        ground(p, 150, 850, 1180)
-    x, y, w, h = draw(p, at[0], at[1], item, pitch=5.4)
-    if base == "water":
-        ripples(p, 130, 860, 1120)
-    for text, tx, ty, u, v in labels:
-        label(p, text, (tx, ty), (x + w * u, y + h * v))
-    heading(p, 1505, 205, title, title_size)
-    ink_text(p, 1505 - font(HAND, 52).getlength(latin) * .53, 315, latin, 52, INK, .75)
-    yy = 410
-    for k, text in enumerate(notes):
-        yy = note(p, 1120, yy, 820, "I" * (k + 1) + ". " + text, 60, indent=44) + 16
-    note(r, 1130, 1225, 800, red, 60, RED, GRID * 1.3)
-    return p, r
-
-
-def fern_item(height):
-    return branch("fern", height, 0)
-
-
-def page_clover():
-    return page_species(solid("clover", 700), "Cỏ ba lá trắng", "Trifolium repens",
-                        ("Nơi mọc: chỗ nhiều nắng, cỏ thấp, đất hay bị giẫm. Thân bò, tới đâu bén rễ tới đó.",
-                         "Mỗi lá chét có một vệt nhạt hình chữ V. Không chiếc nào giống hẳn chiếc nào.",
-                         "Rễ có nốt nhỏ như hạt vừng. Vi khuẩn sống trong đó lấy đạm từ không khí, nuôi cả đám cỏ chung quanh."),
-                        "Đặt xuống một chiếc ba lá. Sáng ra thành bốn.",
-                        (("hoa già gập xuống", 100, 250, .31, .27), ("vệt chữ V", 130, 1050, .20, .49)), (90, 230), 70)
-
-
-def page_bilberry():
-    return page_species(solid("bilberry", 900), "Việt quất đen", "Vaccinium myrtillus",
-                        ("Nơi mọc: rừng thưa, đất chua, dưới thông, vân sam và bạch dương. Nắng lọt qua tán là vừa.",
-                         "Quả mọc lẻ từng trái, không thành chùm. Thịt quả tím, dính tay cả ngày chưa sạch.",
-                         "Cành non xanh và có cạnh. Mùa đông rụng hết lá, cành vẫn xanh."),
-                        "Đêm qua bụi còn đầy quả. Sáng ra chỉ còn cuống.",
-                        (("quả có phấn", 660, 1050, .74, .70), ("mép răng cưa nhỏ", 105, 1050, .20, .64)), (120, 170), 72, "ground")
-
-
-def page_fern():
-    p, r = page_species(fern_item(960), "Dương xỉ đực", "Dryopteris filix-mas",
-                        ("Nơi mọc: rừng ẩm, nhiều bóng, đất có lá mục. Nắng gắt thì úa.",
-                         "Không có hoa, không có hạt. Mặt dưới lá có những chấm nâu xếp hai hàng, trong đó là bào tử, mịn như bụi.",
-                         "Lá non cuộn tròn như đầu cây đàn, duỗi dần ra."),
-                        "Có một đêm nó nở hoa.", (("lá chét xẻ hai lần", 640, 1130, .70, .80),), (120, 170), 74, "ground")
-    return p, r
-
-
-def page_moss():
-    return page_species(solid("moss", 720), "Rêu bậc thang", "Hylocomium splendens",
-                        ("Nơi mọc: nền rừng mát và ẩm, dưới bóng. Trùm lên cả đá và thân cây đổ.",
-                         "Mỗi năm mọc thêm một bậc, từ lưng bậc cũ. Đếm bậc thì biết tuổi.",
-                         "Không có rễ thật. Uống nước mưa bằng cả thân và lá."),
-                        "Có vết lún vừa một bàn chân. Đo thử thì đúng bằng chân mình.",
-                        (("bậc năm nay", 560, 190, .84, .10), ("năm ngoái", 700, 760, .64, .42), ("bậc cũ, ngả nâu", 480, 960, .28, .82)), (90, 250), 72)
-
-
-def page_sedge():
-    return page_species(solid("sedge", 930), "Cói nước", "Carex acuta",
-                        ("Nơi mọc: sát mép nước, đất bùn. Chân ngập cũng không sao.",
-                         "Nhìn như cỏ mà không phải cỏ. Vê thân giữa hai ngón tay: có ba cạnh.",
-                         "Rễ đan vào nhau thành tấm, giữ cho bờ suối khỏi lở."),
-                        "Nước đứng lại một nhịp, rồi chảy tiếp.",
-                        (("bông đực", 760, 215, .665, .10), ("bông cái", 760, 330, .635, .25)), (70, 170), 76, "water")
-
-
 # ------------------------------------------------------------------ Trang vung
 def view(name, width):
     """Phong canh ve but muc, mep mo dan nhu ve do."""
@@ -530,7 +365,7 @@ CARD = 340
 def card_items():
     q = 300
     return {0: solid("dandelion", q), 1: branch("birch", q, 14), 2: solid("spruce_cone", q, 8), 3: solid("pine_cone", q - 30, -6),
-            5: solid("linnea", 190), 6: solid("myosotis", q), 7: solid("clover", 262), 8: solid("bilberry", 285), 9: fern_item(q), 10: solid("moss", 250), 11: solid("sedge", q)}
+            5: solid("linnea", 190), 6: solid("myosotis", q), 7: solid("clover", 262), 8: solid("bilberry", 285), 9: branch("fern", q, 0), 10: solid("moss", 250), 11: solid("sedge", q)}
 
 
 def guest_cards():
@@ -613,129 +448,6 @@ def page_zone(key):
     return p, r
 
 
-# ------------------------------------------------------------------ Trang ghi them
-def art_dandelion(p):
-    draw(p, 130, 215, solid("leaf", 640, 14))
-    draw(p, 600, 330, solid("seed", 400, -9))
-    label(p, "mép răng cưa", (190, 910), (330, 720))
-
-
-def art_birch(p):
-    draw(p, 120, 210, solid("birch_leaf", 600, 10))
-    draw(p, 640, 250, solid("catkin", 540, -5))
-    label(p, "mép răng hai cỡ", (150, 890), (300, 600))
-
-
-def art_spruce(p):
-    x, y, w, h = draw(p, 150, 220, solid("winged", 560, 0))
-    label(p, "cánh mỏng, rơi thì xoay", (120, 890), (x + w * .36, y + h * .50))
-    label(p, "lá kim mọc lẻ", (620, 870), (x + w * .74, y + h * .84))
-
-
-def art_pine(p):
-    x, y, w, h = draw(p, 170, 215, solid("needles", 600, 0))
-    label(p, "từng đôi, chung một bẹ", (330, 905), (x + w * .20, y + h * .86))
-
-
-def art_linnea(p):
-    x, y, w, h = draw(p, 330, 200, solid("fruit", 610, 9))
-    label(p, "đầu lông có chất dính", (160, 880), (x + w * .16, y + h * .66))
-
-
-def art_forget(p):
-    rgb, a, n = solid("myosotis", 1250)
-    q = np.s_[:int(a.shape[0] * .50)]
-    fade = step(a.shape[0] * .50, a.shape[0] * .40, np.arange(a.shape[0], dtype=np.float32))[q][:, None]
-    draw(p, 110, 210, (rgb[q], a[q] * fade, n[q]))
-
-
-def art_clover(p):
-    x, y, w, h = draw(p, 230, 195, solid("clover_leaf", 660, 0))
-    label(p, "đầu lá hơi lõm", (640, 880), (x + w * .72, y + h * .62))
-
-
-def art_bilberry(p):
-    x, y, w, h = draw(p, 270, 200, solid("berry", 600, 0))
-    label(p, "bổ đôi, phóng to", (120, 880), (x + w * .24, y + h * .80))
-
-
-def art_fern(p):
-    x, y, w, h = draw(p, 210, 195, solid("crozier", 660, 0))
-    label(p, "vảy nâu", (760, 420), (x + w * .585, y + h * .55))
-
-
-def art_moss(p):
-    x, y, w, h = draw(p, 220, 195, solid("moss_step", 660, 0))
-    label(p, "một bậc, phóng to", (590, 880), (x + w * .60, y + h * .55))
-
-
-def art_sedge(p):
-    x, y, w, h = draw(p, 130, 300, solid("sedge_cut", 400, 0))
-    label(p, "cói: ba cạnh, đặc", (130, 850), (x + w * .20, y + h * .82))
-    label(p, "cỏ: tròn, rỗng", (620, 850), (x + w * .78, y + h * .88))
-
-
-MORE = {
-    "dandelion": (art_dandelion, ("Cao từ 5 đến 40 phân. Cuống rỗng, bẻ ra có nhựa trắng như sữa.",
-                                  "Tên phương Tây nghĩa là răng sư tử, gọi theo mép lá.",
-                                  "Tối trời hoa khép lại, sáng có nắng mới mở. Trời sắp mưa cũng khép.",
-                                  "Lá non ăn được, hơi đắng. Rễ rang lên pha uống thay cà phê.")),
-    "birch": (art_birch, ("Cao tới 25 mét, sống chừng trăm năm. Vỏ già ở gốc nứt đen.",
-                          "Vỏ bóc thành lớp mỏng, ướt vẫn cháy. Người xưa lót dưới mái cỏ cho khỏi dột.",
-                          "Mùa xuân khoan thân lấy nhựa, uống ngọt nhẹ.",
-                          "Tán thưa, nắng lọt xuống tận đất, nên cỏ hoa mọc được ở dưới.")),
-    "spruce": (art_spruce, ("Cao tới 40, 50 mét. Cây non chịu bóng hàng chục năm, chờ có chỗ trống mới vươn lên.",
-                            "Tán dày. Giữa trưa, đứng ở dưới vẫn như chiều muộn.",
-                            "Đọt non mùa xuân xanh nhạt, vị chua, ăn được.",
-                            "Ở Thụy Điển có gốc mà bộ rễ đã sống hơn chín nghìn năm.")),
-    "pine": (art_pine, ("Cao 25 đến 35 mét. Vỏ gốc dày, lửa cháy sát đất vẫn sống.",
-                        "Lá kim hai ba năm mới rụng, nên mùa đông cây vẫn xanh.",
-                        "Nhựa thơm. Xưa nấu thành hắc ín quét thuyền gỗ.",
-                        "Quả nón hai năm mới chín.")),
-    "linnea": (art_linnea, ("Cao chưa tới một gang, thân bò dài hơn một mét. Nở tháng Sáu, tháng Bảy.",
-                            "Mang tên Linnaeus, người đặt tên cho muôn loài. Trong tranh, ông hay cầm một nhành.",
-                            "Mùi thơm như hạnh nhân, chiều xuống mới rõ.",
-                            "Ít khi kết hạt. Phần lớn lan ra bằng thân bò.")),
-    "forget": (art_forget, ("Cao 15 đến 50 phân, nở từ tháng Năm tới tháng Chín.",
-                            "Nụ màu hồng, nở ra thành xanh. Vẫn là một bông.",
-                            "Lá có lông ngắn nằm rạp, sờ hơi ráp.",
-                            "Chuyện xưa kể người hái hoa bên sông bị nước cuốn, chỉ kịp nói: xin đừng quên.")),
-    "clover": (art_clover, ("Cao 5 đến 20 phân. Hoa nở từ tháng Năm tới mùa thu, ong nghệ rất thích.",
-                            "Hoa đã có ong ghé thì gập xuống. Ong chỉ tìm những hoa còn đứng.",
-                            "Lá và hoa ăn được. Bò, cừu và hươu đều thích.",
-                            "Chiếc bốn lá hiếm lắm, hàng nghìn chiếc mới có một.")),
-    "bilberry": (art_bilberry, ("Cao 10 đến 50 phân. Hoa hồng nhạt như chuông nhỏ, quả chín giữa hè.",
-                                "Phấn mờ trên quả là một lớp sáp. Chùi đi thì quả thẫm lại.",
-                                "Một bụi sống được vài chục năm, lan rộng bằng thân ngầm.",
-                                "Gấu, cáo và gà rừng đều ăn. Ở Bắc Âu, ai cũng được vào rừng hái.")),
-    "fern": (art_fern, ("Cao 60 đến 120 phân. Vảy nâu phủ kín cuống lá non.",
-                        "Họ hàng của nó đã có mặt trước cả khủng long.",
-                        "Một lá thả ra hàng triệu bào tử theo gió. Rất ít cái nảy mầm.",
-                        "Chuyện xưa: đêm giữa hè dương xỉ nở hoa. Ai thấy thì tìm được của giấu. Chưa ai thấy.")),
-    "moss": (art_moss, ("Mỗi bậc dài chừng hai phân.",
-                        "Khô thì giòn, gặp mưa xanh lại.",
-                        "Đá trơ cũng mọc được, miễn là ẩm.",
-                        "Nhà gỗ xưa nhét rêu vào khe giữa các thân cây cho kín gió.")),
-    "sedge": (art_sedge, ("Cao 40 đến 120 phân. Bông đực ở trên, bông cái ở dưới, nở đầu hè.",
-                          "Thân cỏ thì tròn, rỗng và chia đốt. Thân cói đặc ruột, có ba cạnh.",
-                          "Cá con và ấu trùng chuồn chuồn trốn giữa các gốc ngập nước.",
-                          "Người phương Bắc phơi khô vài loài cói, lót trong giày cho ấm chân."))}
-
-
-def page_more(key):
-    """Ben trai: hinh phong to. Ben phai: ghi them ve loai do."""
-    p, big = Layer(), Layer()
-    art, facts = MORE[key]
-    art(big)
-    down = 130                       # hinh nam giua trang
-    p.c[down:], p.a[down:] = big.c[:-down], big.a[:-down]
-    y = 290
-    for text in facts:
-        stroke(p, [(1122, y - 18), (1150, y - 20)], INK, 3, .8)
-        y = note(p, 1170, y, 770, text, 62, leading=GRID * 1.5) + 34
-    return p
-
-
 # ------------------------------------------------------------------ Kieu trang moi: cay lon, chu len vao khoang trong
 def flow(layer, busy, box, paragraphs, size=39, leading=46, gap=20):
     """Viet chu vao cho trong quanh hinh. busy: mat na cho da co hinh. paragraphs: (tieu de, noi dung). Tra ve y cuoi."""
@@ -747,8 +459,10 @@ def flow(layer, busy, box, paragraphs, size=39, leading=46, gap=20):
     def spans(y):
         row = solid[max(0, int(y - size * .62)):int(y + size * .22), x0:x1].any(0)
         edges = np.flatnonzero(np.diff(np.concatenate([[1], row.astype(int), [1]])))
-        return [(x0 + a, x0 + b) for a, b in zip(edges[::2], edges[1::2]) if b - a > 118]
+        free = [(x0 + a, x0 + b) for a, b in zip(edges[::2], edges[1::2]) if b - a > 150]
+        return [max(free, key=lambda q: q[1] - q[0])] if free else []
     y = y0
+    seen = []
     for head, text in paragraphs:
         words = [(w, True) for w in head.split()] + [(w, False) for w in text.split()]
         k, first = 0, True
@@ -773,6 +487,10 @@ def flow(layer, busy, box, paragraphs, size=39, leading=46, gap=20):
                     ink_text(layer, x, y, part, size, RED if red else INK, .95 if red else .88)
                     if red:
                         stroke(layer, [(x, y + 9), (x + f.getlength(part) * 1.06, y + 8)], RED, 2, .55)
+                    if seen and seen[-1][2] == y:
+                        seen[-1][1] = x + f.getlength(part) * 1.06
+                    else:
+                        seen.append([x, x + f.getlength(part) * 1.06, y])
                     x += (f.getlength(part + " ")) * 1.06
                     line = line[n:]
                 first = False
@@ -780,36 +498,263 @@ def flow(layer, busy, box, paragraphs, size=39, leading=46, gap=20):
                     break
             y += leading
         y += leading * .32
-    return y
+    return y, seen
 
 
-def page_forget_full():
-    """Mau: luu ly nuoc, hai mat giay."""
-    p = Layer()
-    draw(p, 100, 175, solid("forget_plant", 1010), pitch=4.6)
-    draw(p, 1690, 330, solid("forget_flower", 230), pitch=4.4)
-    draw(p, 1120, 520, solid("forget_bud", 300), pitch=4.4)
-    draw(p, 1600, 760, solid("forget_seed", 235), pitch=4.4)
-    draw(p, 1130, 965, solid("forget_cutting", 245), pitch=4.4)
-    busy = p.a > .06
-    busy[:, 985:1070] = True                   # gay so
-    busy[1300:, :] = True
-    ink_text(p, 1120, 200, "Lưu ly nước", 104)
-    ink_text(p, 1126, 268, "Myosotis scorpioides", 50, INK, .72)
-    # Moi doan nam gon mot ben than cay, mat khong phai nhay qua hinh
-    flow(p, busy, (92, 172, 420, 420), [("Cả cây.", "Cao 15 đến 50 phân. Thân mềm, có lông nằm rạp.")], 39, 43, 14)
-    flow(p, busy, (690, 172, 978, 480), [("Lá.", "Mọc so le, đầu tù, sờ ráp như lưỡi mèo.")], 39, 43, 14)
-    flow(p, busy, (800, 640, 978, 1010), [("Rễ.", "Thân ngầm bò ngang trong bùn. Mỗi đốt lại đâm lên một cây mới.")], 39, 43, 14)
-    flow(p, busy, (92, 1225, 978, 1290), [("Sống cùng", "cói, dương xỉ. Đất khô thì rũ ngay.")], 39, 43, 14)
-    flow(p, busy, (1120, 336, 1962, 1190), [
-        ("Hoa.", "Năm cánh tròn, giữa có vòng mắt vàng. Ong nhìn vòng vàng ấy mà tìm đường vào. Nở từ tháng Năm tới tháng Chín."),
-        ("Ngọn hoa", "cuộn như đuôi bọ cạp, nở tới đâu duỗi ra tới đó. Nụ hồng, mới nở hơi tím, rồi mới xanh hẳn."),
-        ("Hạt.", "Mỗi hoa cho bốn hạt, chưa đầy hai li, đen và bóng khi đã chín. Hạt nổi trên nước, theo dòng mà đi."),
-        ("Nhân giống.", "Dễ nhất là cành: ngắt một nhánh, cắm xuống bùn ướt, chẳng bao lâu ra rễ trắng. Tách bụi vào mùa xuân cũng được. Gieo hạt thì chậm hơn.")], 39, 43, 14)
-    flow(p, busy, (1340, 1060, 1900, 1200), [("Người xưa", "sắc lá uống khi ho. Nay biết trong cây có chất hại gan, không ai uống nữa.")], 39, 43, 14)
+def leader(layer, seen, to, text, art, color=INK):
+    """Duong noi tu doan chu toi dung bo phan tren hinh, dau kia co cham tron.
+    text: mat na cua moi chu tren trang. Thu nhieu diem dat dau va do cong, lay duong khong cat chu."""
+    to = np.asarray(to, float)
+    starts = [(x, y - 12) for a, b, y in seen for x in (a - 14, b + 14)]
+    a, b, y = seen[-1]
+    if to[1] > y + 60:
+        starts += [(x, y + 20) for x in np.linspace(a + 10, b - 10, 7)]
+    a, b, y = seen[0]
+    if to[1] < y - 60:
+        starts += [(x, y - 42) for x in np.linspace(a + 10, b - 10, 7)]
+    t = np.linspace(0, 1, 60)[:, None]
+    best = None
+    for q in starts:
+        q = np.array(q)
+        d = to - q
+        for bend in (0, .06, -.06, .16, -.16, .28, -.28):
+            c = q + d * t + np.array([-d[1], d[0]]) * bend * np.sin(t * math.pi)
+            ix, iy = c[:, 0].astype(int).clip(0, W - 1), c[:, 1].astype(int).clip(0, H - 1)
+            cost = np.linalg.norm(d) * (1 + abs(bend)) + 900 * text[iy, ix].sum() + 9 * art[iy, ix].sum() + (1e5 if c[:, 0].min() < 60 or c[:, 0].max() > 1985 else 0)
+            if best is None or cost < best[0]:
+                best = (cost, c, text[iy, ix].sum())
+    stroke(layer, best[1], color, 2, .8)
+    a = np.linspace(0, 2 * math.pi, 18)
+    for k in (3, 7):
+        stroke(layer, np.stack([to[0] + np.cos(a) * k, to[1] + np.sin(a) * k], 1), color, 3, .95)
+    return int(best[2])
+
+
+def stamp(layer, text, color, cx, cy):
+    """Dau dong go: an duoc, khong an, co doc. Moi trang deu co, o cung mot cho."""
+    f = font(CAPS, 46)
+    w = f.getlength(text)
+    t = Layer()
+    for o, k in ((0, 5), (11, 2)):
+        x0, x1, y0, y1 = cx - w / 2 - 30 + o, cx + w / 2 + 30 - o, cy - 40 + o, cy + 40 - o
+        for u, v in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+            stroke(t, [u, v], color, k, .9)
+    ink_text(t, cx - w / 2, cy + 15, text, 46, color, 1, CAPS)
+    M = cv2.getRotationMatrix2D((cx, cy), 4, 1)
+    a = cv2.warpAffine(t.a, M, (W, H))
+    a = a * (.55 + .75 * noise(H, W, 9)).clip(0, 1)
+    layer.over(color, a * .9)
+
+
+EDIBLE = {"yes": ("Ăn được", np.array([.20, .38, .20])), "some": ("Ăn một phần", np.array([.42, .38, .14])),
+          "no": ("Không ăn", np.array([.38, .30, .24])), "toxic": ("Có độc", np.array([.66, .16, .13]))}
+
+
+def museum(title, latin, edible, art, left, right, red, source, base=None):
+    """Mot loai, hai mat giay. art: (hinh, x, y). left: (tieu de, chu, (x0, y0, x1), (hinh so, u, v)).
+    right: cung vay nhung khong co khung: chu chay lien tu tren xuong, len quanh hinh."""
+    p, busy = Layer(), None
+    if base == "ground":
+        ground(p, 160, 900, 1192)
+    if base == "water":
+        ripples(p, 130, 900, 1110)
+    boxes, masks, marks = [], [], Layer()
+    for item, x, y in art:
+        one = Layer()
+        boxes.append(draw(one, x, y, item, pitch=4.7))
+        masks.append(one.a > .3)
+        marks.over(one.c, one.a)
+    busy = marks.a > .06
+    p.over(marks.c, marks.a)
+    busy[:, 985:1070] = True                    # gay so
+    word, color = EDIBLE[edible]
+    size, room = 104, 1920 - font(CAPS, 46).getlength(word) - 30 - 1120 - 45
+    while font(HAND, size).getlength(title) * 1.06 > room:
+        size -= 4
+    ink_text(p, 1120, 200, title, size)
+    ink_text(p, 1126, 268, latin, 50, INK, .72)
+    stamp(p, word, color, 1920 - font(CAPS, 46).getlength(word) / 2, 185)
+    lines, words = [], Layer()
+
+    def link(seen, spot):
+        if spot is not None:
+            x, y, w, h = boxes[spot[0]]
+            iy, ix = np.nonzero(masks[spot[0]])     # bat vao dung net ve gan nhat, khong cham vao khoang trong
+            k = np.argmin((ix - x - w * spot[1]) ** 2 + (iy - y - h * spot[2]) ** 2)
+            lines.append((seen, (ix[k], iy[k])))
+    for head, text, (x0, y0, x1), spot in left:
+        link(flow(words, busy, (x0, y0, x1, 1302), [(head, text)], 39, 43, 14)[1], spot)
+    y = 338
+    for head, text, spot in right:
+        if spot is not None and spot[0] > 0:        # chu di canh hinh cua no
+            y = max(y, boxes[spot[0]][1] + 26)
+        y, seen = flow(words, busy, (1120, int(y), 1962, 1206), [(head, text)], 39, 43, 14)
+        link(seen, spot)
+    p.over(words.c, words.a)
+    block = cv2.dilate((words.a > .2).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    for seen, to in lines:
+        cut = leader(p, seen, to, block, busy)
+        if cut:
+            print("DUONG_NOI_CAT_CHU", title, to, cut)
+    ink_text(p, 1124, 1342, "Nguồn: " + source + ". Để học, không tự dùng làm thuốc.", 33, INK, .72)
     r = Layer()
-    note(r, 1130, 1262, 800, "Hạt này trôi xuôi. Có thứ khác thì không.", 58, RED, GRID * 1.3)
+    note(r, 1130, 1262 if font(HAND, 56).getlength(red) * 1.03 < 800 else 1232, 830, red, 56, RED, 58)
     return p, r
+
+
+# Noi dung da doi chieu ngay 2026-12-27. Moi trang ghi nguon chinh; chi tiet:
+#   Bo cong anh: EMA/HMPC/475726/2020 (re), EMA/HMPC/212895/2008 (re va la), chong chi dinh trong cung tai lieu.
+#   Bach duong: EMA, Betulae folium. Viet quat: EMA, Myrtilli fructus siccus.
+#   Van sam: Jokinen & Sipponen 2016, Adv Wound Care 5(5):198; Sipponen 2012, Int J Dermatol 51(6):726 (thu tren 23 nguoi).
+#   Thong: Ostlund 2009, J Ethnobiology 29(1):94; Zackrisson 2000 (nguoi Sami dung vo trong 1450-1890).
+#   Linnea: Thiem & Buk-Berge 2017, Herba Polonica 63(3):56; Oxford Plants 400. Co ba la: NC State Extension; RCP London.
+#   Duong xi duc: Royal College of Physicians, London (vuon thuoc); WebMD. Reu: Univ. of Bergen; US Forest Service FEIS.
+#   Coi: Kew POWO; RHS. Luu ly: NC State Extension; J Plant Research 2024 (alkaloid trong hoa Myosotis scorpioides); RxList.
+def book():
+    s, t = solid, tree
+    return {
+        "dandelion": lambda: museum("Bồ công anh", "Taraxacum officinale", "yes", [(s("dandelion", 960), 175, 205), (s("leaf", 400, 12), 1690, 330), (s("seed", 380, 9), 1130, 800)], [
+            ("Cầu hạt.", "Mỗi quả nhỏ mang một chùm lông. Gió nhẹ là bay.", (700, 172, 975), (0, .60, .05)),
+            ("Hoa khép.", "Tối trời hoa cụp lại, sáng có nắng mới mở.", (92, 172, 400), (0, .385, .27)),
+            ("Lá.", "Mọc sát đất thành vòng. Dài 5 đến 25 phân.", (92, 470, 330), (0, .10, .545)),
+            ("Cuống.", "Rỗng, bẻ ra có nhựa trắng.", (730, 440, 975), (0, .575, .33)),
+            ("Rễ cọc.", "Đâm thẳng xuống sâu. Nhổ sót một mẩu là mọc lại.", (650, 985, 975), (0, .60, .80)),
+            ("Cả cây.", "Cao 5 đến 40 phân, sống nhiều năm.", (92, 985, 380), None)], [
+            ("Nơi mọc.", "Chỗ nhiều nắng, đất nén, ven lối đi, quanh nhà.", None),
+            ("Ăn được.", "Lá non trộn như rau, hơi đắng. Rễ rang lên, pha uống thay cà phê.", (1, .30, .55)),
+            ("Y học.", "Châu Âu ghi nhận cách dùng lâu đời: rễ giúp bớt đầy bụng, khó tiêu nhẹ; rễ và lá làm tăng lượng nước tiểu. Người có sỏi mật, tắc ống mật thì không được dùng.", None),
+            ("Nhân giống.", "Rắc hạt lên mặt đất ẩm, đừng lấp sâu. Một khúc rễ vùi xuống cũng đâm chồi.", (2, .66, .92)),
+            ("Tên gọi.", "Tiếng Pháp xưa gọi là răng sư tử, vì mép lá.", None)],
+            "Đếm lại hai lần. Vẫn thiếu chín hạt.", "EMA/HMPC 2008, 2020"),
+        "birch": lambda: museum("Bạch dương", "Betula pendula", "some", [(t("birch", 1030), 250, 150), (s("birch_leaf", 330, 8), 1640, 330), (s("catkin", 380, -4), 1130, 790)], [
+            ("Tán.", "Thưa và rủ, nắng lọt xuống tận đất.", (92, 172, 330), (0, .20, .25)),
+            ("Cả cây.", "Cao tới 25 mét, sống chừng trăm năm.", (760, 172, 975), None),
+            ("Cành non.", "Mảnh, sần những nốt nhỏ như hạt cát.", (770, 520, 975), (0, .88, .52)),
+            ("Vỏ.", "Trắng vì chất betulin. Bóc thành lớp mỏng, ướt vẫn cháy.", (640, 960, 975), (0, .56, .88)),
+            ("Gốc già.", "Vỏ nứt đen, sần như đá.", (92, 990, 350), (0, .47, .975))], [
+            ("Nơi mọc.", "Ưa sáng, đất hơi ẩm. Rừng có chỗ trống thì nó đến trước.", None),
+            ("Lá.", "Hình tam giác, mép răng hai cỡ, mùa thu vàng rực.", (1, .30, .55)),
+            ("Ăn được:", "nhựa cây. Đầu xuân khoan một lỗ nhỏ, hứng nước ngọt nhẹ, rồi bịt lại.", None),
+            ("Y học.", "Trà lá bạch dương được châu Âu ghi nhận: làm tăng nước tiểu khi đường tiểu khó chịu nhẹ. Bằng chứng là cách dùng lâu đời, chưa đủ thử nghiệm.", None),
+            ("Đuôi sóc.", "Hoa đực và hoa cái thành từng dải. Mỗi dải rụng ra hàng trăm hạt có cánh.", (2, .72, .35)),
+            ("Nhân giống", "bằng hạt, rắc trên đất trống và ẩm.", None)],
+            "Có một đám không mọc thẳng. Tất cả ngả về cùng một phía.", "EMA, Betulae folium", "ground"),
+        "spruce": lambda: museum("Vân sam Na Uy", "Picea abies", "some", [(t("spruce", 1040), 265, 145), (s("spruce_cone", 430, -5), 1770, 330), (s("winged", 300), 1130, 850)], [
+            ("Ngọn", "nhọn hoắt, tuyết không đọng lại được.", (700, 172, 975), (0, .52, .03)),
+            ("Cả cây.", "Cao tới 40, 50 mét.", (92, 172, 330), None),
+            ("Tán.", "Dày kín. Giữa trưa, đứng ở dưới vẫn như chiều muộn.", (92, 430, 330), (0, .22, .50)),
+            ("Cành thấp", "rủ sát đất. Chạm đất lâu ngày thì bén rễ, thành cây mới.", (770, 800, 975), (0, .92, .86)),
+            ("Rễ", "lan nông. Thụy Điển có gốc sống hơn chín nghìn năm.", (92, 1258, 975), None)], [
+            ("Nơi mọc.", "Chịu bóng, ưa đất mát và ẩm. Cây con đợi hàng chục năm dưới tán.", None),
+            ("Quả nón", "treo chúc xuống, dài 10 đến 18 phân. Quả rụng còn lõi là sóc đã ăn.", (1, .20, .45)),
+            ("Ăn được:", "đọt non mùa xuân, màu xanh nhạt, vị chua như chanh.", None),
+            ("Y học.", "Người Phần Lan bao đời nấu nhựa vân sam thành cao bôi vết thương. Nay thử lại trên người: 23 vết mổ khó lành đều khép miệng. Nhóm thử còn nhỏ, chưa phải kết luận.", None),
+            ("Hạt", "có cánh mỏng, vừa rơi vừa xoay.", (2, .25, .35)),
+            ("Lá kim", "mọc lẻ từng chiếc, có bốn cạnh, lăn được giữa hai ngón tay.", (2, .98, .50)),
+            ("Nhân giống", "bằng hạt, hoặc bằng cành thấp chạm đất.", None)],
+            "Dưới gốc già, chỗ rêu dày, có thứ gì bò sát đất.", "Adv. Wound Care 2016; Int. J. Dermatol. 2012", "ground"),
+        "pine": lambda: museum("Thông châu Âu", "Pinus sylvestris", "some", [(t("pine", 1040), 270, 145), (s("pine_cone", 290, 5), 1690, 330), (s("needles", 300), 1130, 800)], [
+            ("Tán", "cao và thưa, nắng xuống được tới gốc.", (92, 172, 330), (0, .15, .22)),
+            ("Cả cây.", "Cao 25 đến 35 mét, có cây sống hơn bốn trăm năm.", (730, 172, 975), None),
+            ("Vỏ cam.", "Nửa trên mỏng như giấy, chiều xuống đỏ như than.", (680, 600, 975), (0, .54, .55)),
+            ("Vỏ gốc", "dày và nứt sâu. Lửa cháy sát đất vẫn sống.", (680, 960, 975), (0, .55, .88)),
+            ("Rễ cọc", "đâm sâu tìm nước.", (92, 1010, 400), (0, .47, .985))], [
+            ("Nơi mọc.", "Đất cát, khô, đồi cao nhiều nắng.", None),
+            ("Quả nón", "hai năm mới chín. Trời khô thì xòe, trời ẩm thì khép.", (1, .15, .50)),
+            ("Ăn được:", "lớp vỏ trong. Người Sami bóc vào mùa xuân, rang hoặc phơi rồi nghiền thành bột, dùng suốt từ năm 1450 tới 1890. Họ chỉ bóc một dải để cây sống tiếp.", None),
+            ("Y học.", "Chính người Sami cũng dùng vỏ trong làm thuốc. Lớp vỏ này có vitamin C, quý vào cuối đông.", None),
+            ("Lá kim", "mọc từng đôi, chung một bẹ, hai ba năm mới rụng.", (2, .985, .35)),
+            ("Nhựa", "chưng thành hắc ín, xưa quét thuyền gỗ và mái nhà.", None),
+            ("Nhân giống", "bằng hạt, cần đất trống và nhiều nắng.", None)],
+            "Đêm lặng gió, đứng dưới cây cao nhất thì nghe thấy nước.", "J. Ethnobiology 29(1), 2009", "ground"),
+        "linnea": lambda: museum("Linnea", "Linnaea borealis", "no", [(s("linnea", 400), 95, 420), (s("fruit", 300, 9), 1660, 330)], [
+            ("Hai chuông một cuống.", "Hoa hồng nhạt, dài chưa tới một phân. Thơm nhẹ, chiều xuống mới rõ.", (92, 172, 640), (0, .30, .10)),
+            ("Cuống hoa", "mảnh như chỉ, cao 5 đến 10 phân.", (700, 172, 975), (0, .755, .56)),
+            ("Lá", "tròn, nhỏ bằng móng tay, xanh cả mùa đông.", (92, 960, 420), (0, .05, .85)),
+            ("Thân bò", "trên rêu, dài hơn một mét, tới đâu bén rễ tới đó.", (560, 960, 975), (0, .62, .955)),
+            ("Tên gọi.", "Linnaeus gặp nó ở Lapland năm 1732 và yêu nó hơn mọi loài cây. Người bạn lấy tên ông đặt cho hoa.", (92, 1170, 975), None)], [
+            ("Nơi mọc.", "Rừng già, ưa bóng, trên rêu ẩm. Nắng trưa không chạm tới.", None),
+            ("Quả", "có lông dính, bám vào lông thú mà đi.", (1, .15, .55)),
+            ("Ít khi có quả.", "Hoa không tự thụ phấn được. Cả một thảm có khi chỉ là một cây, phải có thảm khác ở gần thì mới đậu quả.", None),
+            ("Ăn được không?", "Không dùng làm món ăn.", None),
+            ("Y học.", "Ở Na Uy, từ thế kỷ mười tám người ta dùng nó chữa giời leo, chàm, ghẻ và đau khớp. Người Thụy Điển gọi là cỏ thống phong. Tới nay chưa ai thử nghiệm đầy đủ xem có hiệu quả thật không.", None),
+            ("Nhân giống", "bằng một đoạn thân bò đã có rễ, đặt lên rêu ẩm. Có nơi loài này được bảo vệ, không được hái.", None)],
+            "Có tiếng nước. Đến gần thì lại xa hơn.", "Herba Polonica 63(3), 2017; Oxford Plants 400"),
+        "forget": lambda: museum("Lưu ly nước", "Myosotis scorpioides", "toxic", [(s("forget_plant", 960), 125, 215), (s("forget_flower", 225), 1700, 330), (s("forget_bud", 270), 1120, 560), (s("forget_seed", 220), 1610, 850), (s("forget_cutting", 215), 1130, 990)], [
+            ("Cả cây.", "Cao 15 đến 50 phân, sống nhiều năm.", (92, 172, 400), None),
+            ("Lá.", "Mọc so le, đầu tù, sờ ráp vì có lông nằm rạp.", (800, 640, 975), (0, .85, .42)),
+            ("Rễ.", "Thân ngầm bò trong bùn. Mỗi đốt lại đâm lên một cây mới.", (790, 945, 975), (0, .955, .815)),
+            ("Mép nước.", "Chân ngập chừng 7 phân vẫn sống khỏe.", (92, 1235, 975), None)], [
+            ("Hoa.", "Năm cánh, rộng 8 li, giữa có vòng mắt vàng chỉ đường cho ong. Nở từ tháng Năm tới tháng Chín.", (1, .10, .62)),
+            ("Ngọn hoa", "cuộn như đuôi bọ cạp, nở tới đâu duỗi ra tới đó. Nụ hồng, hoa xanh.", (2, .70, .16)),
+            ("Có độc.", "Trong cây có chất hại gan, ăn uống lâu ngày thì nguy hiểm.", None),
+            ("Y học.", "Xưa người ta dùng các cây lưu ly cho bệnh phổi và chảy máu cam. Chưa có bằng chứng, nay khuyên không dùng.", None),
+            ("Hạt.", "Mỗi hoa bốn hạt, chưa đầy 2 li, chín thì đen bóng.", (3, .10, .40)),
+            ("Nhân giống.", "Mùa hè ngắt một nhánh, cắm xuống bùn ướt. Đầu xuân thì tách bụi.", (4, .62, .45))],
+            "Hạt này trôi xuôi. Có thứ khác thì không.", "NC State Extension; J. Plant Research 2024"),
+        "clover": lambda: museum("Cỏ ba lá trắng", "Trifolium repens", "some", [(s("clover", 640), 95, 330), (s("clover_leaf", 330), 1630, 330)], [
+            ("Hoa.", "Quả cầu trắng, thật ra là vài chục hoa nhỏ.", (92, 172, 420), (0, .655, .06)),
+            ("Hoa gập xuống", "là đã có ong ghé. Ong chỉ tìm hoa còn đứng.", (610, 172, 975), (0, .905, .20)),
+            ("Thân bò", "sát đất, cứ mỗi đốt lại bén rễ.", (92, 1040, 400), (0, .20, .87)),
+            ("Rễ", "có nốt nhỏ. Vi khuẩn sống trong đó lấy đạm từ không khí, nuôi cả đám cỏ chung quanh.", (520, 1040, 975), (0, .62, .95))], [
+            ("Nơi mọc.", "Chỗ nhiều nắng, cỏ thấp, đất hay bị giẫm. Cao 10 đến 15 phân.", None),
+            ("Lá.", "Ba lá chét, mỗi chiếc một vệt nhạt hình chữ V. Hàng nghìn chiếc mới có một chiếc bốn lá.", (1, .22, .30)),
+            ("Ăn được:", "lá non trộn hoặc nấu như rau, hoa khô pha trà. Nhưng chỉ ăn ít: lá nhai ra có một lượng nhỏ chất sinh xyanua, cây dùng để tự vệ.", None),
+            ("Y học.", "Người bản địa Bắc Mỹ hãm uống khi sốt, cảm, hen. Đó là kinh nghiệm dân gian, chưa có thử nghiệm chắc chắn.", None),
+            ("Cho đất.", "Gieo phủ luống trống để đất tốt lên. Ong rất thích, trâu bò cũng thích.", None),
+            ("Nhân giống", "bằng hạt, hoặc bằng một đoạn thân bò có rễ.", (0, .97, .885))],
+            "Đặt xuống một chiếc ba lá. Sáng ra thành bốn.", "NC State Extension; Royal College of Physicians"),
+        "bilberry": lambda: museum("Việt quất đen", "Vaccinium myrtillus", "yes", [(s("bilberry", 860), 135, 290), (s("berry", 330), 1640, 330)], [
+            ("Lá", "nhỏ, mép răng cưa li ti, mùa thu đỏ rực.", (92, 172, 400), (0, .06, .155)),
+            ("Quả", "mọc lẻ từng trái, giấu sau lá. Ngoài phủ một lớp phấn mờ.", (640, 172, 975), (0, .88, .515)),
+            ("Cành non", "xanh và có cạnh. Lá rụng hết, cành vẫn quang hợp suốt mùa đông.", (92, 985, 375), (0, .43, .615)),
+            ("Thân ngầm", "lan rộng dưới rêu. Một bụi sống vài chục năm.", (670, 985, 975), (0, .56, .975))], [
+            ("Nơi mọc.", "Rừng thưa, đất chua, dưới thông, vân sam, bạch dương. Cao 10 đến 50 phân.", None),
+            ("Thịt quả", "tím sẫm, dính tay cả ngày. Việt quất ngoài chợ ruột trắng là loài khác.", (1, .25, .60)),
+            ("Ăn được:", "ăn tươi, làm mứt, làm bánh. Gấu, cáo và gà rừng cũng ăn. Ở Na Uy, Thụy Điển, Phần Lan, ai cũng được vào rừng hái.", None),
+            ("Y học.", "Quả phơi khô được châu Âu ghi nhận theo cách dùng lâu đời: đỡ tiêu chảy nhẹ, và súc miệng khi viêm miệng nhẹ. Dành cho người trên 12 tuổi. Quá ba ngày không đỡ thì đi khám.", None),
+            ("Hoa.", "Tháng Năm, hồng nhạt, tròn như chuông nhỏ.", None),
+            ("Nhân giống", "bằng đoạn thân ngầm có rễ. Hạt thì rất chậm. Đất vườn thường không hợp, phải là đất chua.", None)],
+            "Đêm qua bụi còn đầy quả. Sáng ra chỉ còn cuống.", "EMA, Myrtilli fructus siccus"),
+        "fern": lambda: museum("Dương xỉ đực", "Dryopteris filix-mas", "toxic", [(branch("fern", 900, 0), 150, 250), (s("crozier", 400), 1610, 330), (s("fern_sori", 300), 1130, 830)], [
+            ("Lá", "xẻ hai lần, dài 60 đến 120 phân, mọc xòe thành phễu.", (92, 172, 420), (0, .25, .30)),
+            ("Lá chét", "lại chia thành nhiều thùy tròn.", (690, 172, 975), (0, .80, .42)),
+            ("Cuống", "phủ vảy nâu.", (640, 1040, 975), (0, .51, .955)),
+            ("Thân ngầm", "ngắn và to, nằm ngay dưới gốc lá. Đây là phần độc nhất.", (92, 1040, 390), (0, .49, .995))], [
+            ("Nơi mọc.", "Rừng ẩm, nhiều bóng, đất có lá mục. Nắng gắt thì úa.", None),
+            ("Lá non", "cuộn tròn như đầu cây đàn. Có loài dương xỉ khác ăn được lúc này, loài này thì không.", (1, .30, .20)),
+            ("Có độc.", "Ăn nhầm có thể mù mắt, nặng thì chết người. Bò ăn phải thân ngầm cũng bị mù.", None),
+            ("Y học.", "Xưa là thuốc tẩy sán dây nổi tiếng khắp châu Âu. Liều chữa quá sát liều độc nên nay đã bỏ.", None),
+            ("Bào tử.", "Không hoa, không hạt. Mặt dưới lá có hai hàng ổ tròn, trong chứa bào tử mịn như bụi.", (2, .62, .40)),
+            ("Nhân giống.", "Tách bụi vào mùa xuân, hoặc rắc bào tử lên đất ẩm rồi đợi rất lâu.", None)],
+            "Có một đêm nó nở hoa.", "Vườn thuốc Royal College of Physicians, London"),
+        "moss": lambda: museum("Rêu bậc thang", "Hylocomium splendens", "no", [(s("moss", 690), 95, 330), (s("moss_step", 400), 1600, 330)], [
+            ("Bậc năm nay", "xanh vàng, mọc từ lưng bậc cũ.", (390, 172, 720), (0, .84, .10)),
+            ("Đếm bậc", "thì biết ít nhất nó bao nhiêu tuổi. Mỗi năm một bậc.", (92, 300, 400), (0, .50, .46)),
+            ("Bậc cũ", "ngả nâu, chết dần ở dưới mà vẫn đỡ phần trên.", (620, 940, 975), (0, .33, .80)),
+            ("Thân", "đỏ, không có rễ thật.", (92, 1130, 400), (0, .04, .93))], [
+            ("Nơi mọc.", "Nền rừng mát và ẩm, dưới bóng. Trùm lên cả đá và thân cây đổ.", None),
+            ("Một bậc", "chia nhánh hai ba lần như lông chim, dài chừng 2 đến 5 phân.", (1, .20, .45)),
+            ("Uống nước", "mưa bằng cả thân và lá. Khô thì giòn, gặp mưa xanh lại.", None),
+            ("Ăn được không?", "Người không ăn. Hươu và tuần lộc thỉnh thoảng gặm.", None),
+            ("Y học.", "Chưa có cách dùng làm thuốc nào được ghi nhận chắc chắn.", None),
+            ("Dựng nhà.", "Ở Bergen, Na Uy, người ta nhét rêu này vào khe giữa các thân gỗ cho kín gió. Nhà gỗ của bạn cũng vậy.", None),
+            ("Nhân giống.", "Đặt một mảng rêu lên chỗ ẩm và râm, ấn nhẹ, giữ ướt. Rất chậm.", None)],
+            "Có vết lún vừa một bàn chân. Đo thử thì đúng bằng chân mình.", "Đại học Bergen; US Forest Service"),
+        "sedge": lambda: museum("Cói nước", "Carex acuta", "no", [(s("sedge", 880), 105, 260), (s("sedge_cut", 270), 1470, 420)], [
+            ("Bông đực", "ở trên cùng, mảnh và nâu.", (92, 172, 380), (0, .415, .06)),
+            ("Bông cái", "ở dưới, mập hơn. Gió đưa phấn.", (700, 172, 975), (0, .57, .46)),
+            ("Lá", "dài, mép ráp, vuốt ngược thì đứt tay.", (92, 1010, 370), (0, .10, .52)),
+            ("Rễ", "đan thành tấm, giữ cho bờ suối khỏi lở.", (640, 1190, 975), (0, .53, .99))], [
+            ("Nơi mọc.", "Sát mép nước, đất bùn. Cao 50 đến 120 phân.", None),
+            ("Thân cỏ", "thường tròn và rỗng.", (1, .70, .12)),
+            ("Thân cói", "ba cạnh, đặc ruột. Vê giữa hai ngón tay là biết ngay.", (1, .14, .45)),
+            ("Ăn được không?", "Người không ăn. Trâu bò gặm lúc còn non.", None),
+            ("Y học.", "Loài này chưa có cách dùng làm thuốc nào được ghi nhận.", None),
+            ("Đi giày.", "Người Sami phơi khô vài loài cói, vò mềm rồi lót đầy trong giày thay tất. Ướt chân mà vẫn ấm.", None),
+            ("Cho con khác.", "Cá con và ấu trùng chuồn chuồn trốn giữa các gốc ngập nước.", None),
+            ("Nhân giống.", "Tách bụi đầu xuân, cắm xuống bùn sát mép nước. Để khô lâu thì chết.", None)],
+            "Nước đứng lại một nhịp, rồi chảy tiếp.", "Kew; Royal Horticultural Society", "water")}
 
 
 def tabs():
@@ -840,16 +785,13 @@ def main():
     guest_cards().save(os.path.join(OUT, "N_guest_cards.png"))
     tabs().save(os.path.join(OUT, "N_tabs.png"))
     pages = {"zone_home": lambda: page_zone("home"), "zone_glade": lambda: page_zone("glade"), "zone_creek": lambda: page_zone("creek"), "zone_guest": lambda: page_zone("guest"),
-             "dandelion": page_dandelion, "birch": page_birch, "spruce": page_spruce, "pine": page_pine, "ring": lambda: page_ring(False), "linnea": lambda: page_ring(True),
-             "forget": page_forget_me_not, "clover": page_clover, "bilberry": page_bilberry, "fern": page_fern, "moss": page_moss, "sedge": page_sedge}
+             "ring": lambda: page_ring(False), **book()}
     for name, build in pages.items():
         ink, red = build()
         ink.image().save(os.path.join(OUT, "N_%s.png" % name))
         if red.a.any():             # chi giu dai chua dong muc do; phai khop voi NotebookView.RedStrip
             assert red.a.sum() - red.a[1140:1360, 1024:].sum() < 1, name
             red.image().crop((1024, 1140, 2048, 1360)).save(os.path.join(OUT, "N_%s_red.png" % name))
-    for name in MORE:
-        page_more(name).image().save(os.path.join(OUT, "N_%s_more.png" % name))
     print("LUCENT_NOTEBOOK_OK", OUT)
 
 

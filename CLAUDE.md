@@ -99,7 +99,7 @@ Cốt truyện chính (đã chốt 2026-12-25): khu rừng cũng đang tìm hi�
   và một trang sổ về loài chưa có tên mà đặc điểm chính là thói quen của người chơi.
 
 Bước 4 của M5, làm trước chương 4, duyệt từng phần:
-1. Sổ mới (đã duyệt): chia theo vùng, bóng mực cho loài chưa gặp, trang ghi thêm cho loài đã gặp.
+1. Sổ mới (đã duyệt): chia theo vùng, bóng mực cho loài chưa gặp. Trang loài kiểu bảo tàng thay cho trang chính và trang ghi thêm: đã dựng, chờ duyệt.
 2. Sinh vật: đã dựng sẻ thông vàng, ong nghệ đất, bướm vàng chanh (build_guests.py, Scripts/Guests, menu M5.6), đã duyệt; sóc và nhím làm sau.
    Ngồi yên thì chúng tới gần, chạy thì bay mất. Độ quen của chim được lưu lại. Mỗi ngày một lần cả rừng im bặt vài giây.
    Loài sống quanh năm và loài chỉ ghé mùa hè. Riêng nai sừng tấm chỉ có dấu chân, không bao giờ thấy.
@@ -111,6 +111,13 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Mỗi chuyến vào sâu trong rừng: hoa ngả về phía cổng, ghế dời chỗ, đèn sáng ban ngày, vòng mầm quanh ụ đất.
    - Mọi thứ chỉ đổi khi người chơi không nhìn thấy.
 4. Đem cây rừng về trồng trong vườn, đúng chỗ nó ưa.
+
+Mỗi trang loài là một trang bảo tàng thật (người dùng chốt 2026-12-27): vừa chơi vừa học.
+- Có đường nối từ đoạn chữ tới đúng bộ phận trên hình. Lượng chữ tùy loài, không nhồi cho đầy.
+- Phải có: kích thước, nơi mọc, ăn được hay không, y học, nhân giống, dấu đóng (ăn được, ăn một phần, không ăn, có độc), nguồn ở chân trang.
+- Chỉ ghi điều có thật, tra nguồn trước khi viết. Tách rõ: được cơ quan y tế ghi nhận, kinh nghiệm dân gian, chưa có bằng chứng.
+  Cây độc phải nói rõ độc. Không ghi liều dùng. Chân trang luôn có câu "Để học, không tự dùng làm thuốc".
+- Nội dung và nguồn từng loài nằm trong hàm book() của build_notebook.py.
 
 Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Manh mối lấy từ đặc điểm thật của cây: ưa nắng hay ưa bóng, đất khô hay ẩm, mọc gần nhà hay gần nước,
@@ -149,7 +156,7 @@ Hai loại nền gặp nhau phải tan dần vào nhau theo mảng loang, không
 - Tránh: hoa lá đều tăm tắp, gân lá kẻ sọc song song, lá xếp tròn như sao biển,
   màu quá bão hòa, phát sáng quá mức.
 - Sổ vẽ kiểu vở ghi chép tự nhiên học xưa: giấy kẻ ô cũ, nét mực gạch bóng, bút chì màu, chữ viết tay,
-  chú thích có đường chấm. Dựng từ chính model (render_details.py, render_notebook_plants.py, build_notebook.py).
+  chú thích có đường nối. Dựng từ chính model (render_details.py, render_notebook_plants.py, build_notebook.py).
   Font: Square Peg và Alegreya SC, đều theo giấy phép SIL OFL 1.1.
 - Dựng theo ảnh thật. Ghi nguồn, tác giả và giấy phép của ảnh tham khảo.
 
