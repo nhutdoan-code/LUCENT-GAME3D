@@ -160,7 +160,7 @@ Shader "Lucent/Ground"
                 half damp = smoothstep(level - 0.10, level, hollow); // viền đất sũng quanh vũng
                 ground *= lerp(1.0h, 0.62h, damp);
                 if (cover < 0.01) return ground;
-                float2 ring = RainRings(p, 0.17) * 0.55;
+                float2 ring = RainOnWater(p, _WorldSpaceCameraPos.y * 0.0011 / max(v.y * v.y, 0.02)) * 0.42;
                 float2 breeze = float2(Noise(p * 9.0 + _LucentRain.w * 0.9), Noise(p * 9.0 + 40.0 - _LucentRain.w * 0.8)) - 0.5;
                 float3 n = normalize(float3(ring.x + breeze.x * 0.03, 1.0, ring.y + breeze.y * 0.03));
                 half fresnel = 0.03 + 0.97 * pow(1.0 - saturate(dot(n, v)), 5.0);

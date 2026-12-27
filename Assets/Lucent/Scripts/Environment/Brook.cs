@@ -24,6 +24,19 @@ namespace Lucent
                  + 0.12f * Math.Max(z - 9f, 0f) - 0.21f * Math.Max(-z, 0f);
         }
 
+        /// <summary>Quãng đường dọc theo dòng, tính từ đầu hạ nguồn, mét. Khớp với uv.x của mặt nước trong build_brook.py.</summary>
+        public static float WayAt(float z)
+        {
+            float way = 0f;
+            const float step = 0.05f;
+            for (float a = To; a < z; a += step)
+            {
+                float part = Math.Min(step, z - a), k = Slope(a + part * 0.5f);
+                way += (float)Math.Sqrt(1f + k * k) * part;
+            }
+            return way;
+        }
+
         /// <summary>Khoảng cách có dấu tới tim suối. Dương là bờ phải (x lớn).</summary>
         public static float Across(float x, float z)
         {

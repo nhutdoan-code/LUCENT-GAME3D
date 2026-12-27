@@ -28,19 +28,20 @@ namespace Lucent
 
         [Header("Do menu Lucent > M5.8 gán")]
         public GameController game;
-        public Material fallMaterial, dropMaterial;
+        public Material fallMaterial, dropMaterial, splashMaterial;
         public Transform barrelWater;
         public MeshRenderer gutterStream, overflow;
         public AudioClip rainSound, roofSound, pourSound;
 
         private readonly Matrix4x4[] matrices = new Matrix4x4[SplashSim.MaxDrops + SplashSim.MaxBubbles];
         private SplashSim splash;
+        private RainOnWater onWater;
         private MeshRenderer fall;
         private Mesh fallMesh, dropMesh;
         private Material streamMaterial, overflowMaterial;
         private AudioSource open, roof, pour;
         private Vector3 drift;
-        private float clock, under, beat, impactDebt, plopDebt;
+        private float clock, under, beat, impactDebt;
 
         private void Awake()
         {
@@ -55,6 +56,7 @@ namespace Lucent
             fall.enabled = false;
             dropMesh = BuildQuad();
             splash = new SplashSim(System.Environment.TickCount);
+            onWater = new RainOnWater(transform, splashMaterial);
             streamMaterial = gutterStream.material; // bản riêng, không sửa file vật liệu
             overflowMaterial = overflow.material;
             gutterStream.GetComponent<MeshFilter>().mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 6f);
@@ -85,6 +87,7 @@ namespace Lucent
         {
             Shader.SetGlobalVector(RainId, new Vector4(0f, 0f, 0f, 0f));
             if (fallMesh != null) Destroy(fallMesh);
+            if (onWater != null) onWater.Destroy();
             Shader.SetGlobalVector(ImpactId, new Vector4(0f, 0f, 0f, 0f));
             if (dropMesh != null) Destroy(dropMesh);
             if (streamMaterial != null) Destroy(streamMaterial);
@@ -116,6 +119,7 @@ namespace Lucent
             FlowIntoBarrel(dt, s);
             if (s.rain > 0.03f) RainOnGround(dt, s, eye, canopy);
             splash.Tick(dt, surface, landing.x, landing.z, RainWater.ImpactPower(s.runoff, landingSpeed));
+            onWater.Tick(eye, s.rain, surface, reading);
             if (!reading) DrawDrops();
             UpdateSound(dt, s, eye, canopy);
         }
@@ -159,14 +163,6 @@ namespace Lucent
             spill = Mathf.MoveTowards(spill, Mathf.Clamp01(game.Weather.Overflow / 0.12f), dt * 0.25f);
             overflow.enabled = spill > 0.01f;
             overflowMaterial.SetFloat(AmountId, spill);
-
-            // Mưa rơi thẳng vào miệng thùng.
-            plopDebt += dt * 26f * s.rain;
-            for (; plopDebt >= 1f; plopDebt--)
-            {
-                float a = Random.Range(0f, 6.2832f), d = r * 0.95f * Mathf.Sqrt(Random.Range(0f, 1f));
-                splash.Plop(RainSpots.BarrelX + Mathf.Sin(a) * d, surface, RainSpots.BarrelZ + Mathf.Cos(a) * d, 0.35f, true);
-            }
         }
 
         private float spill;

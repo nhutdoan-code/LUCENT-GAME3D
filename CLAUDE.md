@@ -121,6 +121,8 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Hiện ra sau một đêm mưa lớn khi người chơi đã gặp suối trong rừng (driftSeen), lúc không ai nhìn; rồi ở lại luôn. F6 là phím thử, bỏ khi xuất bản.
    - Người dùng chê bản đầu: suối như rãnh thoát nước, đá tròn đều như bong bóng. Suối phải rộng, hai bờ lệch nhau, có vũng sâu gờ nông; đá đủ cỡ, đủ dáng, vùi một phần.
      Ảnh sỏi và mặt đá: build_gravel.py. Đá tảng trong Brook.Boulders chép từ kết quả in ra của build_brook.py. Đi qua suối là lội nước.
+   - Mưa rơi xuống mặt nước (RainOnWater trong LucentRain.hlsl, LucentRainSplash.shader, RainOnWater.cs): số giọt theo Marshall - Palmer, vòng sóng theo hệ thức sóng
+     mặt nước, rồi vành nước, cột nước, giọt văng, bong bóng. Dùng chung cho suối, thùng, vũng nước, suối rừng. Tính trên card đồ họa, không tốn CPU.
    - Nền phẳng phải khoét cả khi tính bóng (ShadowCaster), nếu không sẽ che nắng cả lòng suối.
    - Mực nước, tốc độ, độ đục tính theo lượng mưa (công thức Manning). Hình lòng suối viết ở ba chỗ, phải khớp nhau: Brook.cs, LucentBrook.hlsl, build_brook.py.
 6. Các bước sau, làm lần lượt: đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;

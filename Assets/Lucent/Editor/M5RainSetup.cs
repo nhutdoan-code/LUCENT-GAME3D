@@ -60,6 +60,7 @@ namespace Lucent.EditorTools
 
             rain.fallMaterial = GetMaterial("Lucent/RainFall", "M_RainFall", ref ok);
             rain.dropMaterial = GetMaterial("Lucent/Drops", "M_Drops", ref ok);
+            rain.splashMaterial = GetMaterial("Lucent/RainSplash", "M_RainSplash", ref ok);
             if (rain.dropMaterial != null) rain.dropMaterial.enableInstancing = true;
             AssetDatabase.DeleteAsset(Folder + "M_Splash.mat"); // vòng nước vẽ sẵn của bản trước
             AssetDatabase.DeleteAsset("Assets/Lucent/Art/Shaders/LucentSplash.shader");

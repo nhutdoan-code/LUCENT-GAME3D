@@ -189,10 +189,21 @@ Shader "Lucent/Water"
                 float3 v = toEye / max(away, 0.001);
 
                 float2 d = Ripples(uv, away);
-                if (_LucentRain.x > 0.02 && away < 16.0) d += RainRings(i.positionWS.xz, 0.15).yx * 0.42 * (1.0 - Sheltered(i.positionWS)) * saturate(1.6 - away / 10.0);
                 half froth = 0.0;
                 if (_Brook > 0.5) d += StepWaves(i.positionWS.xz).yx * 0.30;
                 bool pool = distance(i.positionWS.xz, _LucentPool.xy) < _LucentPool.z + 0.03;
+                float pixel = away * 0.0011 / max(v.y, 0.12), matte = 0.0, lit = 0.0;
+                if (_LucentRain.x > 0.02)
+                {
+                    float open = 1.0 - Sheltered(i.positionWS);
+                    // Trong thùng nước đứng yên; ở suối thì vòng sóng bị dòng nước cuốn theo.
+                    float2 rings = (pool ? RainOnWater(i.positionWS.xz, pixel).yx : RainOnWater(uv + float2(Travel(), 0.0), pixel)) * 0.40 * open;
+                    d += rings;
+                    // Sườn sóng ngửa ra xa hứng nhiều ánh trời, sườn quay về phía mắt thì thấy lòng nước tối.
+                    lit = clamp(dot(rings, v.zx) * -2.9, -0.45, 1.0);
+                    // Nhìn xa không còn thấy từng vòng, chỉ thấy mặt nước lăn tăn mờ đi, mất bóng phản chiếu.
+                    matte = open * saturate(_LucentRain.x * 1.3) * smoothstep(0.0015, 0.010, pixel);
+                }
                 if (pool && _LucentImpact.z > 0.002) d += PoolWaves(i.positionWS.xz, froth).yx;
                 float3 n = normalize(float3(-d.y, 1.0, -d.x));
 
@@ -204,6 +215,7 @@ Shader "Lucent/Water"
                 // Sân trống nên suối trong sân thấy trời nhiều hơn suối rừng.
                 if (_Brook > 0.5) sky = 0.16 + 0.84 * smoothstep(0.16, 0.62, r.y + 0.16 * (Noise(r.xz * 2.6 + 2.0) - 0.5));
                 if (pool) sky = 0.06 + 0.94 * smoothstep(0.50, 0.86, r.y);
+                sky = lerp(sky, 0.62, matte * 0.75);
                 half3 skyLight = SampleSH(float3(0, 1, 0));
                 half3 mirror = lerp(skyLight * half3(0.20, 0.24, 0.16), lerp(skyLight, unity_FogColor.rgb, 0.4), sky);
 
@@ -223,11 +235,12 @@ Shader "Lucent/Water"
                 }
                 half3 body = _DeepColor.rgb * (skyLight * 1.6 + sun.color * sun.shadowAttenuation * 0.5);
                 half3 color = lerp(body, mirror, saturate(fresnel * (pool ? 3.0 : 1.6) + 0.05)) + sun.color * glint;
-                half alpha = lerp(0.25, 0.62, depth);
+                half alpha = lerp(0.25, 0.62, depth), crest = saturate(lit), trough = saturate(-lit);
                 // Nước lũ mang bùn: ngả nâu và khó nhìn thấy đáy.
                 color = lerp(color, half3(0.190, 0.128, 0.068) * (skyLight * 1.5 + sun.color * sun.shadowAttenuation * 0.55), murk * (1.0 - saturate(fresnel * 1.3)) * 0.92);
                 if (_Brook > 0.5) alpha = lerp(0.16 + 0.34 * depth, 0.92, murk);
-                alpha = max(alpha, fresnel) * smoothstep(0.0, 0.10, depth);
+                color = lerp(color, lerp(skyLight, unity_FogColor.rgb, 0.5) * 1.1, crest * 0.75) * (1.0 - trough * 0.8);
+                alpha = max(max(alpha, fresnel), max(crest * 0.80, trough * 0.75)) * smoothstep(0.0, 0.10, depth);
 
                 // Bọt trắng vỡ vụn quanh đá.
                 float grain = _Brook > 0.5 ? 2.6 : 1.0;
