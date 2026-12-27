@@ -127,6 +127,7 @@ namespace Lucent
                 P3 d = perches[i] - s.player;
                 float away = d.Flat;
                 if (away < safe || away > 18f) continue;
+                if (State != Doing.Away && CrossesHouse(Position, perches[i])) continue;
                 // Ưa cột gần, và khi người chơi đang ngồi thì ưa cột nằm trong tầm nhìn.
                 float score = 1f / (3f + away) * Range(0.5f, 1f);
                 if (inView && Math.Abs(GuestMath.Difference(s.lookYaw, d.Yaw)) > 42f) score *= 0.12f;
@@ -135,6 +136,17 @@ namespace Lucent
                 best = i;
             }
             return best;
+        }
+
+        // Không bay xuyên qua nhà.
+        private static bool CrossesHouse(P3 a, P3 b)
+        {
+            for (int i = 1; i < 16; i++)
+            {
+                P3 p = a + (b - a) * (i / 16f);
+                if (p.y < 8.5f && GrassGenerator.IsHouse(p.x, p.z)) return true;
+            }
+            return false;
         }
 
         private void FlyTo(P3 target, bool ground)
@@ -163,9 +175,14 @@ namespace Lucent
             P3 d = Position - awayFrom;
             float l = Math.Max(0.01f, d.Flat);
             // Bay lên ngọn cây ngoài rào, chếch sang một bên.
-            float yaw = d.Yaw + Range(-35f, 35f);
-            P3 target = Position + P3.Toward(yaw) * (l < 0.02f ? 14f : Range(13f, 18f));
-            target.y = Range(7f, 11f);
+            P3 target = Position;
+            for (int i = 0; i < 12; i++)
+            {
+                float yaw = d.Yaw + Range(-35f, 35f) * (1f + i * 0.4f);
+                target = Position + P3.Toward(yaw) * (l < 0.02f ? 14f : Range(13f, 18f));
+                target.y = Range(7f, 11f);
+                if (!CrossesHouse(Position, target)) break;
+            }
             FlyTo(target, false);
             leaving = true;
         }

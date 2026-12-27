@@ -115,25 +115,17 @@ def pine_seedling():
     m.object("pine")
 
 
-def frond():
-    """Mot la duong xi ngat tay: song la, la chet va thuy nho."""
-    m, rng = rd.M(), random.Random(8)
-    q = np.linspace(0, 1, 40)
-    ax = np.stack([.10 * np.sin(q * 2.2), -.10 * np.sin(q * 2.6), q * 1.9], 1)
-    m.tube(ax, .012 - .008 * q, (.50, .44, .26), 7)
-    for i in range(7, 39):
-        t = i / 39
-        for s in (-1, 1):
-            l = .46 * math.sin(math.pi * (.12 + .86 * t) ** .85) ** .9
-            d = np.array([s * .92, -.05, .42]); d /= np.linalg.norm(d)
-            u = np.linspace(0, 1, 9)
-            br = ax[i] + d * (l * u)[:, None] + np.array([0, .10 * l, 0]) * (u ** 2)[:, None]
-            m.tube(br, .005 - .003 * u, (.46, .52, .28), 4)
-            for j in range(1, 9):
-                for z in (-1, 1):
-                    e = d * .45 + np.array([0, 0, 1.0]) * z
-                    rd.blade(m, br[j], e, np.array([1.0, 0, 0]), l * .19 * (1.12 - .7 * u[j]), .62, np.array([.34, .49, .22]) * rng.uniform(.85, 1.15), rows=4, cols=3, bend=.05)
-    m.object("frond")
+def fern_leaf():
+    """Dung chiec la cua bui duong xi trong rung: cung anh, cung dang, chi khac la da ngat xuong."""
+    b = env.Builder()
+    q = np.linspace(0, 1, 13)
+    # Bay chech sang ngang de nam gon tren mat ghe
+    along, side = np.array([.93, 0, .36]), np.array([-.36, 0, .93])
+    pts = along * ((q - .5) * .34)[:, None] + np.array([0, 1.0, 0]) * (.006 + .030 * np.sin(q * math.pi) * (1 - .4 * q))[:, None] + side * (.012 * np.sin(q * 2.6))[:, None]
+    env.strip(b, "fern", pts, .235, side, (0, 1.0, 0), (1.0, 1.0, .95), 245)
+    s = np.linspace(0, 1, 6)
+    glade.tube(b, pts[0] - along * (.085 * s)[:, None] - np.array([0, .002, 0]) * s[:, None], .0021, (112, 96, 58), 7)
+    return b
 
 
 def pebble(m, at, r, tone, seed):
@@ -245,7 +237,7 @@ def main():
     lay(*take(gnawed), .105, "spruce_back", out, 1.35)
     lay(*take(lambda: rd.cone("pine")), .056, "pine", out, 1.0)
     lay(*take(pine_seedling), .072, "pine_back", out, 0, up="stand")
-    lay(*take(frond), .15, "fern", out, 1.3)
+    fern_leaf().write(os.path.join(out, "keep_fern.lmesh"))
     P, C, F = take(rd.crozier)
     lay(P, C, F, .11, "fern_back", out, 1.45)
     P, C, F = take(rd.birch_leaf)

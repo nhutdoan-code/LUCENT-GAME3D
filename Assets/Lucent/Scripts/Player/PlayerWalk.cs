@@ -48,6 +48,7 @@ namespace Lucent
 
         private void Awake()
         {
+            GetComponent<Camera>().nearClipPlane = 0.05f; // đứng sát thân cây hay vách nhà không nhìn xuyên vào trong
             look = GetComponent<FreeLookCamera>();
             Map = new WalkMap();
             motion = new WalkMotion(System.Environment.TickCount);

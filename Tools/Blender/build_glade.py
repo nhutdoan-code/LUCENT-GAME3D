@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 
 import build_environment as env
+import solids
 from build_environment import UP, Builder, boulder, flat_color, log, strip, unit_rows
 
 GX, GZ, RADIUS, RING = 14.9, 51.0, 8.0, 2.3
@@ -832,18 +833,55 @@ def brook(path, seconds=17, rate=44100):
         w.writeframes((out * 32767).astype("<i2").tobytes())
 
 
+def register_trunks(out):
+    """Doc than cay tu model da ghi, dat vao danh sach vat cung."""
+    if solids.TRUNKS:
+        return
+    import struct
+    profile = {}
+    for kind in env.KINDS:
+        for lod in range(3):
+            d = open(os.path.join(out, "env_%s_%d.lmesh" % (kind, lod)), "rb").read()
+            _, nv, ns = struct.unpack("<iii", d[4:16])
+            o, subs = 16, []
+            for _ in range(ns):
+                l = struct.unpack("<i", d[o:o + 4])[0]
+                subs.append((d[o + 4:o + 4 + l].decode(), struct.unpack("<i", d[o + 4 + l:o + 8 + l])[0]))
+                o += 8 + l
+            P = np.frombuffer(d, "<f4", nv * 3, o).reshape(-1, 3)
+            o += nv * 36
+            for name, count in subs:
+                if name.startswith("Bark") and (kind, lod) not in profile:   # lop vo dau tien la than, sau do la canh
+                    ids = np.unique(np.frombuffer(d, "<i4", count, o))
+                    v = P[ids]
+                    # chi lay than, khong lay canh: canh nam xa truc
+                    v = v[np.hypot(v[:, 0], v[:, 2]) < .45]
+                    profile[kind, lod] = solids.trunk_profile(v)
+                o += count * 4
+    base = [("env_%s_%d %.2f %.2f %.3f %.1f" % (env.KINDS[k], lod, x, z, s, yaw)) for k, lod, x, z, s, yaw in env.place_trees()]
+    for t in trees(base):
+        name, x, z, s, yaw, tilt, _ = t.split()
+        x, z, s, tilt = float(x), float(z), float(s), math.radians(float(tilt))
+        kind, lod = name[4:-2], int(name[-1])
+        to = np.array([-x, -z]) / max(1e-6, math.hypot(x, z))
+        prof = np.interp(np.arange(25) * solids.STEP / s, np.arange(25) * solids.STEP, profile[kind, lod]) * s
+        solids.TRUNKS.append((x, z, 0.0, to[0] * math.tan(tilt), to[1] * math.tan(tilt), prof))
+
+
 def main():
     out, tex = sys.argv[sys.argv.index("--") + 1:][:2]
     save = lambda b, n: b.write(os.path.join(out, n + ".lmesh"))
     save(ground(), "env_glade_ground")
-    save(plants(), "env_glade_plants")
-    save(linnea_ring(), "env_linnea_ring")
+    register_trunks(out)
+    leaves = ("Foliage", "Plant")
+    save(solids.clear(plants(), leaves), "env_glade_plants")
+    save(solids.clear(linnea_ring(), leaves), "env_linnea_ring")
     save(sprout(), "env_linnea_sprout")
     save(water(), "env_creek_water")
-    save(creek_plants(), "env_creek_plants")
-    save(forget_me_not(), "env_forget_me_not")
+    save(solids.clear(creek_plants(), leaves), "env_creek_plants")
+    save(solids.clear(forget_me_not(), leaves), "env_forget_me_not")
     save(tracks(), "env_tracks")
-    save(track_linnea(), "env_track_linnea")
+    save(solids.clear(track_linnea(), leaves), "env_track_linnea")
     with open(os.path.join(out, "env_creek_flowers.txt"), "w") as f:
         f.write("\n".join("%.2f %.2f %.2f" % q for q in FLOWERS) + "\n")
     for x in np.arange(4, 40, 0.8):       # cho reu day, ngay canh loi di

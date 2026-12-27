@@ -7,7 +7,7 @@ namespace Lucent
     {
         private const float FastForwardScale = 10f;
         private const float AutoSaveSeconds = 10f;
-        private const int SeedsThatRoot = 16;
+        private const int SeedsThatRoot = 2; // cả trăm hạt bay đi, chỉ một hai hạt gặp đất hợp
 
         [Header("Do menu Lucent > M2 tự gán")]
         public DayCycle day;
@@ -108,8 +108,8 @@ namespace Lucent
                 if (rooted < SeedsThatRoot && meadow.Sow(x, z, seconds)) rooted++;
             });
             Say(rooted > 0
-                ? "Hạt bay " + Wind.DirectionName() + ". Bồ công anh mới sẽ mọc ở nơi hạt rơi."
-                : "Hạt bay vào rừng. Lần sau thử chờ gió đổi hướng nhé.");
+                ? "Hạt bay " + Wind.DirectionName() + ". Cả trăm hạt, chỉ một hai hạt gặp được đất hợp."
+                : "Hạt bay hết vào rừng.");
 
             if (first) story.OnSeedsReleased(plantView.HeadPosition);
             if (home != null) home.OnReleased(rooted);

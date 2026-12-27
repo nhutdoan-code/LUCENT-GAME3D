@@ -644,11 +644,157 @@ def needles():
     return (-.02, 0, .58), 1.32, 0
 
 
+def petal_flower(m, at, face, size, rng, blue=(.36, .56, .90), bud=0):
+    """Hoa luu ly: nam canh tron, vong mat vang, tia trang tu mat ra."""
+    f = np.asarray(face, float); f /= np.linalg.norm(f)
+    u = np.cross(f, [.13, .1, 1.0]); u /= np.linalg.norm(u)
+    v = np.cross(f, u); at = np.asarray(at, float); t0 = rng.uniform(0, 6.28)
+    for k in range(5):
+        a = t0 + k * 1.2566
+        d, n = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+        x, y = np.meshgrid(np.linspace(0, 1, 11), np.linspace(-1, 1, 9), indexing="ij")
+        half = .47 * np.sin(math.pi * np.clip(x * .80 + .05, 0, 1)) ** .75
+        lift = .05 * x + .07 * np.abs(y) * half - .05 * x ** 3
+        p = at + size * ((.13 + .87 * x * (1 - .05 * np.exp(-(y / .2) ** 2)))[..., None] * d + (y * half)[..., None] * n + lift[..., None] * f)
+        ray = (np.exp(-(y / .16) ** 2) * np.clip(1 - x * 1.5, 0, 1))[..., None]
+        c = np.asarray(blue) * (.90 + .16 * x)[..., None]
+        m.grid(p, c * (1 - .8 * ray) + np.array([.97, .97, .98]) * .8 * ray)
+    for k in range(5):
+        a = t0 + k * 1.2566 + .628
+        ball(m, at + size * (.16 * (u * math.cos(a) + v * math.sin(a)) + .06 * f), size * .085, (.95, .78, .22), 1, n=8)
+    ball(m, at + size * .02 * f, size * .10, (.42, .30, .14), 1, n=8)
+
+
+def forget_plant():
+    """Ca cay luu ly nuoc: than ngam bo ngang ra re, ba than dung, ngu cuon nhu duoi bo cap."""
+    m, rng = M(), random.Random(12)
+    green = np.array([.40, .55, .28])
+    q = np.linspace(0, 1, 60)
+    base = np.stack([-.62 + 1.20 * q, 0 * q, -.02 + .035 * np.sin(q * 9)], 1)
+    m.tube(base, .020 - .006 * q, (.60, .52, .34), 9)
+    for k in range(9):                         # re moc tung chum o dot
+        c = base[3 + k * 6]
+        for r in range(6):
+            s = np.linspace(0, 1, 16); l = rng.uniform(.16, .36); a = rng.uniform(-.6, .6); w = rng.uniform(-3, 3)
+            m.tube(c + np.stack([l * a * s + .018 * np.sin(s * 7 + w), .03 * rng.uniform(-1, 1) * s, -l * s], 1), .0048 * (1 - .75 * s), (.74, .62, .44), 5)
+
+    def cyme(at, ang, s, length, open_n):
+        """Truc hoa: doan dau da no thang, ngon con cuon."""
+        n = 46; t = np.linspace(0, 1, n)
+        turn = ang + s * np.where(t > .52, ((t - .52) / .48) ** 1.5 * 6.6, .25 * t)
+        step = length / n * np.where(t > .52, 1 - .62 * (t - .52) / .48, 1)
+        pts = np.asarray(at) + np.stack([np.cumsum(np.sin(turn) * step), 0 * t - .02, np.cumsum(np.cos(turn) * step)], 1)
+        m.tube(pts, .0075 - .005 * t, green * .95, 7)
+        for k in range(17):
+            i = int(3 + k * 4.2) if k < open_n else int(3 + open_n * 4.2 + (k - open_n) * 2.0)
+            if i >= n: break
+            tan = np.array([math.sin(turn[i]), 0, math.cos(turn[i])]); out = np.array([-tan[2], 0, tan[0]]) * s * -1
+            side = 1 if k % 2 else -.85
+            d = out * side + np.array([0, -.7 if k % 2 else -.25, 0]) + tan * .35; d /= np.linalg.norm(d)
+            opened = k < open_n
+            l = (.085 - .002 * k) if opened else .034 - .0010 * k
+            tip = pts[i] + d * l
+            m.tube([pts[i], (pts[i] + tip) / 2 + np.array([0, 0, .004]), tip], [.0036, .0032, .0040], green, 5)
+            if opened:
+                m.tube([tip - d * .012, tip + d * .012], [.0075, .0125], green * .9, 8)
+                petal_flower(m, tip + d * .016, d + np.array([0, -1.5, .25]), rng.uniform(.047, .056), rng)
+            else:
+                m.tube([tip - d * .008, tip + d * .006, tip + d * .024], [.004, .0095, .003], green * 1.05, 7)
+                ball(m, tip + d * .020, .0105 - .0003 * k, (.86, .52, .66), 1, (.85, .85, 1.15), 9)
+
+    for x0, lean, h, seed in ((-.30, -.20, 1.02, 0), (.02, .04, 1.30, 1), (.34, .26, .92, 2)):
+        t = np.linspace(0, 1, 44)
+        i0 = int((x0 + .62) / 1.20 * 59)
+        st = base[i0] + np.stack([lean * t ** 1.3 * h + .02 * np.sin(t * 8 + seed), 0 * t, h * t], 1)
+        m.tube(st, .0165 - .008 * t, green * np.array([.95, .95, .9]), 6)
+        for k in range(8):
+            i = int(3 + k * 4.6); s = 1 if (k + seed) % 2 else -1
+            l = .30 * math.sin(math.pi * (.30 + .52 * k / 8)) * rng.uniform(.9, 1.08) * (.8 + .2 * h)
+            a = np.array([s, -.18, .62 + .06 * k])
+            blade(m, st[i], a, np.array([-.62 * s, -.95, .35]) + np.array([0, 0, .3]), l, .27, green * rng.uniform(.88, 1.14), vein=.28, bend=.16, cup=.05, rows=23, pw=.95)
+        top = st[-1]
+        for s, l, n in ((-1, .56, 6), (1, .64, 7)):
+            cyme(top, lean * .5 + s * .42, s, l * (.86 if seed != 1 else 1), n if seed != 0 else n - 1)
+        if seed == 1:                          # canh hoa phu
+            cyme(st[33], -.75, -1, .42, 5)
+    m.object("forget_plant")
+    return (0, 0, .58), 2.36, 0
+
+
+def forget_flower():
+    m, rng = M(), random.Random(3)
+    rng.uniform = lambda a, b: math.pi / 2
+    petal_flower(m, (0, 0, 0), (0, -1, .02), 1.0, rng)
+    m.object("forget_flower")
+    return (0, 0, 0), 2.12, 0
+
+
+def forget_bud():
+    """Mot nhanh ngon: nu hong cuon, hoa vua ngả tim, hoa xanh."""
+    m, rng = M(), random.Random(9)
+    n = 60; t = np.linspace(0, 1, n); green = np.array([.42, .56, .30])
+    turn = .35 + np.where(t > .35, ((t - .35) / .65) ** 1.35 * 7.4, 0)
+    step = 2.0 / n * (1 - .60 * t)
+    pts = np.stack([np.cumsum(np.sin(turn) * step), 0 * t, np.cumsum(np.cos(turn) * step)], 1)
+    m.tube(pts, .030 - .020 * t, green, 9)
+    for k in range(15):
+        i = 6 + int(k * 3.6)
+        tan = np.array([math.sin(turn[i]), 0, math.cos(turn[i])]); out = np.array([-tan[2], 0, tan[0]])
+        d = out + np.array([0, -.5 * (k % 2), 0]) + tan * .3; d /= np.linalg.norm(d)
+        l = .20 - .010 * k; tip = pts[i] + d * l
+        m.tube([pts[i], tip], [.013, .015], green, 6)
+        size = .070 - .0026 * k
+        for j in range(5):                     # dai co long
+            a = j * 1.2566; o = np.cross(d, [0, 1.0, .1]); o /= np.linalg.norm(o); w = np.cross(d, o)
+            e = o * math.cos(a) + w * math.sin(a)
+            m.tube([tip - d * .01, tip + e * size * .8 + d * size * .5, tip + e * size * .55 + d * size * 1.7], [.010, .012, .003], green * .9, 5)
+        if k < 3:
+            petal_flower(m, tip + d * .07, d + np.array([0, -1.1, 0]), .20, rng, ((.38, .56, .90), (.52, .54, .88), (.74, .54, .82))[k])
+        else:
+            ball(m, tip + d * size * 1.25, size * .72, np.array([.88, .50, .64]) * (1 - .01 * k), 1, (.9, .9, 1.3), 12)
+    m.object("forget_bud")
+    return (.36, 0, .60), 1.75, .05
+
+
+def forget_seed():
+    """Dai mo, ben trong bon hat den bong; canh la mot hat phong to."""
+    m, rng = M(), random.Random(2)
+    green = np.array([.56, .56, .32])
+    for k in range(5):
+        a = k * 1.2566 + .3; o = np.array([math.cos(a), math.sin(a) * .9, 0])
+        blade(m, o * .16 + np.array([-.55, 0, -.32]), o + np.array([0, 0, 1.15]), np.array([-o[1], o[0], 0]), .72, .46, green * rng.uniform(.9, 1.1), vein=.12, bend=-.25, rows=13)
+    m.tube([(-.72, 0, -.95), (-.62, 0, -.60), (-.55, 0, -.34)], [.05, .055, .10], green * .9, 10)
+    ink = lambda t, a: (np.array([.13, .10, .09]) + np.array([.55, .52, .48]) * (np.exp(-((t - .75) / .16) ** 2) * np.exp(-((np.mod(a, 6.2832) - 4.1) / .30) ** 2))[..., None])
+    for k in range(4):
+        a = k * 1.5708 + .5
+        ball(m, (-.55 + .15 * math.cos(a), -.06 + .15 * math.sin(a), -.02 + .05 * (k % 2)), .135, ink, 1, (.78, .72, 1.25), 18)
+    ball(m, (.62, 0, -.10), .40, ink, 1, (.74, .50, 1.22), 34)
+    m.object("forget_seed")
+    return (0, 0, -.10), 2.05, 0
+
+
+def forget_cutting():
+    """Nhanh cat cam xuong bun da ra re."""
+    m, rng = M(), random.Random(7)
+    green = np.array([.42, .56, .29]); t = np.linspace(0, 1, 26)
+    st = np.stack([.10 * np.sin(t * 2.2), 0 * t, -.30 + 1.15 * t], 1)
+    m.tube(st, .028 - .008 * t, green, 9)
+    m.tube([st[0] - np.array([.012, 0, .012]), st[0] + np.array([.012, 0, .008])], [.030, .030], (.76, .80, .60), 9)
+    for i, s, l in ((12, 1, .42), (15, -1, .46), (19, 1, .40), (22, -1, .30), (25, 1, .20)):
+        blade(m, st[i], np.array([s, -.15, .8]), np.array([-.6 * s, -.95, .6]), l, .30, green * rng.uniform(.9, 1.12), vein=.28, bend=.15, cup=.05, rows=19)
+    for k in range(15):
+        s = np.linspace(0, 1, 18); l = rng.uniform(.18, .46); a = rng.uniform(-1.1, 1.1); i = rng.choice((0, 1, 2, 5, 6))
+        m.tube(st[i] + np.stack([l * a * s + .03 * np.sin(s * 6 + k), .05 * rng.uniform(-1, 1) * s, -l * s ** 1.1], 1), .010 * (1 - .75 * s), (.80, .70, .52), 6)
+    m.object("forget_cutting")
+    return (.04, 0, .10), 1.75, 0
+
+
 ITEMS = {"dandelion": (dandelion, 1500, 1500), "leaf": (leaf, 500, 1300), "seed": (seed, 700, 1100), "spruce_cone": (lambda: cone("spruce"), 600, 1200),
          "pine_cone": (lambda: cone("pine"), 900, 1000), "catkin": (catkin, 600, 1200), "linnea": (linnea, 1700, 1000), "fruit": (fruit, 700, 900), "myosotis": (myosotis, 1300, 1500),
          "clover": (clover, 1550, 1400), "clover_leaf": (clover_leaf, 1100, 1100), "bilberry": (bilberry, 1400, 1200), "berry": (berry, 900, 1000),
          "crozier": (crozier, 1000, 1200), "moss": (moss, 1700, 1400), "moss_step": (moss_step, 1200, 1200), "sedge": (sedge, 1300, 1500), "sedge_cut": (sedge_cut, 1700, 900),
-         "birch_leaf": (birch_leaf, 900, 1200), "winged": (winged, 900, 1000), "needles": (needles, 800, 1100)}
+         "forget_plant": (forget_plant, 1900, 2100), "forget_flower": (forget_flower, 900, 900), "forget_bud": (forget_bud, 1000, 1000), "forget_seed": (forget_seed, 1200, 900),
+         "forget_cutting": (forget_cutting, 800, 1200), "birch_leaf": (birch_leaf, 900, 1200), "winged": (winged, 900, 1000), "needles": (needles, 800, 1100)}
 
 
 def simple(name, normal):

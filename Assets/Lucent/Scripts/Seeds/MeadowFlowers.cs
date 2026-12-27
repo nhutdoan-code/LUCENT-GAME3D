@@ -9,14 +9,17 @@ namespace Lucent
     {
         public float x, z;
         public float age; // giây; âm nghĩa là hạt còn đang bay tới
+        public float withering; // 0 là đang sống, lên tới 1 thì cây tàn hẳn
     }
 
     /// <summary>Những cây bồ công anh mới mọc lên ở nơi hạt rơi xuống, làm khu vườn nở vàng dần.</summary>
     public class MeadowFlowers : MonoBehaviour
     {
-        private const int Capacity = 240;
+        // Hạt nhiều nhưng ít hạt nảy mầm, và khu vườn chỉ nuôi được chừng này cây. Cây già nhường chỗ cho cây mới.
+        private const int Capacity = 10;
+        private const float WitherSeconds = 45f;
         private const float GrowSeconds = 75f;
-        private const float MinSpacing = 0.32f;
+        private const float MinSpacing = 0.95f;
         private const float BloomHeight = 0.142f; // phải khớp với meadow_dandelion() trong build_environment.py
 
         [Header("Do menu Lucent > M4.3 gán")]
@@ -45,7 +48,7 @@ namespace Lucent
         /// <returns>false nếu chỗ này không mọc được.</returns>
         public bool Sow(float x, float z, float secondsToLand)
         {
-            if (flowers.Count >= Capacity || !ForestClearing.CanGrowFlower(x, z)) return false;
+            if (!ForestClearing.CanGrowFlower(x, z)) return false;
             foreach (MeadowFlower f in flowers)
                 if ((f.x - x) * (f.x - x) + (f.z - z) * (f.z - z) < MinSpacing * MinSpacing) return false;
             Add(new MeadowFlower { x = x, z = z, age = -secondsToLand });
@@ -54,6 +57,19 @@ namespace Lucent
 
         public void Tick(float dt)
         {
+            // Danh sách xếp theo thứ tự mọc nên cây đầu tiên là cây già nhất. Mỗi lúc chỉ một cây tàn.
+            if (flowers.Count > Capacity)
+            {
+                MeadowFlower old = flowers[0];
+                old.withering += dt / WitherSeconds;
+                flowers[0] = old;
+                if (old.withering >= 1f)
+                {
+                    Destroy(bodies[0].gameObject);
+                    flowers.RemoveAt(0);
+                    bodies.RemoveAt(0);
+                }
+            }
             for (int i = 0; i < flowers.Count; i++)
             {
                 if (flowers[i].age >= GrowSeconds) continue;
@@ -70,7 +86,7 @@ namespace Lucent
             for (int i = 0; i < flowers.Count; i++)
             {
                 float dx = flowers[i].x - x, dz = flowers[i].z - z;
-                if (flowers[i].age < GrowSeconds * 0.8f || dx * dx + dz * dz > within * within) continue;
+                if (flowers[i].age < GrowSeconds * 0.8f || flowers[i].withering > 0f || dx * dx + dz * dz > within * within) continue;
                 Vector3 top = bodies[i].TransformPoint(0f, BloomHeight, 0f);
                 into.Add(new P3(top.x, top.y, top.z));
             }
@@ -112,7 +128,7 @@ namespace Lucent
             Count = 0;
             for (int i = 0; i < flowers.Count; i++)
             {
-                float size = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(flowers[i].age / GrowSeconds));
+                float size = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(flowers[i].age / GrowSeconds) * (1f - flowers[i].withering));
                 bool visible = size > 0.02f;
                 if (visible) Count++;
                 if (bodies[i].gameObject.activeSelf != visible) bodies[i].gameObject.SetActive(visible);

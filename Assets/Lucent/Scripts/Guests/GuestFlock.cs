@@ -147,7 +147,7 @@ namespace Lucent
 
             Surroundings forInsects = s;
             forInsects.daylight = s.daylight && eye.position.z < InsectsUntilZ;
-            int wanted = Mathf.Min(MaxBees, 2 + game.meadow.Count / 8);
+            int wanted = Mathf.Min(MaxBees, 2 + game.meadow.Count / 3);
             for (int i = 0; i < MaxBees; i++)
             {
                 Surroundings b = forInsects;

@@ -105,7 +105,7 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    Loài sống quanh năm và loài chỉ ghé mùa hè. Riêng nai sừng tấm chỉ có dấu chân, không bao giờ thấy.
 3. Mỗi lần về nhà có một thứ đã khác; thả hạt thì đêm đó rừng đáp lại; để đồ lên ghế, lần sau mở game đã bị đổi.
    Bỏ chơi lâu không bị phạt, không điểm danh hằng ngày. Làm xong thì cho vài người chưa biết game chơi thử.
-   Đã dựng, chờ duyệt (HomeRules.cs, HomeSigns.cs, build_keepsakes.py, menu M5.7):
+   Đã dựng, người dùng thấy tò mò hơn (HomeRules.cs, HomeSigns.cs, build_keepsakes.py, menu M5.7):
    - Nhặt được 8 món, để lên ghế, qua đêm hoặc lần sau mở game thì đổi thành thứ khác; bày lên bậu cửa sổ.
    - Thả hạt khi cây khỏe: đêm đó dấu chân tiến thêm một đoạn từ cổng vào tới ghế, hoặc có một bông hoa dương xỉ ở đầu lối mòn.
    - Mỗi chuyến vào sâu trong rừng: hoa ngả về phía cổng, ghế dời chỗ, đèn sáng ban ngày, vòng mầm quanh ụ đất.
@@ -144,6 +144,8 @@ Hai loại nền gặp nhau phải tan dần vào nhau theo mảng loang, không
   không dùng màu trơn.
 - Cỏ: nền là ảnh thảm cỏ dựng thật (T_Turf, build_ground_textures.py), trên đó là bụi cỏ mảnh, ngắn, cong,
   vài đám cỏ ba lá. Không dùng lá to bản cắm rời từng chiếc.
+- Không để vật này xuyên qua vật khác. Mọi bụi cây phải qua solids.clear() trước khi ghi; vật mới đặt trong cảnh phải kiểm tra
+  với thân cây, đá, hàng rào, nhà. Món cầm trên tay phải giống hệt cây ngoài cảnh.
 - Tránh: hoa lá đều tăm tắp, gân lá kẻ sọc song song, lá xếp tròn như sao biển,
   màu quá bão hòa, phát sáng quá mức.
 - Sổ vẽ kiểu vở ghi chép tự nhiên học xưa: giấy kẻ ô cũ, nét mực gạch bóng, bút chì màu, chữ viết tay,

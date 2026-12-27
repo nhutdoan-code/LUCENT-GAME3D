@@ -140,18 +140,18 @@ namespace Lucent
                 if (DistanceToWalkable(x, z) > 0.8f || PlantBed.GrassAmount(x, z) < 1f || IsBare(x, z)) continue;
 
                 float y = GroundAt(x, z) + Range(0.012f, 0.030f);
-                float size = Range(0.0065f, 0.0125f), turn = Range(0f, 6.2832f), tone = Range(0.82f, 1.15f);
+                float size = Range(0.0095f, 0.0175f), turn = Range(0f, 6.2832f), tone = Range(0.82f, 1.15f);
                 byte r = ToByte(66f * tone), g = ToByte(98f * tone), b = ToByte(46f * tone);
                 byte lr = ToByte(88f * tone), lg = ToByte(118f * tone), lb = ToByte(66f * tone);
                 int leaflets = 3;
                 if (fourLeaf == null && z > 13f && z < 24f && patch > 0.74f && DistanceToWalkable(x, z) <= 0f && random.NextDouble() < 0.01)
                 {
                     leaflets = 4;
-                    size = 0.0165f;
+                    size = 0.0210f;
                     y += 0.022f;
                     fourLeaf = new[] { x, y, z };
                 }
-                if (leaflets == 3 && random.NextDouble() < 0.030) AddCloverHead(x, z);
+                if (leaflets == 3 && patch > 0.72f && random.NextDouble() < 0.020) AddCloverHead(x, z);
                 for (int k = 0; k < leaflets; k++)
                 {
                     float a = turn + k * 6.2832f / leaflets, sx = (float)Math.Sin(a), cz = (float)Math.Cos(a);
@@ -171,34 +171,34 @@ namespace Lucent
         // Bông trắng hình cầu trên một cuống mảnh, hơi cao hơn cỏ.
         private void AddCloverHead(float x, float z)
         {
-            float ground = GroundAt(x, z), top = ground + Range(0.055f, 0.085f), r = Range(0.0075f, 0.0105f);
+            float ground = GroundAt(x, z), top = ground + Range(0.060f, 0.095f), r = Range(0.0125f, 0.0160f);
             int stem = vertices.Count;
             Add(x - 0.0008f, ground, z, 84, 104, 52, 0.1f);
             Add(x + 0.0008f, ground, z, 84, 104, 52, 0.1f);
             Add(x, top, z, 110, 128, 74, 0.6f);
             indices.Add(stem); indices.Add(stem + 1); indices.Add(stem + 2);
 
-            const int sides = 7, rings = 4;
-            int first = vertices.Count;
-            for (int i = 0; i <= rings; i++)
+            // Vài chục cánh nhỏ cong lên, xếp quanh một khối cầu; hàng dưới đã già thì rủ xuống và ngả hồng nâu.
+            const int petals = 34;
+            for (int i = 0; i < petals; i++)
             {
-                double t = Math.PI * i / rings;
-                for (int k = 0; k < sides; k++)
-                {
-                    // Cánh nhỏ xù ra nên mặt ngoài gồ ghề, phần dưới ngả nâu hồng.
-                    double a = 6.2832 * (k + 0.5 * (i & 1)) / sides;
-                    float q = r * Range(0.84f, 1.14f), up = (float)Math.Cos(t), old = Math.Max(0f, -up);
-                    Add(x + (float)(Math.Sin(t) * Math.Cos(a)) * q, top + up * q, z + (float)(Math.Sin(t) * Math.Sin(a)) * q,
-                        ToByte(228f - 60f * old), ToByte(222f - 92f * old), ToByte(204f - 96f * old), 0.6f);
-                }
+                float up = 1f - 1.8f * (i + 0.5f) / petals, flat = (float)Math.Sqrt(1f - up * up);
+                double a = i * 2.39996;
+                float dx = (float)Math.Cos(a) * flat, dz = (float)Math.Sin(a) * flat, old = Math.Max(0f, -up);
+                float lift = up < -0.35f ? -0.9f : 0.75f, sx = -(float)Math.Sin(a), sz = (float)Math.Cos(a);
+                float w = r * 0.21f, reach = r * Range(0.92f, 1.08f);
+                byte lr = ToByte(178f - 24f * old), lg = ToByte(172f - 60f * old), lb = ToByte(138f - 50f * old);
+                byte tr = ToByte(242f - 58f * old), tg = ToByte(238f - 98f * old), tb = ToByte(226f - 104f * old);
+                int first = vertices.Count;
+                float bx = x + dx * r * 0.42f, by = top + up * r * 0.42f, bz = z + dz * r * 0.42f;
+                float ex = x + dx * reach, ey = top + (up + 0.30f * lift) * reach, ez = z + dz * reach;
+                Add(bx - sx * w * 0.6f, by, bz - sz * w * 0.6f, lr, lg, lb, 0.6f);
+                Add(bx + sx * w * 0.6f, by, bz + sz * w * 0.6f, lr, lg, lb, 0.6f);
+                Add(ex + sx * w, ey, ez + sz * w, tr, tg, tb, 0.6f);
+                Add(ex - sx * w, ey, ez - sz * w, tr, tg, tb, 0.6f);
+                indices.Add(first); indices.Add(first + 1); indices.Add(first + 2);
+                indices.Add(first); indices.Add(first + 2); indices.Add(first + 3);
             }
-            for (int i = 0; i < rings; i++)
-                for (int k = 0; k < sides; k++)
-                {
-                    int a = first + i * sides + k, b = first + i * sides + (k + 1) % sides;
-                    indices.Add(a); indices.Add(b); indices.Add(a + sides);
-                    indices.Add(b); indices.Add(b + sides); indices.Add(a + sides);
-                }
             cloverHeads.Add(x);
             cloverHeads.Add(top);
             cloverHeads.Add(z);

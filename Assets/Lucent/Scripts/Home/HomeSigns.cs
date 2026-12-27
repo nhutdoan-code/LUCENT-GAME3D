@@ -13,7 +13,9 @@ namespace Lucent
         private const float ReachStool = 1.6f;
         private static readonly Vector3 StoolHome = new Vector3(0.75f, 0.515f, -9.0f);
         private static readonly Vector3 StoolAway = new Vector3(0.30f, 0f, 3.95f); // bên kia ụ hoa, đối diện chỗ ngồi
-        private static readonly Vector3 HandPlace = new Vector3(0.17f, -0.15f, 0.42f);
+        // Món đồ được đưa sát mắt và thu nhỏ tương ứng: trông y như cũ mà không thò xuyên qua thân cây hay vách nhà.
+        private const float HandScale = 0.4f;
+        private static readonly Vector3 HandPlace = new Vector3(0.17f, -0.15f, 0.42f) * HandScale;
 
         // Cùng thứ tự với things: lấy ở cây nào, gọi là gì.
         private static readonly NotebookPage[] Sources =
@@ -56,6 +58,7 @@ namespace Lucent
                 onLedge[i].position = ledgeFrom + ledgeStep * i;
                 onLedge[i].gameObject.SetActive(false);
             }
+            inHand[0].parent.localScale = Vector3.one * HandScale;
             foreach (Transform t in inHand) t.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 

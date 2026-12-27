@@ -736,6 +736,82 @@ def page_more(key):
     return p
 
 
+# ------------------------------------------------------------------ Kieu trang moi: cay lon, chu len vao khoang trong
+def flow(layer, busy, box, paragraphs, size=39, leading=46, gap=20):
+    """Viet chu vao cho trong quanh hinh. busy: mat na cho da co hinh. paragraphs: (tieu de, noi dung). Tra ve y cuoi."""
+    x0, y0, x1, y1 = box
+    f = font(HAND, size)
+    space = f.getlength(" ") * 1.06
+    solid = cv2.dilate(busy.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (gap * 2 + 1, gap * 2 + 1)))
+
+    def spans(y):
+        row = solid[max(0, int(y - size * .62)):int(y + size * .22), x0:x1].any(0)
+        edges = np.flatnonzero(np.diff(np.concatenate([[1], row.astype(int), [1]])))
+        return [(x0 + a, x0 + b) for a, b in zip(edges[::2], edges[1::2]) if b - a > 118]
+    y = y0
+    for head, text in paragraphs:
+        words = [(w, True) for w in head.split()] + [(w, False) for w in text.split()]
+        k, first = 0, True
+        while k < len(words):
+            if y > y1:
+                raise ValueError("het cho: " + " ".join(w for w, _ in words[k:]))
+            for a, b in spans(y):
+                x = a + (rng.uniform(2, 14) if not first else 0)
+                line, start = [], x
+                while k < len(words):
+                    w = f.getlength(words[k][0]) * 1.06
+                    if x + w > b:
+                        break
+                    line.append(words[k]); x += w + space; k += 1
+                # Gop cac chu lien nhau cung muc mau de net viet lien mach
+                x = start
+                while line:
+                    red = line[0][1]; n = 1
+                    while n < len(line) and line[n][1] == red:
+                        n += 1
+                    part = " ".join(w for w, _ in line[:n])
+                    ink_text(layer, x, y, part, size, RED if red else INK, .95 if red else .88)
+                    if red:
+                        stroke(layer, [(x, y + 9), (x + f.getlength(part) * 1.06, y + 8)], RED, 2, .55)
+                    x += (f.getlength(part + " ")) * 1.06
+                    line = line[n:]
+                first = False
+                if k >= len(words):
+                    break
+            y += leading
+        y += leading * .32
+    return y
+
+
+def page_forget_full():
+    """Mau: luu ly nuoc, hai mat giay."""
+    p = Layer()
+    draw(p, 100, 175, solid("forget_plant", 1010), pitch=4.6)
+    draw(p, 1690, 330, solid("forget_flower", 230), pitch=4.4)
+    draw(p, 1120, 520, solid("forget_bud", 300), pitch=4.4)
+    draw(p, 1600, 760, solid("forget_seed", 235), pitch=4.4)
+    draw(p, 1130, 965, solid("forget_cutting", 245), pitch=4.4)
+    busy = p.a > .06
+    busy[:, 985:1070] = True                   # gay so
+    busy[1300:, :] = True
+    ink_text(p, 1120, 200, "Lưu ly nước", 104)
+    ink_text(p, 1126, 268, "Myosotis scorpioides", 50, INK, .72)
+    # Moi doan nam gon mot ben than cay, mat khong phai nhay qua hinh
+    flow(p, busy, (92, 172, 420, 420), [("Cả cây.", "Cao 15 đến 50 phân. Thân mềm, có lông nằm rạp.")], 39, 43, 14)
+    flow(p, busy, (690, 172, 978, 480), [("Lá.", "Mọc so le, đầu tù, sờ ráp như lưỡi mèo.")], 39, 43, 14)
+    flow(p, busy, (800, 640, 978, 1010), [("Rễ.", "Thân ngầm bò ngang trong bùn. Mỗi đốt lại đâm lên một cây mới.")], 39, 43, 14)
+    flow(p, busy, (92, 1225, 978, 1290), [("Sống cùng", "cói, dương xỉ. Đất khô thì rũ ngay.")], 39, 43, 14)
+    flow(p, busy, (1120, 336, 1962, 1190), [
+        ("Hoa.", "Năm cánh tròn, giữa có vòng mắt vàng. Ong nhìn vòng vàng ấy mà tìm đường vào. Nở từ tháng Năm tới tháng Chín."),
+        ("Ngọn hoa", "cuộn như đuôi bọ cạp, nở tới đâu duỗi ra tới đó. Nụ hồng, mới nở hơi tím, rồi mới xanh hẳn."),
+        ("Hạt.", "Mỗi hoa cho bốn hạt, chưa đầy hai li, đen và bóng khi đã chín. Hạt nổi trên nước, theo dòng mà đi."),
+        ("Nhân giống.", "Dễ nhất là cành: ngắt một nhánh, cắm xuống bùn ướt, chẳng bao lâu ra rễ trắng. Tách bụi vào mùa xuân cũng được. Gieo hạt thì chậm hơn.")], 39, 43, 14)
+    flow(p, busy, (1340, 1060, 1900, 1200), [("Người xưa", "sắc lá uống khi ho. Nay biết trong cây có chất hại gan, không ai uống nữa.")], 39, 43, 14)
+    r = Layer()
+    note(r, 1130, 1262, 800, "Hạt này trôi xuôi. Có thứ khác thì không.", 58, RED, GRID * 1.3)
+    return p, r
+
+
 def tabs():
     """Bon the vai danh dau vung, tho ra tren mep so."""
     global W, H

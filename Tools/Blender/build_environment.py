@@ -14,6 +14,8 @@ import sys
 
 import numpy as np
 
+import solids
+
 
 class Builder:
     def __init__(self):
@@ -137,6 +139,13 @@ ICO = [ico(k) for k in range(4)]
 
 def boulder(b, rng, center, size, level, moss=0.0):
     """Hon da: khoi cau bi vat boi vai mat phang."""
+    if level > 1:
+        reach = max(size[0], size[2])
+        # Da de len goc cay thi bo han (van goi rng de cac hon sau khong doi cho)
+        if any(math.hypot(center[0] - q[0], center[2] - q[1]) < reach * .9 + q[5][2] for q in solids.TRUNKS):
+            b = Builder()
+        else:
+            solids.STONES.append((np.asarray(center, float), np.array([reach, size[1], reach], float)))
     pts, tri = ICO[level]
     r = np.ones(len(pts))
     for _ in range(rng.randint(6, 10)):
@@ -411,6 +420,8 @@ def house():
 # ---------------------------------------------------------------- Hang rao
 def log(b, rng, start, end, r0, r1, sides, rings, tone, wobble, cap=True, mat="WoodOld"):
     start, end = np.asarray(start, float), np.asarray(end, float)
+    if r0 > 0.08 and mat.startswith("Bark"):
+        solids.LOGS.append((start.copy(), end.copy(), r0, r1))
     d = end - start
     length = np.linalg.norm(d)
     d /= length
@@ -1025,8 +1036,10 @@ def main():
     save(shadow_of(pine(5, 13.5, 30, 7, 1.35, True), 1, (0, 2), 1.0), "env_pine_1_shadow")
     save(shadow_of(birch(7, 11.0, 78, 20, 0.70, True), 2, (0, 2, 3), 1.35), "env_birch_0_shadow")
     save(shadow_of(birch(8, 11.0, 54, 12, 0.98, True), 2, (0, 2, 3), 1.35), "env_birch_1_shadow")
-    save(forest_floor(), "env_forest_floor")
-    save(undergrowth(), "env_undergrowth")
+    import build_glade
+    build_glade.register_trunks(out)
+    save(solids.clear(forest_floor(), ("Foliage", "Plant")), "env_forest_floor")
+    save(solids.clear(undergrowth(), ("Foliage", "Plant")), "env_undergrowth")
     save(far_forest(), "env_far_forest")
     save(meadow_dandelion(), "meadow_dandelion")
     trees = place_trees()  # build_glade.py se ghi lai danh sach nay, them rung quanh trang
