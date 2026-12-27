@@ -19,7 +19,7 @@ namespace Lucent
             }
         }
 
-        public const int Home = 0, Glade = 1, Creek = 2, Count = 3;
+        public const int Home = 0, Glade = 1, Creek = 2, Guests = 3, Count = 4;
 
         public static readonly Card[][] Cards =
         {
@@ -33,13 +33,18 @@ namespace Lucent
                 new Card(NotebookPage.Linnea, 110f, 265f), new Card(NotebookPage.Bilberry, 110f, 590f), new Card(NotebookPage.Moss, 110f, 915f),
                 new Card(NotebookPage.Fern, 1100f, 780f)
             },
-            new[] { new Card(NotebookPage.ForgetMeNot, 110f, 330f), new Card(NotebookPage.Sedge, 110f, 760f) }
+            new[] { new Card(NotebookPage.ForgetMeNot, 110f, 330f), new Card(NotebookPage.Sedge, 110f, 760f) },
+            new[]
+            {
+                new Card(NotebookPage.Siskin, 110f, 330f), new Card(NotebookPage.Bumblebee, 110f, 760f), new Card(NotebookPage.Butterfly, 1100f, 330f)
+            }
         };
 
         public static bool IsOpen(int zone, StoryState state)
         {
             if (zone == Home) return true;
             if (zone == Glade) return state.gladeOpen;
+            if (zone == Guests) return state.HasPage(NotebookPage.Siskin) || state.HasPage(NotebookPage.Bumblebee) || state.HasPage(NotebookPage.Butterfly);
             return state.tracksSeen || state.forgetMeNotFound;
         }
     }

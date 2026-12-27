@@ -17,6 +17,7 @@ namespace Lucent
         private const int Capacity = 240;
         private const float GrowSeconds = 75f;
         private const float MinSpacing = 0.32f;
+        private const float BloomHeight = 0.142f; // phải khớp với meadow_dandelion() trong build_environment.py
 
         [Header("Do menu Lucent > M4.3 gán")]
         public Mesh flowerMesh;
@@ -61,6 +62,17 @@ namespace Lucent
                 flowers[i] = f;
             }
             Refresh();
+        }
+
+        /// <summary>Mặt trên của những bông đã nở, cho ong và bướm đậu.</summary>
+        public void CollectBlooms(List<P3> into, float x, float z, float within)
+        {
+            for (int i = 0; i < flowers.Count; i++)
+            {
+                float dx = flowers[i].x - x, dz = flowers[i].z - z;
+                if (flowers[i].age < GrowSeconds * 0.8f || dx * dx + dz * dz > within * within) continue;
+                into.Add(new P3(flowers[i].x, BloomHeight * bodies[i].localScale.y, flowers[i].z));
+            }
         }
 
         private void Add(MeadowFlower f)

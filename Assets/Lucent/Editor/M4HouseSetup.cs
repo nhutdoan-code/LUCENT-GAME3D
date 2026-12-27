@@ -117,6 +117,15 @@ namespace Lucent.EditorTools
             ok &= SurfaceTextures.Assign(Materials["Track"], "T_Track");
             Materials["Glass"] = GetMaterial(glass, "M_WindowGlass");
             Materials["Plant"] = GetMaterial(plant, "M_MeadowDandelion");
+            Material feather = Materials["Feather"] = GetMaterial(plant, "M_Feather"); // lông vũ, lông tơ của ong
+            feather.SetFloat("_Translucency", 0.14f);
+            feather.SetFloat("_Gloss", 0.30f);
+            Material wing = Materials["Wing"] = GetMaterial(plant, "M_ButterflyWing");
+            wing.SetFloat("_Translucency", 0.75f);
+            wing.SetFloat("_Gloss", 0.08f);
+            Shader insect = Shader.Find("Lucent/InsectWing");
+            if (insect == null) { Debug.LogError("Lucent: thiếu shader Lucent/InsectWing"); return false; }
+            Materials["InsectWing"] = GetMaterial(insect, "M_BeeWing");
             foreach (Material m in Materials.Values) EditorUtility.SetDirty(m);
             return ok;
         }

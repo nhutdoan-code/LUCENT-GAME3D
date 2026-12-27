@@ -450,6 +450,9 @@ def log(b, rng, start, end, r0, r1, sides, rings, tone, wobble, cap=True, mat="W
             b.add(pts, n, np.tile(np.asarray(tone, float) * 1.25, (len(pts), 1)), g, uv, "EndGrain")
 
 
+PERCHES = []        # dinh cot rao, cho chim dau
+
+
 def fence():
     rng = random.Random(21)
     b = Builder()
@@ -467,7 +470,9 @@ def fence():
             gate = z == 10 and x in (-3, -1)
             h = 1.32 if gate else rng.uniform(1.0, 1.12)
             r = 0.085 if gate else rng.uniform(0.058, 0.070)
-            log(b, rng, (x, -0.15, z), (x + rng.uniform(-0.035, 0.035), h, z + rng.uniform(-0.035, 0.035)), r * 1.08, r * 0.9, 14, 12, rng.choice(tones), 0.014)
+            top = (x + rng.uniform(-0.035, 0.035), h, z + rng.uniform(-0.035, 0.035))
+            PERCHES.append(top)
+            log(b, rng, (x, -0.15, z), top, r * 1.08, r * 0.9, 14, 12, rng.choice(tones), 0.014)
         for (ax, az), (bx, bz) in zip(pts[:-1], pts[1:]):
             dx, dz = (bx - ax) / 2 * 0.07, (bz - az) / 2 * 0.07
             for y in (0.45, 0.82):

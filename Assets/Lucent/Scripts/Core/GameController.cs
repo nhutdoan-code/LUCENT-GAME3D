@@ -19,6 +19,7 @@ namespace Lucent
         public GrassField grass;
         public PlayerWalk player;
         public ChapterOne story;
+        public GuestFlock guests;
 
         private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
@@ -47,7 +48,7 @@ namespace Lucent
             GrowthStage before = Plant.Stage;
             Wind.Tick(dt);
             day.Tick(dt, Wind.Yaw);
-            if (grass != null) grass.SetWind(Wind.Yaw, dt);
+            if (grass != null) grass.SetWind(Wind.Yaw, guests != null ? dt * guests.Breath : dt);
             Plant.Tick(dt, day.Sunlight, player != null && player.IsAwayFromPlant);
             meadow.Tick(dt);
             if (Plant.Stage != before) OnStageChanged();
@@ -189,6 +190,7 @@ namespace Lucent
             day.TimeOfDay = Mathf.Repeat(data.timeOfDay, 1f);
             day.Apply();
             if (story != null) story.Restore(this, data.story);
+            if (guests != null && story != null) guests.Restore();
         }
 
         public void SaveNow()

@@ -38,12 +38,13 @@ namespace Lucent
         private static readonly string[] Names =
         {
             "Bồ công anh", "Bạch dương", "Vân sam Na Uy", "Thông châu Âu", "", "Linnea", "Lưu ly nước",
-            "Cỏ ba lá trắng", "Việt quất đen", "Dương xỉ đực", "Rêu bậc thang", "Cói nước"
+            "Cỏ ba lá trắng", "Việt quất đen", "Dương xỉ đực", "Rêu bậc thang", "Cói nước",
+            "Sẻ thông vàng", "Ong nghệ đất", "Bướm vàng chanh"
         };
 
         [Header("Do menu Lucent > M5.3 gán")]
         public Texture2D spread;
-        public Texture2D cards, tabs;
+        public Texture2D cards, guestCards, tabs;
         public Texture2D[] zoneInk, zoneRed;         // theo thứ tự trong NotebookZones
         public Texture2D[] ink, redInk, more;  // cùng thứ tự với NotebookPage
         public Font font;
@@ -62,6 +63,8 @@ namespace Lucent
 
         /// <summary>Lần mở sổ tới sẽ mở đúng trang này.</summary>
         public void ShowNext(NotebookPage page) { next = new Sheet { kind = Kind.Species, id = (int)page }; }
+
+        public void ShowZone(int zone) { next = new Sheet { kind = Kind.Zone, id = zone }; }
 
         /// <summary>Vừa nạp game: những gì đã có trong sổ thì coi như đã xem.</summary>
         public void Forget(StoryState story)
@@ -93,7 +96,7 @@ namespace Lucent
                 Add(Kind.Zone, zone);
                 foreach (NotebookZones.Card card in NotebookZones.Cards[zone])
                 {
-                    if (!state.HasPage(card.page)) continue;
+                    if (!state.HasPage(card.page) || (int)card.page >= ink.Length) continue; // con vật chỉ có hình trên trang chung
                     Add(Kind.Species, (int)card.page);
                     Add(Kind.More, (int)card.page);
                 }
@@ -214,12 +217,15 @@ namespace Lucent
                 bool found = state.HasPage(card.page);
                 float color = !found ? 0f : (shownPages & (1 << id)) != 0 ? 1f : Appear(seconds, FreshAfter, FreshSeconds);
                 Rect r = Place(at, k, card.x, card.y, CardSize, CardSize);
-                float left = id % 6 * CardSize, top = id / 6 * CardSize;
+                bool guest = zone == NotebookZones.Guests;
+                Texture2D sheet = guest ? guestCards : cards;
+                float left = (guest ? id - (int)NotebookPage.Siskin : id % 6) * CardSize, top = guest ? 0f : id / 6 * CardSize;
+                float colored = top + (guest ? 1f : 2f) * CardSize;
                 SetAlpha(page * (1f - color));
-                if (color < 1f) GUI.DrawTextureWithTexCoords(r, cards, Part(cards, left, top, CardSize, CardSize));
+                if (color < 1f) GUI.DrawTextureWithTexCoords(r, sheet, Part(sheet, left, top, CardSize, CardSize));
                 SetAlpha(page * color);
                 if (color <= 0f) continue;
-                GUI.DrawTextureWithTexCoords(r, cards, Part(cards, left, top + 2f * CardSize, CardSize, CardSize));
+                GUI.DrawTextureWithTexCoords(r, sheet, Part(sheet, left, colored, CardSize, CardSize));
                 GUI.Label(Place(at, k, card.x + NameX, card.y + NameY - 96f, 500f, 100f), Names[id], nameStyle);
             }
         }

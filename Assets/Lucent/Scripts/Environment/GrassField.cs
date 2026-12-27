@@ -64,6 +64,16 @@ namespace Lucent
             return all.ToArray();
         }
 
+        /// <summary>Những bông cỏ ba lá ở gần.</summary>
+        public void CollectClover(List<P3> into, float x, float z, float within)
+        {
+            foreach (Vector3 c in clover)
+            {
+                float dx = c.x - x, dz = c.z - z;
+                if (dx * dx + dz * dz < within * within) into.Add(new P3(c.x, c.y + 0.009f, c.z));
+            }
+        }
+
         private void BuildLayer(GrassGenerator generator, GrassGenerator.Layer layer, float extent, Material material)
         {
             bool isDetail = material == detailMaterial;

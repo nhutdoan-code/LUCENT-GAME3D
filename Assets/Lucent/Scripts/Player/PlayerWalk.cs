@@ -26,6 +26,9 @@ namespace Lucent
         public WalkMap Map { get; private set; }
         public bool IsSeated { get; private set; }
         public bool HasStoodUp { get; private set; }
+
+        /// <summary>Đang đi nhanh chừng nào, m/s.</summary>
+        public float Speed { get; private set; }
         public bool IsAtLockedGate { get { return !IsSeated && !Map.IsUnlocked(WalkArea.Meadow) && WalkMap.IsAtGate(x, z); } }
         public bool IsAtMist { get { return !IsSeated && WalkMap.IsAtMist(x, z); } }
 
@@ -74,6 +77,7 @@ namespace Lucent
 
             if (moving < 1f)
             {
+                Speed = 0f;
                 moving = Mathf.Min(1f, moving + dt / SitSeconds);
                 float t = moving * moving * (3f - 2f * moving);
                 Vector3 to = IsSeated ? seat : new Vector3(x, ground + StandingEye, z);
@@ -86,6 +90,7 @@ namespace Lucent
 
             if (IsSeated)
             {
+                Speed = 0f;
                 motion.Advance(dt, 0f);
                 transform.position = seat + Vector3.up * motion.OffsetY;
                 return;
@@ -99,6 +104,7 @@ namespace Lucent
             Map.Move(ref x, ref z, motion.VelocityX * dt, motion.VelocityZ * dt);
             float moved = Mathf.Sqrt((x - oldX) * (x - oldX) + (z - oldZ) * (z - oldZ));
             motion.Advance(dt, moved);
+            if (dt > 0f) Speed = Mathf.Lerp(Speed, moved / dt, 0.25f);
 
             // Lên xuống bậc thang trong khoảng một phần tư giây, vừa đủ thấy từng bậc.
             ground = Mathf.Lerp(ground, WalkMap.HeightAt(x, z), 1f - Mathf.Exp(-dt / 0.09f));

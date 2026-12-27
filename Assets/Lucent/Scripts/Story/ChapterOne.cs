@@ -160,6 +160,13 @@ namespace Lucent
             Tell(text);
         }
 
+        /// <summary>Có con vật mới trong sổ.</summary>
+        public void AnnounceGuest(string text)
+        {
+            notebook.ShowZone(NotebookZones.Guests);
+            Tell(text);
+        }
+
         /// <summary>Nói một câu và giữ yên một lúc cho người chơi đọc.</summary>
         public void Tell(string text)
         {

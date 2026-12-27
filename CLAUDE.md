@@ -29,7 +29,7 @@ những hạt đó để khám phá khu rừng.
 - Hạt mọc ở nơi gió đưa tới. Đã bỏ hai đồi thấp.
 - Nhà gỗ chỉ có bên ngoài, không có nội thất.
 - Mục tiêu: 60 FPS ở 1920x1080 trên máy của người dùng
-  (tài liệu cũ ghi RTX 3050 4 GB VRAM, 16 GB RAM; cần kiểm tra lại).
+  (tài liệu cũ ghi RTX 3050 4 GB VRAM, 16 GB RAM; cần kiểm tra lại). Chỉ đo khi laptop cắm sạc: chạy pin máy tụt còn khoảng 30 FPS.
 
 ## 2. Vòng chơi
 
@@ -99,8 +99,9 @@ Cốt truyện chính (đã chốt 2026-12-25): khu rừng cũng đang tìm hi�
   và một trang sổ về loài chưa có tên mà đặc điểm chính là thói quen của người chơi.
 
 Bước 4 của M5, làm trước chương 4, duyệt từng phần:
-1. Sổ mới: chia theo vùng, bóng mực cho loài chưa gặp, trang ghi thêm cho loài đã gặp.
-2. Sinh vật: bắt đầu từ ong nghệ, bướm vàng chanh, một loài chim nhỏ; sóc và nhím làm sau. Ngồi yên thì chúng tới gần, chạy thì bay mất.
+1. Sổ mới (đã duyệt): chia theo vùng, bóng mực cho loài chưa gặp, trang ghi thêm cho loài đã gặp.
+2. Sinh vật: đã dựng sẻ thông vàng, ong nghệ đất, bướm vàng chanh (build_guests.py, Scripts/Guests, menu M5.6), chờ duyệt; sóc và nhím làm sau.
+   Ngồi yên thì chúng tới gần, chạy thì bay mất. Độ quen của chim được lưu lại. Mỗi ngày một lần cả rừng im bặt vài giây.
    Loài sống quanh năm và loài chỉ ghé mùa hè. Riêng nai sừng tấm chỉ có dấu chân, không bao giờ thấy.
 3. Mỗi lần về nhà có một thứ đã khác; thả hạt thì đêm đó rừng đáp lại; để đồ lên ghế, lần sau mở game đã bị đổi.
    Bỏ chơi lâu không bị phạt, không điểm danh hằng ngày. Làm xong thì cho vài người chưa biết game chơi thử.

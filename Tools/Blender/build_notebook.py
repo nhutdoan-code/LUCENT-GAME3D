@@ -533,18 +533,27 @@ def card_items():
             5: solid("linnea", 190), 6: solid("myosotis", q), 7: solid("clover", 262), 8: solid("bilberry", 285), 9: fern_item(q), 10: solid("moss", 250), 11: solid("sedge", q)}
 
 
-def cards():
+def guest_cards():
+    """Ba vi khach: hang tren la bong muc, hang duoi da to mau."""
+    items = {}
+    for k, (name, size) in enumerate((("guest_bird", 235), ("guest_bee", 250), ("guest_butterfly", 262))):
+        items[k] = fit(*load(os.path.join(DET, name + ".png")), size)
+    return cards(items, 1020, 680, 3)
+
+
+def cards(items=None, width=2048, height=1408, columns=6):
     """Anh nho cho trang vung: hai hang dau la bong muc cua loai chua gap, hai hang sau la hinh da to mau."""
     global W, H
-    keep, sheet = (W, H), np.zeros((1408, 2048, 4), np.float32)
-    for k, item in card_items().items():
+    keep, sheet = (W, H), np.zeros((height, width, 4), np.float32)
+    rows = 1 if items else 2
+    for k, item in (items or card_items()).items():
         rgb, a, n = item
         if a.shape[1] > CARD - 10:
             f = (CARD - 10) / a.shape[1]
             rgb, a = cv2.resize(rgb, None, fx=f, fy=f, interpolation=cv2.INTER_AREA), cv2.resize(a, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
             n = None if n is None else cv2.resize(n, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
         h, w = a.shape
-        for row, colored in ((0, False), (2, True)):
+        for row, colored in ((0, False), (rows, True)):
             W = H = CARD
             l = Layer()
             x, y = (CARD - w) // 2, (CARD - h) // 2
@@ -557,7 +566,7 @@ def cards():
                 body = step(.30, .62, soft + (noise(CARD, CARD, 12) - .5) * .22)
                 bleed = cv2.GaussianBlur(body, (0, 0), 7) * .30 * noise(CARD, CARD, 40)
                 l.over(INK * .55, np.clip(body * (.80 + .22 * noise(CARD, CARD, 70)) + bleed, 0, .97))
-            sheet[(row + k // 6) * CARD:(row + k // 6 + 1) * CARD, (k % 6) * CARD:(k % 6 + 1) * CARD] = np.asarray(l.image()).astype(np.float32) / 255
+            sheet[(row + k // columns) * CARD:(row + k // columns + 1) * CARD, (k % columns) * CARD:(k % columns + 1) * CARD] = np.asarray(l.image()).astype(np.float32) / 255
     W, H = keep
     return Image.fromarray((sheet * 255 + .5).astype(np.uint8), "RGBA")
 
@@ -566,7 +575,8 @@ def cards():
 ZONES = {
     "home": ("Quanh nhà", ((0, 110, 265), (7, 110, 590), (1, 110, 915), (2, 1100, 150), (3, 1100, 560))),
     "glade": ("Trảng bạch dương", ((5, 110, 265), (8, 110, 590), (10, 110, 915), (9, 1100, 780))),
-    "creek": ("Bên suối", ((6, 110, 330), (11, 110, 760)))}
+    "creek": ("Bên suối", ((6, 110, 330), (11, 110, 760))),
+    "guest": ("Ghé thăm", ((12, 110, 330), (13, 110, 760), (14, 1100, 330)))}
 TRAITS = {0: "Ưa nắng, thích ở gần nhà, ven lối đi. Rễ sâu hơn vẻ ngoài.",
           7: "Nằm sát đất giữa đám cỏ thấp. Càng bị giẫm càng dày.",
           1: "Ưa nắng. Thân trắng, trong đêm vẫn nhìn ra.",
@@ -577,7 +587,10 @@ TRAITS = {0: "Ưa nắng, thích ở gần nhà, ven lối đi. Rễ sâu hơn v
           10: "Không hoa, không rễ. Mỗi năm lên một bậc.",
           9: "Chỗ ẩm và khuất nắng. Lá non cuộn tròn.",
           6: "Chân lúc nào cũng ướt. Hoa nhỏ, mắt vàng.",
-          11: "Nhìn như cỏ. Vê thân thì thấy có cạnh."}
+          11: "Nhìn như cỏ. Vê thân thì thấy có cạnh.",
+          12: "Ai chạy tới thì nó bay. Ai ngồi yên thì nó lại gần.",
+          13: "Hoa càng nhiều càng đông. Trời tối là về.",
+          14: "Đậu xuống thì khép cánh, trông như chiếc lá."}
 
 
 def page_zone(key):
@@ -590,6 +603,8 @@ def page_zone(key):
         stroke(p, [(x + CARD + 26, y + 292), (x + CARD + 420, y + 294)], INK, 2, .6, True)
     if key == "home":
         note(r, 1130, 1235, 800, "Còn một loài nữa. Chưa thấy ban ngày.", 62, RED)
+    if key == "guest":
+        note(r, 1130, 1215, 800, "Có lúc tất cả cùng im. Rồi cùng quay đầu về một phía.", 60, RED, GRID * 1.3)
     if key == "glade":
         draw(p, 1085, 120, view("v_glade.png", 870), color=.9, pitch=4.4, detail=.75)
     if key == "creek":
@@ -722,12 +737,12 @@ def page_more(key):
 
 
 def tabs():
-    """Ba the vai danh dau vung, tho ra tren mep so."""
+    """Bon the vai danh dau vung, tho ra tren mep so."""
     global W, H
     keep = (W, H)
-    W, H = 1024, 128
+    W, H = 1400, 128
     l = Layer()
-    for k, (text, color) in enumerate((("Quanh nhà", (.58, .47, .28)), ("Trảng cây", (.42, .47, .33)), ("Bên suối", (.33, .43, .48)))):
+    for k, (text, color) in enumerate((("Quanh nhà", (.58, .47, .28)), ("Trảng cây", (.42, .47, .33)), ("Bên suối", (.33, .43, .48)), ("Ghé thăm", (.55, .36, .27)))):
         x0 = k * 340
         y, x = np.mgrid[0:120, 0:320].astype(np.float32)
         weave = .5 + .25 * np.sin(x * 2.1) + .25 * np.sin(y * 2.1)
@@ -746,8 +761,9 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     paper().save(os.path.join(OUT, "N_spread.png"))
     cards().save(os.path.join(OUT, "N_cards.png"))
+    guest_cards().save(os.path.join(OUT, "N_guest_cards.png"))
     tabs().save(os.path.join(OUT, "N_tabs.png"))
-    pages = {"zone_home": lambda: page_zone("home"), "zone_glade": lambda: page_zone("glade"), "zone_creek": lambda: page_zone("creek"),
+    pages = {"zone_home": lambda: page_zone("home"), "zone_glade": lambda: page_zone("glade"), "zone_creek": lambda: page_zone("creek"), "zone_guest": lambda: page_zone("guest"),
              "dandelion": page_dandelion, "birch": page_birch, "spruce": page_spruce, "pine": page_pine, "ring": lambda: page_ring(False), "linnea": lambda: page_ring(True),
              "forget": page_forget_me_not, "clover": page_clover, "bilberry": page_bilberry, "fern": page_fern, "moss": page_moss, "sedge": page_sedge}
     for name, build in pages.items():

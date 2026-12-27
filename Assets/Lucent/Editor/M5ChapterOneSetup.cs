@@ -17,7 +17,7 @@ namespace Lucent.EditorTools
             "N_dandelion", "N_birch", "N_spruce", "N_pine", "N_ring", "N_linnea", "N_forget", "N_clover", "N_bilberry", "N_fern", "N_moss", "N_sedge"
         };
 
-        private static readonly string[] Zones = { "N_zone_home", "N_zone_glade", "N_zone_creek" };
+        private static readonly string[] Zones = { "N_zone_home", "N_zone_glade", "N_zone_creek", "N_zone_guest" };
 
         [MenuItem("Lucent/M5.3 - Chương 1: cổng rừng và cuốn sổ")]
         public static void Build()
@@ -82,11 +82,13 @@ namespace Lucent.EditorTools
         {
             bool ok = (book.spread = Picture("N_spread")) != null;
             ok &= (book.cards = Picture("N_cards")) != null;
+            ok &= (book.guestCards = Picture("N_guest_cards")) != null;
             ok &= (book.tabs = Picture("N_tabs")) != null;
             book.zoneInk = new Texture2D[Zones.Length];
             book.zoneRed = new Texture2D[Zones.Length];
             for (int i = 0; i < Zones.Length; i++) ok &= (book.zoneInk[i] = Picture(Zones[i])) != null;
-            ok &= (book.zoneRed[0] = Picture("N_zone_home_red")) != null; // hai vùng kia không có dòng mực đỏ
+            ok &= (book.zoneRed[NotebookZones.Home] = Picture("N_zone_home_red")) != null; // hai vùng rừng không có dòng mực đỏ
+            ok &= (book.zoneRed[NotebookZones.Guests] = Picture("N_zone_guest_red")) != null;
 
             book.ink = new Texture2D[Pages.Length];
             book.redInk = new Texture2D[Pages.Length];
