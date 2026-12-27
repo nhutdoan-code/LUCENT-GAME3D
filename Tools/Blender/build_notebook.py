@@ -563,6 +563,8 @@ def museum(title, latin, edible, art, left, right, red, source, base=None):
         one = Layer()
         boxes.append(draw(one, x, y, item, pitch=4.7))
         masks.append(one.a > .3)
+        ix = np.nonzero(masks[-1].any(0))[0]        # hinh khong duoc tran mep giay
+        assert ix[0] >= 80 and ix[-1] <= 1985, (title, len(boxes), ix[0], ix[-1])
         marks.over(one.c, one.a)
     busy = marks.a > .06
     p.over(marks.c, marks.a)
@@ -596,9 +598,17 @@ def museum(title, latin, edible, art, left, right, red, source, base=None):
         cut = leader(p, seen, to, block, busy)
         if cut:
             print("DUONG_NOI_CAT_CHU", title, to, cut)
-    ink_text(p, 1124, 1342, "Nguồn: " + source + ". Để học, không tự dùng làm thuốc.", 33, INK, .72)
+    foot, small = "Nguồn: " + source + ". Để học, không tự dùng làm thuốc.", 33
+    while font(HAND, small).getlength(foot) * 1.06 > 845:
+        small -= 1
+    assert small >= 28, (title, small)
+    ink_text(p, 1124, 1342, foot, small, INK, .72)
     r = Layer()
     note(r, 1130, 1262 if font(HAND, 56).getlength(red) * 1.03 < 800 else 1232, 830, red, 56, RED, 58)
+    near = cv2.dilate((r.a > .2).astype(np.uint8), np.ones((13, 13), np.uint8)) > 0
+    hit = int((near & ((words.a > .3) | (marks.a > .3))).sum())      # dong muc do khong duoc de len chu hay hinh
+    if hit:
+        print("DONG_DO_CHAM", title, hit)
     return p, r
 
 
@@ -613,7 +623,7 @@ def museum(title, latin, edible, art, left, right, red, source, base=None):
 def book():
     s, t = solid, tree
     return {
-        "dandelion": lambda: museum("Bồ công anh", "Taraxacum officinale", "yes", [(s("dandelion", 960), 175, 205), (s("leaf", 400, 12), 1690, 330), (s("seed", 380, 9), 1130, 800)], [
+        "dandelion": lambda: museum("Bồ công anh", "Taraxacum officinale", "yes", [(s("dandelion", 960), 175, 205), (s("leaf", 330, 12), 1740, 330), (s("seed", 330, 9), 1130, 850), (s("dandelion_floret", 400), 1770, 800)], [
             ("Cầu hạt.", "Mỗi quả nhỏ mang một chùm lông. Gió nhẹ là bay.", (700, 172, 975), (0, .60, .05)),
             ("Hoa khép.", "Tối trời hoa cụp lại, sáng có nắng mới mở.", (92, 172, 400), (0, .385, .27)),
             ("Lá.", "Mọc sát đất thành vòng. Dài 5 đến 25 phân.", (92, 470, 330), (0, .10, .545)),
@@ -623,10 +633,11 @@ def book():
             ("Nơi mọc.", "Chỗ nhiều nắng, đất nén, ven lối đi, quanh nhà.", None),
             ("Ăn được.", "Lá non trộn như rau, hơi đắng. Rễ rang lên, pha uống thay cà phê.", (1, .30, .55)),
             ("Y học.", "Châu Âu ghi nhận cách dùng lâu đời: rễ giúp bớt đầy bụng, khó tiêu nhẹ; rễ và lá làm tăng lượng nước tiểu. Người có sỏi mật, tắc ống mật thì không được dùng.", None),
-            ("Nhân giống.", "Rắc hạt lên mặt đất ẩm, đừng lấp sâu. Một khúc rễ vùi xuống cũng đâm chồi.", (2, .66, .92)),
-            ("Tên gọi.", "Tiếng Pháp xưa gọi là răng sư tử, vì mép lá.", None)],
+            ("Tên gọi.", "Tiếng Pháp xưa gọi là răng sư tử, vì mép lá.", None),
+            ("Một hoa nhỏ.", "Bông vàng là hàng trăm hoa thế này chen nhau. Mỗi hoa một cánh, năm răng, một hạt.", (3, .20, .25)),
+            ("Nhân giống.", "Rắc hạt lên mặt đất ẩm, đừng lấp sâu. Một khúc rễ vùi xuống cũng đâm chồi.", (2, .66, .92))],
             "Đếm lại hai lần. Vẫn thiếu chín hạt.", "EMA/HMPC 2008, 2020"),
-        "birch": lambda: museum("Bạch dương", "Betula pendula", "some", [(t("birch", 1030), 250, 150), (s("birch_leaf", 330, 8), 1640, 330), (s("catkin", 380, -4), 1130, 790)], [
+        "birch": lambda: museum("Bạch dương", "Betula pendula", "some", [(t("birch", 1030), 250, 150), (s("birch_leaf", 300, 8), 1680, 330), (s("catkin", 370, -4), 1130, 720), (s("birch_seed", 150), 1630, 915)], [
             ("Tán.", "Thưa và rủ, nắng lọt xuống tận đất.", (92, 172, 330), (0, .20, .25)),
             ("Cả cây.", "Cao tới 25 mét, sống chừng trăm năm.", (760, 172, 975), None),
             ("Cành non.", "Mảnh, sần những nốt nhỏ như hạt cát.", (770, 520, 975), (0, .88, .52)),
@@ -636,10 +647,11 @@ def book():
             ("Lá.", "Hình tam giác, mép răng hai cỡ, mùa thu vàng rực.", (1, .30, .55)),
             ("Ăn được:", "nhựa cây. Đầu xuân khoan một lỗ nhỏ, hứng nước ngọt nhẹ, rồi bịt lại.", None),
             ("Y học.", "Trà lá bạch dương được châu Âu ghi nhận: làm tăng nước tiểu khi đường tiểu khó chịu nhẹ. Bằng chứng là cách dùng lâu đời, chưa đủ thử nghiệm.", None),
-            ("Đuôi sóc.", "Hoa đực và hoa cái thành từng dải. Mỗi dải rụng ra hàng trăm hạt có cánh.", (2, .72, .35)),
+            ("Đuôi sóc.", "Hoa đực và hoa cái thành từng dải. Chín thì vỡ vụn, bay đầy mặt đất.", (2, .72, .35)),
+            ("Hạt", "nhỏ 2, 3 li, hai cánh mỏng. Bên cạnh là chiếc vảy ba thùy rụng cùng.", (3, .10, .30)),
             ("Nhân giống", "bằng hạt, rắc trên đất trống và ẩm.", None)],
             "Có một đám không mọc thẳng. Tất cả ngả về cùng một phía.", "EMA, Betulae folium", "ground"),
-        "spruce": lambda: museum("Vân sam Na Uy", "Picea abies", "some", [(t("spruce", 1040), 265, 145), (s("spruce_cone", 430, -5), 1770, 330), (s("winged", 300), 1130, 850)], [
+        "spruce": lambda: museum("Vân sam Na Uy", "Picea abies", "some", [(t("spruce", 1040), 265, 145), (s("spruce_cone", 430, -5), 1770, 330), (s("winged", 250), 1130, 750), (s("spruce_tip", 170), 1600, 965)], [
             ("Ngọn", "nhọn hoắt, tuyết không đọng lại được.", (700, 172, 975), (0, .52, .03)),
             ("Cả cây.", "Cao tới 40, 50 mét.", (92, 172, 330), None),
             ("Tán.", "Dày kín. Giữa trưa, đứng ở dưới vẫn như chiều muộn.", (92, 430, 330), (0, .22, .50)),
@@ -647,13 +659,13 @@ def book():
             ("Rễ", "lan nông. Thụy Điển có gốc sống hơn chín nghìn năm.", (92, 1258, 975), None)], [
             ("Nơi mọc.", "Chịu bóng, ưa đất mát và ẩm. Cây con đợi hàng chục năm dưới tán.", None),
             ("Quả nón", "treo chúc xuống, dài 10 đến 18 phân. Quả rụng còn lõi là sóc đã ăn.", (1, .20, .45)),
-            ("Ăn được:", "đọt non mùa xuân, màu xanh nhạt, vị chua như chanh.", None),
             ("Y học.", "Người Phần Lan bao đời nấu nhựa vân sam thành cao bôi vết thương. Nay thử lại trên người: 23 vết mổ khó lành đều khép miệng. Nhóm thử còn nhỏ, chưa phải kết luận.", None),
             ("Hạt", "có cánh mỏng, vừa rơi vừa xoay.", (2, .25, .35)),
             ("Lá kim", "mọc lẻ từng chiếc, có bốn cạnh, lăn được giữa hai ngón tay.", (2, .98, .50)),
+            ("Ăn được:", "đọt non mùa xuân, xanh nhạt, mềm, vị chua như chanh.", (3, .86, .22)),
             ("Nhân giống", "bằng hạt, hoặc bằng cành thấp chạm đất.", None)],
             "Dưới gốc già, chỗ rêu dày, có thứ gì bò sát đất.", "Adv. Wound Care 2016; Int. J. Dermatol. 2012", "ground"),
-        "pine": lambda: museum("Thông châu Âu", "Pinus sylvestris", "some", [(t("pine", 1040), 270, 145), (s("pine_cone", 290, 5), 1690, 330), (s("needles", 300), 1130, 800)], [
+        "pine": lambda: museum("Thông châu Âu", "Pinus sylvestris", "some", [(t("pine", 1040), 270, 145), (s("pine_cone", 290, 5), 1690, 330), (s("needles", 230), 1130, 925), (s("pine_bark", 330), 1700, 715)], [
             ("Tán", "cao và thưa, nắng xuống được tới gốc.", (92, 172, 330), (0, .15, .22)),
             ("Cả cây.", "Cao 25 đến 35 mét, có cây sống hơn bốn trăm năm.", (730, 172, 975), None),
             ("Vỏ cam.", "Nửa trên mỏng như giấy, chiều xuống đỏ như than.", (680, 600, 975), (0, .54, .55)),
@@ -661,24 +673,24 @@ def book():
             ("Rễ cọc", "đâm sâu tìm nước.", (92, 1010, 400), (0, .47, .985))], [
             ("Nơi mọc.", "Đất cát, khô, đồi cao nhiều nắng.", None),
             ("Quả nón", "hai năm mới chín. Trời khô thì xòe, trời ẩm thì khép.", (1, .15, .50)),
-            ("Ăn được:", "lớp vỏ trong. Người Sami bóc vào mùa xuân, rang hoặc phơi rồi nghiền thành bột, dùng suốt từ năm 1450 tới 1890. Họ chỉ bóc một dải để cây sống tiếp.", None),
-            ("Y học.", "Chính người Sami cũng dùng vỏ trong làm thuốc. Lớp vỏ này có vitamin C, quý vào cuối đông.", None),
-            ("Lá kim", "mọc từng đôi, chung một bẹ, hai ba năm mới rụng.", (2, .985, .35)),
+            ("Y học.", "Người Sami cũng dùng lớp vỏ trong làm thuốc. Nó có vitamin C, quý vào cuối đông.", None),
             ("Nhựa", "chưng thành hắc ín, xưa quét thuyền gỗ và mái nhà.", None),
+            ("Ăn được:", "lớp vỏ trong, trắng ngà. Người Sami bóc vào mùa xuân, rang hoặc phơi rồi nghiền thành bột, dùng suốt từ năm 1450 tới 1890. Họ chỉ bóc một dải để cây sống tiếp.", (3, .14, .34)),
+            ("Lá kim", "mọc từng đôi, chung một bẹ, hai ba năm mới rụng.", (2, .985, .35)),
             ("Nhân giống", "bằng hạt, cần đất trống và nhiều nắng.", None)],
             "Đêm lặng gió, đứng dưới cây cao nhất thì nghe thấy nước.", "J. Ethnobiology 29(1), 2009", "ground"),
-        "linnea": lambda: museum("Linnea", "Linnaea borealis", "no", [(s("linnea", 400), 95, 420), (s("fruit", 300, 9), 1660, 330)], [
-            ("Hai chuông một cuống.", "Hoa hồng nhạt, dài chưa tới một phân. Thơm nhẹ, chiều xuống mới rõ.", (92, 172, 640), (0, .30, .10)),
-            ("Cuống hoa", "mảnh như chỉ, cao 5 đến 10 phân.", (700, 172, 975), (0, .755, .56)),
+        "linnea": lambda: museum("Linnea", "Linnaea borealis", "no", [(s("linnea", 400), 95, 420), (s("fruit", 215, 9), 1790, 330), (s("linnea_cut", 420), 1120, 545), (s("linnea_sprig", 150), 1520, 1010)], [
+            ("Hai chuông một cuống.", "Hoa hồng nhạt, dài chừng một phân. Thơm nhẹ, chiều xuống mới rõ.", (92, 172, 640), (0, .30, .10)),
+            ("Cuống hoa", "mảnh như chỉ, cao 4 đến 8 phân.", (700, 172, 975), (0, .755, .56)),
             ("Lá", "tròn, nhỏ bằng móng tay, xanh cả mùa đông.", (92, 960, 420), (0, .05, .85)),
-            ("Thân bò", "trên rêu, dài hơn một mét, tới đâu bén rễ tới đó.", (560, 960, 975), (0, .62, .955)),
+            ("Thân bò", "trên rêu, dài vài chục phân, tới đâu bén rễ tới đó.", (560, 960, 975), (0, .62, .955)),
             ("Tên gọi.", "Linnaeus gặp nó ở Lapland năm 1732 và yêu nó hơn mọi loài cây. Người bạn lấy tên ông đặt cho hoa.", (92, 1170, 975), None)], [
             ("Nơi mọc.", "Rừng già, ưa bóng, trên rêu ẩm. Nắng trưa không chạm tới.", None),
-            ("Quả", "có lông dính, bám vào lông thú mà đi.", (1, .15, .55)),
-            ("Ít khi có quả.", "Hoa không tự thụ phấn được. Cả một thảm có khi chỉ là một cây, phải có thảm khác ở gần thì mới đậu quả.", None),
+            ("Quả", "nhỏ 3 li, có lông dính, bám vào lông thú mà đi.", (1, .12, .60)),
+            ("Trong hoa.", "Bốn nhị, hai dài hai ngắn. Lòng hoa có lông mềm. Hoa không tự thụ phấn được, cả thảm có khi chỉ là một cây, nên ít khi có quả.", (2, .60, .62)),
             ("Ăn được không?", "Không dùng làm món ăn.", None),
-            ("Y học.", "Ở Na Uy, từ thế kỷ mười tám người ta dùng nó chữa giời leo, chàm, ghẻ và đau khớp. Người Thụy Điển gọi là cỏ thống phong. Tới nay chưa ai thử nghiệm đầy đủ xem có hiệu quả thật không.", None),
-            ("Nhân giống", "bằng một đoạn thân bò đã có rễ, đặt lên rêu ẩm. Có nơi loài này được bảo vệ, không được hái.", None)],
+            ("Y học.", "Ở Na Uy, từ thế kỷ mười tám người ta dùng nó chữa giời leo, chàm, ghẻ và đau khớp. Tới nay chưa ai thử nghiệm đầy đủ.", None),
+            ("Nhân giống", "bằng một đoạn thân bò đã có rễ, đặt lên rêu ẩm. Có nơi cây được bảo vệ, không được hái.", (3, .30, .50))],
             "Có tiếng nước. Đến gần thì lại xa hơn.", "Herba Polonica 63(3), 2017; Oxford Plants 400"),
         "forget": lambda: museum("Lưu ly nước", "Myosotis scorpioides", "toxic", [(s("forget_plant", 960), 125, 215), (s("forget_flower", 225), 1700, 330), (s("forget_bud", 270), 1120, 560), (s("forget_seed", 220), 1610, 850), (s("forget_cutting", 215), 1130, 990)], [
             ("Cả cây.", "Cao 15 đến 50 phân, sống nhiều năm.", (92, 172, 400), None),
@@ -692,68 +704,72 @@ def book():
             ("Hạt.", "Mỗi hoa bốn hạt, chưa đầy 2 li, chín thì đen bóng.", (3, .10, .40)),
             ("Nhân giống.", "Mùa hè ngắt một nhánh, cắm xuống bùn ướt. Đầu xuân thì tách bụi.", (4, .62, .45))],
             "Hạt này trôi xuôi. Có thứ khác thì không.", "NC State Extension; J. Plant Research 2024"),
-        "clover": lambda: museum("Cỏ ba lá trắng", "Trifolium repens", "some", [(s("clover", 640), 95, 330), (s("clover_leaf", 330), 1630, 330)], [
-            ("Hoa.", "Quả cầu trắng, thật ra là vài chục hoa nhỏ.", (92, 172, 420), (0, .655, .06)),
+        "clover": lambda: museum("Cỏ ba lá trắng", "Trifolium repens", "some", [(s("clover", 640), 95, 330), (s("clover_leaf", 235), 1720, 330), (s("clover_floret", 330), 1120, 560), (s("clover_nodule", 330), 1690, 800), (s("clover_four", 225), 1130, 985)], [
+            ("Hoa.", "Quả cầu trắng, gồm vài chục hoa nhỏ.", (92, 172, 420), (0, .655, .06)),
             ("Hoa gập xuống", "là đã có ong ghé. Ong chỉ tìm hoa còn đứng.", (610, 172, 975), (0, .905, .20)),
             ("Thân bò", "sát đất, cứ mỗi đốt lại bén rễ.", (92, 1040, 400), (0, .20, .87)),
-            ("Rễ", "có nốt nhỏ. Vi khuẩn sống trong đó lấy đạm từ không khí, nuôi cả đám cỏ chung quanh.", (520, 1040, 975), (0, .62, .95))], [
+            ("Nhân giống", "bằng hạt, hoặc bằng một đoạn thân bò có rễ.", (520, 1040, 975), (0, .62, .89)),
+            ("Cho đất.", "Gieo phủ luống trống để đất tốt lên. Ong rất thích, trâu bò cũng thích.", (92, 1180, 975), None)], [
             ("Nơi mọc.", "Chỗ nhiều nắng, cỏ thấp, đất hay bị giẫm. Cao 10 đến 15 phân.", None),
-            ("Lá.", "Ba lá chét, mỗi chiếc một vệt nhạt hình chữ V. Hàng nghìn chiếc mới có một chiếc bốn lá.", (1, .22, .30)),
-            ("Ăn được:", "lá non trộn hoặc nấu như rau, hoa khô pha trà. Nhưng chỉ ăn ít: lá nhai ra có một lượng nhỏ chất sinh xyanua, cây dùng để tự vệ.", None),
-            ("Y học.", "Người bản địa Bắc Mỹ hãm uống khi sốt, cảm, hen. Đó là kinh nghiệm dân gian, chưa có thử nghiệm chắc chắn.", None),
-            ("Cho đất.", "Gieo phủ luống trống để đất tốt lên. Ong rất thích, trâu bò cũng thích.", None),
-            ("Nhân giống", "bằng hạt, hoặc bằng một đoạn thân bò có rễ.", (0, .97, .885))],
-            "Đặt xuống một chiếc ba lá. Sáng ra thành bốn.", "NC State Extension; Royal College of Physicians"),
-        "bilberry": lambda: museum("Việt quất đen", "Vaccinium myrtillus", "yes", [(s("bilberry", 860), 135, 290), (s("berry", 330), 1640, 330)], [
+            ("Lá", "có ba lá chét, mỗi chiếc một vệt nhạt hình chữ V.", (1, .12, .32)),
+            ("Một hoa nhỏ.", "Giống hoa đậu: cánh cờ ở sau, hai cánh bên ôm lấy nhị. Mỗi hoa cho một quả đậu tí hon, 3 hoặc 4 hạt.", (2, .80, .30)),
+            ("Ăn được:", "lá non trộn hoặc nấu như rau, hoa khô pha trà. Nhưng chỉ ăn ít: lá nhai ra có một lượng nhỏ chất sinh xyanua.", None),
+            ("Nốt rễ.", "Vi khuẩn sống trong này lấy đạm từ không khí nuôi cây. Bổ ra ruột hồng là nốt đang làm việc.", (3, .20, .36)),
+            ("Bốn lá.", "Hàng nghìn chiếc mới có một.", (4, .90, .45)),
+            ("Y học.", "Người bản địa Bắc Mỹ hãm uống khi sốt, cảm, hen. Kinh nghiệm dân gian, chưa có thử nghiệm chắc chắn.", None)],
+            "Đặt xuống một chiếc ba lá. Sáng ra thành bốn.", "NC State Extension; Royal College of Physicians; Ohio State Univ."),
+        "bilberry": lambda: museum("Việt quất đen", "Vaccinium myrtillus", "yes", [(s("bilberry", 860), 135, 290), (s("berry", 250), 1715, 330), (s("bilberry_flower", 280), 1120, 640), (s("bilberry_rhizome", 235), 1550, 960)], [
             ("Lá", "nhỏ, mép răng cưa li ti, mùa thu đỏ rực.", (92, 172, 400), (0, .06, .155)),
             ("Quả", "mọc lẻ từng trái, giấu sau lá. Ngoài phủ một lớp phấn mờ.", (640, 172, 975), (0, .88, .515)),
             ("Cành non", "xanh và có cạnh. Lá rụng hết, cành vẫn quang hợp suốt mùa đông.", (92, 985, 375), (0, .43, .615)),
-            ("Thân ngầm", "lan rộng dưới rêu. Một bụi sống vài chục năm.", (670, 985, 975), (0, .56, .975))], [
-            ("Nơi mọc.", "Rừng thưa, đất chua, dưới thông, vân sam, bạch dương. Cao 10 đến 50 phân.", None),
-            ("Thịt quả", "tím sẫm, dính tay cả ngày. Việt quất ngoài chợ ruột trắng là loài khác.", (1, .25, .60)),
+            ("Cả cây.", "Cao 10 đến 50 phân. Một bụi sống vài chục năm.", (670, 1050, 975), None)], [
+            ("Nơi mọc.", "Rừng thưa, đất chua, dưới thông, vân sam, bạch dương.", None),
+            ("Thịt quả", "tím sẫm, dính tay cả ngày. Việt quất ngoài chợ ruột trắng là loài khác.", (1, .12, .60)),
             ("Ăn được:", "ăn tươi, làm mứt, làm bánh. Gấu, cáo và gà rừng cũng ăn. Ở Na Uy, Thụy Điển, Phần Lan, ai cũng được vào rừng hái.", None),
-            ("Y học.", "Quả phơi khô được châu Âu ghi nhận theo cách dùng lâu đời: đỡ tiêu chảy nhẹ, và súc miệng khi viêm miệng nhẹ. Dành cho người trên 12 tuổi. Quá ba ngày không đỡ thì đi khám.", None),
-            ("Hoa.", "Tháng Năm, hồng nhạt, tròn như chuông nhỏ.", None),
-            ("Nhân giống", "bằng đoạn thân ngầm có rễ. Hạt thì rất chậm. Đất vườn thường không hợp, phải là đất chua.", None)],
-            "Đêm qua bụi còn đầy quả. Sáng ra chỉ còn cuống.", "EMA, Myrtilli fructus siccus"),
-        "fern": lambda: museum("Dương xỉ đực", "Dryopteris filix-mas", "toxic", [(branch("fern", 900, 0), 150, 250), (s("crozier", 400), 1610, 330), (s("fern_sori", 300), 1130, 830)], [
+            ("Hoa", "nở tháng Năm, như cái hũ úp ngược. Ong nghệ bám vào, rung cánh cho phấn rơi ra.", (2, .55, .72)),
+            ("Y học.", "Quả phơi khô được châu Âu ghi nhận theo cách dùng lâu đời: đỡ tiêu chảy nhẹ, súc miệng khi viêm miệng nhẹ. Dành cho người trên 12 tuổi. Quá ba ngày không đỡ thì đi khám.", None),
+            ("Nhân giống", "bằng đoạn thân ngầm có rễ và chồi. Đất phải chua.", (3, .04, .62))],
+            "Đêm qua bụi còn đầy quả. Sáng ra chỉ còn cuống.", "EMA, Myrtilli fructus siccus; J. Pollination Ecology 2025"),
+        "fern": lambda: museum("Dương xỉ đực", "Dryopteris filix-mas", "toxic", [(branch("fern", 900, 0), 150, 250), (s("crozier", 400), 1610, 330), (s("fern_sori", 270), 1130, 850), (s("fern_rhizome", 330), 1650, 860)], [
             ("Lá", "xẻ hai lần, dài 60 đến 120 phân, mọc xòe thành phễu.", (92, 172, 420), (0, .25, .30)),
             ("Lá chét", "lại chia thành nhiều thùy tròn.", (690, 172, 975), (0, .80, .42)),
             ("Cuống", "phủ vảy nâu.", (640, 1040, 975), (0, .51, .955)),
-            ("Thân ngầm", "ngắn và to, nằm ngay dưới gốc lá. Đây là phần độc nhất.", (92, 1040, 390), (0, .49, .995))], [
+            ("Cả cây", "cao cỡ ngang hông người lớn.", (92, 1040, 390), None)], [
             ("Nơi mọc.", "Rừng ẩm, nhiều bóng, đất có lá mục. Nắng gắt thì úa.", None),
             ("Lá non", "cuộn tròn như đầu cây đàn. Có loài dương xỉ khác ăn được lúc này, loài này thì không.", (1, .30, .20)),
             ("Có độc.", "Ăn nhầm có thể mù mắt, nặng thì chết người. Bò ăn phải thân ngầm cũng bị mù.", None),
             ("Y học.", "Xưa là thuốc tẩy sán dây nổi tiếng khắp châu Âu. Liều chữa quá sát liều độc nên nay đã bỏ.", None),
             ("Bào tử.", "Không hoa, không hạt. Mặt dưới lá có hai hàng ổ tròn, trong chứa bào tử mịn như bụi.", (2, .62, .40)),
+            ("Thân ngầm", "ngắn và to, nằm ngay dưới gốc lá. Phần độc nhất.", (3, .05, .60)),
             ("Nhân giống.", "Tách bụi vào mùa xuân, hoặc rắc bào tử lên đất ẩm rồi đợi rất lâu.", None)],
             "Có một đêm nó nở hoa.", "Vườn thuốc Royal College of Physicians, London"),
-        "moss": lambda: museum("Rêu bậc thang", "Hylocomium splendens", "no", [(s("moss", 690), 95, 330), (s("moss_step", 400), 1600, 330)], [
+        "moss": lambda: museum("Rêu bậc thang", "Hylocomium splendens", "no", [(s("moss", 690), 95, 330), (s("moss_step", 280), 1690, 330), (s("moss_capsule", 320), 1120, 620), (s("moss_wall", 260), 1660, 890)], [
             ("Bậc năm nay", "xanh vàng, mọc từ lưng bậc cũ.", (390, 172, 720), (0, .84, .10)),
             ("Đếm bậc", "thì biết ít nhất nó bao nhiêu tuổi. Mỗi năm một bậc.", (92, 300, 400), (0, .50, .46)),
             ("Bậc cũ", "ngả nâu, chết dần ở dưới mà vẫn đỡ phần trên.", (620, 940, 975), (0, .33, .80)),
-            ("Thân", "đỏ, không có rễ thật.", (92, 1130, 400), (0, .04, .93))], [
+            ("Thân", "đỏ, không có rễ thật.", (92, 1130, 400), (0, .04, .93)),
+            ("Uống nước", "mưa bằng cả thân và lá. Khô thì giòn, gặp mưa xanh lại.", (520, 1130, 975), None)], [
             ("Nơi mọc.", "Nền rừng mát và ẩm, dưới bóng. Trùm lên cả đá và thân cây đổ.", None),
             ("Một bậc", "chia nhánh hai ba lần như lông chim, dài chừng 2 đến 5 phân.", (1, .20, .45)),
-            ("Uống nước", "mưa bằng cả thân và lá. Khô thì giòn, gặp mưa xanh lại.", None),
             ("Ăn được không?", "Người không ăn. Hươu và tuần lộc thỉnh thoảng gặm.", None),
+            ("Nang bào tử", "cong ngang trên cuống đỏ. Nắp rơi thì bào tử bay ra. Rất ít khi gặp, vì cây đực và cây cái mọc riêng.", (2, .80, .10)),
             ("Y học.", "Chưa có cách dùng làm thuốc nào được ghi nhận chắc chắn.", None),
-            ("Dựng nhà.", "Ở Bergen, Na Uy, người ta nhét rêu này vào khe giữa các thân gỗ cho kín gió. Nhà gỗ của bạn cũng vậy.", None),
+            ("Dựng nhà.", "Ở Bergen, Na Uy, người ta nhét rêu này vào khe giữa các thân gỗ cho kín gió. Nhà gỗ của bạn cũng vậy.", (3, .06, .52)),
             ("Nhân giống.", "Đặt một mảng rêu lên chỗ ẩm và râm, ấn nhẹ, giữ ướt. Rất chậm.", None)],
-            "Có vết lún vừa một bàn chân. Đo thử thì đúng bằng chân mình.", "Đại học Bergen; US Forest Service"),
-        "sedge": lambda: museum("Cói nước", "Carex acuta", "no", [(s("sedge", 880), 105, 260), (s("sedge_cut", 270), 1470, 420)], [
+            "Có vết lún vừa một bàn chân. Đo thử thì đúng bằng chân mình.", "Đại học Bergen; US Forest Service; Đại học Lund"),
+        "sedge": lambda: museum("Cói nước", "Carex acuta", "no", [(s("sedge", 880), 105, 260), (s("sedge_cut", 195), 1590, 365), (s("sedge_fruit", 290), 1120, 650), (s("sedge_hay", 135), 1570, 990)], [
             ("Bông đực", "ở trên cùng, mảnh và nâu.", (92, 172, 380), (0, .415, .06)),
             ("Bông cái", "ở dưới, mập hơn. Gió đưa phấn.", (700, 172, 975), (0, .57, .46)),
             ("Lá", "dài, mép ráp, vuốt ngược thì đứt tay.", (92, 1010, 370), (0, .10, .52)),
-            ("Rễ", "đan thành tấm, giữ cho bờ suối khỏi lở.", (640, 1190, 975), (0, .53, .99))], [
+            ("Rễ", "đan thành tấm, giữ cho bờ suối khỏi lở.", (640, 1190, 975), (0, .53, .99)),
+            ("Nhân giống.", "Tách bụi đầu xuân, cắm xuống bùn sát mép nước.", (92, 1215, 440), None)], [
             ("Nơi mọc.", "Sát mép nước, đất bùn. Cao 50 đến 120 phân.", None),
             ("Thân cỏ", "thường tròn và rỗng.", (1, .70, .12)),
             ("Thân cói", "ba cạnh, đặc ruột. Vê giữa hai ngón tay là biết ngay.", (1, .14, .45)),
             ("Ăn được không?", "Người không ăn. Trâu bò gặm lúc còn non.", None),
+            ("Quả", "nằm trong một cái túi nhỏ 2 đến 3 li, đầu túi thò ra hai sợi nhụy. Cạnh nó là chiếc vảy nâu che ngoài.", (2, .46, .42)),
             ("Y học.", "Loài này chưa có cách dùng làm thuốc nào được ghi nhận.", None),
-            ("Đi giày.", "Người Sami phơi khô vài loài cói, vò mềm rồi lót đầy trong giày thay tất. Ướt chân mà vẫn ấm.", None),
-            ("Cho con khác.", "Cá con và ấu trùng chuồn chuồn trốn giữa các gốc ngập nước.", None),
-            ("Nhân giống.", "Tách bụi đầu xuân, cắm xuống bùn sát mép nước. Để khô lâu thì chết.", None)],
+            ("Đi giày.", "Người Sami phơi khô vài loài cói, vò mềm rồi lót đầy trong giày thay tất. Ướt chân mà vẫn ấm.", (3, .06, .40))],
             "Nước đứng lại một nhịp, rồi chảy tiếp.", "Kew; Royal Horticultural Society", "water")}
 
 
