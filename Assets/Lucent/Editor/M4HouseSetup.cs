@@ -109,6 +109,9 @@ namespace Lucent.EditorTools
                 Shader pour = Shader.Find("Lucent/Pour");
                 if (pour == null) { Debug.LogError("Lucent: thiếu shader Lucent/Pour"); return false; }
                 Materials["Pour"] = GetMaterial(pour, "M_Pour");
+                Shader trickle = Shader.Find("Lucent/Trickle");
+                if (trickle == null) { Debug.LogError("Lucent: thiếu shader Lucent/Trickle"); return false; }
+                Materials["Trickle"] = GetMaterial(trickle, "M_Trickle");
             }
             Materials["Foliage"] = GetMaterial(foliage, "M_Foliage");
             ok &= SurfaceTextures.Assign(Materials["Foliage"], "T_Foliage");

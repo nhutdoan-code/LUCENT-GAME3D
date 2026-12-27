@@ -4,37 +4,43 @@ using UnityEngine.Rendering;
 namespace Lucent
 {
     /// <summary>
-    /// Phần nhìn và nghe của mưa: vệt mưa quanh người, giọt bắn trên đất, nước chảy trong máng xuống thùng, tiếng mưa.
-    /// Luật mưa nằm trong WeatherSim.
+    /// Phần nhìn và nghe của mưa: vệt mưa quanh người, giọt văng trên đất, nước từ máng đổ xuống thùng, tiếng mưa.
+    /// Luật mưa nằm trong WeatherSim, số đo dòng nước trong RainWater, giọt và bọt trong SplashSim.
     /// </summary>
     public class RainSky : MonoBehaviour
     {
         private const int Streaks = 7000;
-        private const int MaxSplashes = 260;
-        private const float SplashReach = 7.5f;
+        private const float SplashReach = 6f;
+        private const float ImpactsPerSecond = 210f; // số giọt mưa chạm đất quanh người được vẽ hạt văng
 
         private static readonly int RainId = Shader.PropertyToID("_LucentRain");
         private static readonly int DriftId = Shader.PropertyToID("_LucentRainDrift");
+        private static readonly int PoolId = Shader.PropertyToID("_LucentPool");
+        private static readonly int ImpactId = Shader.PropertyToID("_LucentImpact");
+        private static readonly int BedId = Shader.PropertyToID("_LucentBed");
         private static readonly int AmountId = Shader.PropertyToID("_Amount");
+        private static readonly int RadiusId = Shader.PropertyToID("_Radius");
+        private static readonly int SpeedId = Shader.PropertyToID("_Speed");
+        private static readonly int LastId = Shader.PropertyToID("_Last");
+        private static readonly int BeatId = Shader.PropertyToID("_Beat");
+        private static readonly int RateId = Shader.PropertyToID("_Rate");
         private static readonly int FloorId = Shader.PropertyToID("_Floor");
 
         [Header("Do menu Lucent > M5.8 gán")]
         public GameController game;
-        public Material fallMaterial, splashMaterial;
+        public Material fallMaterial, dropMaterial;
         public Transform barrelWater;
-        public MeshRenderer gutterStream;
+        public MeshRenderer gutterStream, overflow;
         public AudioClip rainSound, roofSound, pourSound;
 
-        private struct Splash { public Vector3 at; public float age, life, size; }
-
-        private readonly Splash[] splashes = new Splash[MaxSplashes];
-        private readonly Matrix4x4[] matrices = new Matrix4x4[MaxSplashes];
+        private readonly Matrix4x4[] matrices = new Matrix4x4[SplashSim.MaxDrops + SplashSim.MaxBubbles];
+        private SplashSim splash;
         private MeshRenderer fall;
-        private Mesh fallMesh, splashMesh;
-        private Material streamMaterial;
+        private Mesh fallMesh, dropMesh;
+        private Material streamMaterial, overflowMaterial;
         private AudioSource open, roof, pour;
         private Vector3 drift;
-        private float clock, under;
+        private float clock, under, beat, impactDebt, plopDebt;
 
         private void Awake()
         {
@@ -47,9 +53,11 @@ namespace Lucent
             fall.shadowCastingMode = ShadowCastingMode.Off;
             fall.receiveShadows = false;
             fall.enabled = false;
-            splashMesh = BuildSplash();
-            for (int i = 0; i < splashes.Length; i++) splashes[i].age = 9f;
+            dropMesh = BuildQuad();
+            splash = new SplashSim(System.Environment.TickCount);
             streamMaterial = gutterStream.material; // bản riêng, không sửa file vật liệu
+            overflowMaterial = overflow.material;
+            gutterStream.GetComponent<MeshFilter>().mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 6f);
 
             open = Loop(gameObject, rainSound, 0f);
             roof = Loop(gameObject, roofSound, 0f);
@@ -77,8 +85,10 @@ namespace Lucent
         {
             Shader.SetGlobalVector(RainId, new Vector4(0f, 0f, 0f, 0f));
             if (fallMesh != null) Destroy(fallMesh);
-            if (splashMesh != null) Destroy(splashMesh);
+            Shader.SetGlobalVector(ImpactId, new Vector4(0f, 0f, 0f, 0f));
+            if (dropMesh != null) Destroy(dropMesh);
             if (streamMaterial != null) Destroy(streamMaterial);
+            if (overflowMaterial != null) Destroy(overflowMaterial);
         }
 
         private void LateUpdate()
@@ -91,70 +101,118 @@ namespace Lucent
             float yaw = game.Wind.Yaw * Mathf.Deg2Rad;
 
             clock = Mathf.Repeat(clock + dt, 1000f);
-            // Tốc độ rơi phải khớp với LucentRainFall.shader để vệt mưa nằm đúng hướng bay.
-            float speed = Mathf.Lerp(5.5f, 8.6f, s.rain);
-            drift += new Vector3(Mathf.Sin(yaw) * 0.9f, -speed, Mathf.Cos(yaw) * 0.9f) * dt;
-            if (drift.y < -9000f) drift = Vector3.zero;
+            // Mỗi giọt rơi nhanh chậm theo cỡ của nó (tính trong LucentRainFall.shader), ở đây chỉ cộng dồn thời gian.
+            drift += new Vector3(Mathf.Sin(yaw) * 0.9f, -1f, Mathf.Cos(yaw) * 0.9f) * dt;
+            if (drift.y < -1000f) drift = Vector3.zero;
             // Trong rừng tán lá hứng bớt mưa.
             float canopy = 1f - 0.45f * Mathf.InverseLerp(27f, 34f, eye.z);
             Shader.SetGlobalVector(RainId, new Vector4(s.rain * canopy, s.wet, s.puddle, clock));
             Shader.SetGlobalVector(DriftId, new Vector4(drift.x, drift.y, drift.z, 0f));
+            Shader.SetGlobalFloat(BedId, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 80f, game.Plant.State.water)));
 
             bool reading = game.story != null && game.story.notebook.IsOpen;
             fall.enabled = s.rain > 0.01f && !reading;
             fall.transform.position = eye;
-            if (!reading) DrawSplashes(dt, s, eye, canopy);
-            ShowBarrel(s);
+            FlowIntoBarrel(dt, s);
+            if (s.rain > 0.03f) RainOnGround(dt, s, eye, canopy);
+            splash.Tick(dt, surface, landing.x, landing.z, RainWater.ImpactPower(s.runoff, landingSpeed));
+            if (!reading) DrawDrops();
             UpdateSound(dt, s, eye, canopy);
         }
 
-        private void ShowBarrel(WeatherState s)
+        private float surface, landingSpeed;
+        private Vector3 landing;
+
+        // Từ lưu lượng trong máng suy ra dòng nước dày bao nhiêu, rơi tới đâu, đập mạnh cỡ nào.
+        private void FlowIntoBarrel(float dt, WeatherState s)
         {
-            float y = RainSpots.WaterHeight(s.barrel), r = RainSpots.WaterRadius(y);
-            barrelWater.position = new Vector3(RainSpots.BarrelX, y, RainSpots.BarrelZ);
+            float flow = s.runoff, radius = 0.0015f;
+            surface = RainSpots.WaterHeight(s.barrel);
+            float speed = RainWater.LipSpeed(flow), fallSeconds = RainWater.FallSeconds(RainWater.LipY - surface, 0f);
+            landing = new Vector3(RainWater.LipX, surface, RainWater.LipZ + speed * fallSeconds);
+            landingSpeed = RainWater.Gravity * fallSeconds;
+            bool flowing = flow > 0f;
+            gutterStream.enabled = flowing;
+            if (flowing)
+            {
+                radius = RainWater.LipRadius(flow, speed);
+                float rate = RainWater.DropsPerSecond(flow, radius), before = beat;
+                beat += rate * dt;
+                streamMaterial.SetFloat(RadiusId, radius);
+                streamMaterial.SetFloat(SpeedId, speed);
+                streamMaterial.SetFloat(LastId, fallSeconds + 0.02f);
+                streamMaterial.SetFloat(BeatId, beat);
+                streamMaterial.SetFloat(RateId, rate);
+                streamMaterial.SetFloat(FloorId, surface);
+                if (flow > 0.006f) splash.StrikePool(landing.x, surface, landing.z, flow, landingSpeed, dt);
+                else if (Mathf.Floor(beat - rate * fallSeconds) > Mathf.Floor(before - rate * fallSeconds)) splash.Plop(landing.x, surface, landing.z, 1f, true);
+                if (beat > 5000f) beat -= 5000f;
+            }
+
+            barrelWater.position = new Vector3(RainSpots.BarrelX, surface, RainSpots.BarrelZ);
+            float r = RainSpots.WaterRadius(surface);
             barrelWater.localScale = new Vector3(r, 1f, r);
-            gutterStream.enabled = s.runoff > 0.01f;
-            streamMaterial.SetFloat(AmountId, s.runoff);
-            streamMaterial.SetFloat(FloorId, y);
+            Shader.SetGlobalVector(PoolId, new Vector4(RainSpots.BarrelX, RainSpots.BarrelZ, r, 0f));
+            Shader.SetGlobalVector(ImpactId, new Vector4(landing.x, landing.z, flowing ? RainWater.ImpactPower(flow, landingSpeed) : 0f, clock));
+
+            // Nước tràn miệng thùng bằng đúng lượng nước chảy vào.
+            spill = Mathf.MoveTowards(spill, Mathf.Clamp01(game.Weather.Overflow / 0.12f), dt * 0.25f);
+            overflow.enabled = spill > 0.01f;
+            overflowMaterial.SetFloat(AmountId, spill);
+
+            // Mưa rơi thẳng vào miệng thùng.
+            plopDebt += dt * 26f * s.rain;
+            for (; plopDebt >= 1f; plopDebt--)
+            {
+                float a = Random.Range(0f, 6.2832f), d = r * 0.95f * Mathf.Sqrt(Random.Range(0f, 1f));
+                splash.Plop(RainSpots.BarrelX + Mathf.Sin(a) * d, surface, RainSpots.BarrelZ + Mathf.Cos(a) * d, 0.35f, true);
+            }
         }
 
-        private void DrawSplashes(float dt, WeatherState s, Vector3 eye, float canopy)
+        private float spill;
+
+        /// <summary>Nước tưới chạm đất.</summary>
+        public void WetSoil(Vector3 at, float spread, int count) { splash.StrikeSoil(at.x, at.y, at.z, spread, count); }
+
+        // Giọt mưa đập xuống chỗ cứng thì vỡ thành vài hạt văng lên một hai phân. Rơi vào cỏ thì cỏ đỡ hết.
+        private void RainOnGround(float dt, WeatherState s, Vector3 eye, float canopy)
         {
-            int wanted = s.rain > 0.02f ? (int)(MaxSplashes * Mathf.Lerp(0.25f, 1f, s.rain) * canopy) : 0;
-            int count = 0;
-            for (int i = 0; i < splashes.Length; i++)
+            impactDebt += dt * ImpactsPerSecond * s.rain * canopy;
+            for (; impactDebt >= 1f; impactDebt--)
             {
-                splashes[i].age += dt / Mathf.Max(splashes[i].life, 0.05f);
-                if (splashes[i].age >= 1f && (i >= wanted || !Place(ref splashes[i], i, s, eye))) continue;
-                Splash p = splashes[i];
-                matrices[count++] = Matrix4x4.TRS(p.at, Quaternion.identity, new Vector3(p.size, Mathf.Clamp(p.age, 0.02f, 1f), p.size));
+                float angle = Random.Range(0f, 6.2832f), away = 0.6f + (SplashReach - 0.6f) * Mathf.Sqrt(Random.Range(0f, 1f));
+                float x = eye.x + Mathf.Sin(angle) * away, z = eye.z + Mathf.Cos(angle) * away, y = WalkMap.HeightAt(x, z);
+                bool hard = y > 0.1f && z < 0f || z > -7.2f && z < 28f && Mathf.Abs(x - GrassGenerator.PathCenter(z)) < 0.62f || PlantBed.Distance(x, z) < 0.30f;
+                if (!hard || RainSpots.Sheltered(x, y, z) || RainSpots.Occupied(x, z, 0.03f)) continue;
+                splash.Plop(x, y + 0.002f, z, Random.Range(0.15f, 0.65f) * s.rain, false);
             }
-            if (count > 0) Graphics.DrawMeshInstanced(splashMesh, 0, splashMaterial, matrices, count, null, ShadowCastingMode.Off, false);
         }
 
-        private static bool Place(ref Splash p, int index, WeatherState s, Vector3 eye)
+        // Mỗi giọt gói vận tốc, cỡ và chỗ đứng vào một ma trận, xem LucentDrops.shader.
+        private void DrawDrops()
         {
-            float x, z, y;
-            p.age = 0f;
-            p.life = Random.Range(0.22f, 0.36f);
-            p.size = Random.Range(0.022f, 0.045f);
-            if (index < 8 && s.runoff > 0.05f)
+            int n = 0;
+            for (int i = 0; i < splash.dropCount; i++)
             {
-                // Chỗ nước máng dội xuống mặt thùng.
-                y = RainSpots.WaterHeight(s.barrel);
-                float a = Random.Range(0f, 6.2832f), d = Random.Range(0f, 0.05f);
-                p.at = new Vector3(RainSpots.BarrelX + Mathf.Sin(a) * d, y + 0.004f, RainSpots.BarrelZ + 0.02f + Mathf.Cos(a) * d);
-                p.size *= 1.5f;
-                return true;
+                SplashSim.Drop d = splash.drops[i];
+                matrices[n++] = Pack(d.x, d.y, d.z, d.vx, d.vy, d.vz, d.radius, 0f, 1f);
             }
-            float angle = Random.Range(0f, 6.2832f), away = 0.7f + (SplashReach - 0.7f) * Mathf.Sqrt(Random.Range(0f, 1f));
-            x = eye.x + Mathf.Sin(angle) * away;
-            z = eye.z + Mathf.Cos(angle) * away;
-            y = WalkMap.HeightAt(x, z);
-            bool blocked = RainSpots.Sheltered(x, y, z) || RainSpots.Occupied(x, z, 0.03f) || GrassGenerator.IsHouse(x, z) && y < 0.1f || z > 28f && Creek.StreamDistance(x, z) < Creek.HalfWidth(z);
-            if (blocked) { p.age = 1f; return false; }
-            p.at = new Vector3(x, y + 0.006f, z);
-            return true;
+            for (int i = 0; i < splash.bubbleCount; i++)
+            {
+                float r, clear;
+                SplashSim.Look(splash.bubbles[i], out r, out clear);
+                matrices[n++] = Pack(splash.bubbles[i].x, surface, splash.bubbles[i].z, 0f, 0f, 0f, r, 1f, clear);
+            }
+            if (n > 0) Graphics.DrawMeshInstanced(dropMesh, 0, dropMaterial, matrices, n, null, ShadowCastingMode.Off, false);
+        }
+
+        private static Matrix4x4 Pack(float x, float y, float z, float vx, float vy, float vz, float radius, float kind, float clear)
+        {
+            Matrix4x4 m = Matrix4x4.identity;
+            m.m00 = vx; m.m10 = vy; m.m20 = vz;
+            m.m01 = radius; m.m11 = kind; m.m21 = clear;
+            m.m03 = x; m.m13 = y; m.m23 = z;
+            return m;
         }
 
         private void UpdateSound(float dt, WeatherState s, Vector3 eye, float canopy)
@@ -166,7 +224,7 @@ namespace Lucent
             float nearHouse = 1f - Mathf.InverseLerp(1f, 9f, eye.z + 8.4f);
             Volume(open, loud * Mathf.Lerp(0.42f, 0.20f, under) * Mathf.Lerp(0.75f, 1f, canopy), dt);
             Volume(roof, loud * Mathf.Lerp(0.10f * nearHouse, 0.46f, under), dt);
-            Volume(pour, Mathf.Clamp01(s.runoff * 1.3f) * 0.42f, dt);
+            Volume(pour, Mathf.Pow(RainWater.ImpactPower(s.runoff, landingSpeed), 0.5f) * 0.46f, dt);
         }
 
         private static void Volume(AudioSource s, float wanted, float dt)
@@ -196,27 +254,15 @@ namespace Lucent
             return Finish("VetMua", p, c, uv, f, 60f);
         }
 
-        // Một vòng nước nằm ngang và bốn hạt bắn lên.
-        private static Mesh BuildSplash()
+        private static Mesh BuildQuad()
         {
-            const int parts = 5;
-            Vector3[] p = new Vector3[parts * 4];
-            Color[] c = new Color[parts * 4];
-            Vector2[] uv = new Vector2[parts * 4];
-            int[] f = new int[parts * 6];
-            for (int i = 0; i < parts; i++)
-            {
-                float a = i * 1.7f + 0.4f;
-                for (int k = 0; k < 4; k++)
-                {
-                    float u = k % 2, v = k / 2;
-                    uv[i * 4 + k] = new Vector2(u, v);
-                    p[i * 4 + k] = i == 0 ? new Vector3(u * 2f - 1f, 0f, v * 2f - 1f) : new Vector3(Mathf.Sin(a) * 0.55f, 0f, Mathf.Cos(a) * 0.55f);
-                    c[i * 4 + k] = new Color(i == 0 ? 0f : 1f, i * 0.23f, 0f, 1f);
-                }
-                Quad(f, i);
-            }
-            return Finish("GiotBan", p, c, uv, f, 4f);
+            Vector3[] p = new Vector3[4];
+            Color[] c = new Color[4];
+            Vector2[] uv = new Vector2[4];
+            int[] f = new int[6];
+            for (int k = 0; k < 4; k++) uv[k] = new Vector2(k % 2, k / 2);
+            Quad(f, 0);
+            return Finish("GiotNuoc", p, c, uv, f, 60f);
         }
 
         private static void Quad(int[] f, int i)

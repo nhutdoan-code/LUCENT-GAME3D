@@ -84,6 +84,60 @@ Shader "Lucent/Water"
                 return float2(d.x * c + d.y * s, d.y * c - d.x * s) * height * fade;
             }
 
+            float4 _LucentPool;   // tâm thùng (xz), bán kính lòng thùng, độ mạnh của dòng đổ 0..1
+            float4 _LucentImpact; // chỗ nước đổ (xz), năng lượng 0..1, đồng hồ
+
+            // Đám bọt: mỗi ô một bong bóng cỡ ngẫu nhiên, sáng ở viền.
+            float Foam(float2 p, float t)
+            {
+                float2 c = floor(p), f = p - c;
+                float best = 0.0;
+                for (int y = -1; y <= 1; y++)
+                    for (int x = -1; x <= 1; x++)
+                    {
+                        float2 o = float2(x, y), id = c + o;
+                        float life = t * 1.6 + Hash(id) * 9.0, age = frac(life), h = Hash(id + floor(life) * 3.7);
+                        float size = (0.22 + 0.42 * h) * smoothstep(0.0, 0.15, age) * step(age, 0.9);
+                        float away = length(o + 0.25 + 0.5 * float2(Hash(id + 5.0), Hash(id + 9.0)) - f);
+                        best = max(best, smoothstep(size, size - 0.07, away) * (0.35 + 0.65 * smoothstep(size - 0.22, size - 0.04, away)));
+                    }
+                return best;
+            }
+
+            // Sóng tròn lan từ chỗ nước đổ rồi dội lại từ thành thùng. Tần số suy từ bước sóng theo hệ thức của sóng mặt nước:
+            // omega^2 = g k + (sigma / rho) k^3.
+            float2 PoolWaves(float2 p, out half froth)
+            {
+                float2 d = p - _LucentImpact.xy;
+                float r = max(length(d), 0.004), t = _LucentImpact.w, power = _LucentImpact.z;
+                float2 dir = d / r;
+                float wall = max(_LucentPool.z - length(p - _LucentPool.xy), 0.0);
+                float turn = atan2(d.y, d.x);
+                float slope = 0.0, back = 0.0;
+                float k = 62.0;
+                for (int i = 0; i < 4; i++)
+                {
+                    float w = sqrt(9.81 * k + 7.28e-5 * k * k * k), c = w / k;
+                    // Dòng đổ lúc mạnh lúc yếu, nên từng đợt sóng to nhỏ khác nhau và không tròn hoàn hảo.
+                    float gust = 0.35 + 1.1 * Noise(float2((t - r / c) * 5.0 + i * 13.0, turn * 0.9 + i * 3.0));
+                    float fade = exp(-r * k * 0.045) / sqrt(1.0 + r * 28.0);
+                    slope += cos(k * r - w * t + i * 2.1 + 0.8 * sin(turn * 3.0 + i)) * gust * fade;
+                    back += cos(k * (r + 2.0 * wall) - w * t + i * 1.3 + 1.1 * sin(turn * 2.0 - i)) * fade * exp(-wall * 7.0) * 0.6;
+                    k *= 1.75;
+                }
+                float2 inward = (_LucentPool.xy - p) / max(length(_LucentPool.xy - p), 0.01);
+                float2 s = (dir * slope + inward * back) * 0.34 * sqrt(power);
+                // Ngay dưới dòng đổ nước sôi lên.
+                float boil = exp(-r * r / (0.0011 + 0.0030 * power)) * power;
+                s += (float2(Noise(p * 95.0 + t * 7.0), Noise(p * 95.0 + 50.0 - t * 8.0)) - 0.5) * 2.6 * boil;
+                // Bọt khí bị kéo xuống rồi trồi lên, kết thành đám quanh chỗ đổ: nhiều vòng tròn nhỏ chen nhau.
+                float2 drifted = d - dir * 0.012 * frac(t * 0.9);
+                float cells = max(Foam(drifted * 95.0, t), 0.8 * Foam(drifted * 190.0 + 7.0, t * 1.3));
+                float patch = exp(-r * r / (0.0004 + 0.0022 * power)) * (0.65 + 0.7 * Noise(float2(turn * 1.6, t * 1.7)));
+                froth = saturate(patch * 1.5 - 0.12) * power * saturate(0.30 + 0.9 * cells);
+                return s;
+            }
+
             float2 Ripples(float2 uv, float away)
             {
                 float2 d = Layer(uv, float2(0.9, 1.9), 0.25, 1.0, 0.085, saturate(1.0 - away / 45.0));
@@ -112,12 +166,17 @@ Shader "Lucent/Water"
 
                 float2 d = Ripples(uv, away);
                 if (_LucentRain.x > 0.02 && away < 16.0) d += RainRings(i.positionWS.xz, 0.15).yx * 0.42 * (1.0 - Sheltered(i.positionWS)) * saturate(1.6 - away / 10.0);
+                half froth = 0.0;
+                bool pool = distance(i.positionWS.xz, _LucentPool.xy) < _LucentPool.z + 0.03;
+                if (pool && _LucentImpact.z > 0.002) d += PoolWaves(i.positionWS.xz, froth).yx;
                 float3 n = normalize(float3(-d.y, 1.0, -d.x));
 
                 half fresnel = 0.03 + 0.97 * pow(1.0 - saturate(dot(n, v)), 5.0);
                 float3 r = reflect(-v, n);
                 // Giữa rừng: nhìn lên cao thấy trời, nhìn ngang thấy bóng cây.
                 half sky = 0.10 + 0.90 * smoothstep(0.45, 1.0, r.y + 0.22 * (Noise(r.xz * 2.2 + 2.0) - 0.5));
+                // Trong lòng thùng: chỉ nhìn lên thật cao mới thấy trời, thấp hơn là thành gỗ tối.
+                if (pool) sky = 0.06 + 0.94 * smoothstep(0.50, 0.86, r.y);
                 half3 skyLight = SampleSH(float3(0, 1, 0));
                 half3 mirror = lerp(skyLight * half3(0.20, 0.24, 0.16), lerp(skyLight, unity_FogColor.rgb, 0.4), sky);
 
@@ -128,7 +187,7 @@ Shader "Lucent/Water"
 
                 half depth = i.uvData.w;
                 half3 body = _DeepColor.rgb * (skyLight * 1.6 + sun.color * sun.shadowAttenuation * 0.5);
-                half3 color = lerp(body, mirror, saturate(fresnel * 1.6 + 0.05)) + sun.color * glint;
+                half3 color = lerp(body, mirror, saturate(fresnel * (pool ? 3.0 : 1.6) + 0.05)) + sun.color * glint;
                 half alpha = lerp(0.25, 0.62, depth);
                 alpha = max(alpha, fresnel) * smoothstep(0.0, 0.10, depth);
 
@@ -137,6 +196,9 @@ Shader "Lucent/Water"
                 half3 foamLight = skyLight * 0.8 + sun.color * sun.shadowAttenuation * 0.6;
                 color = lerp(color, foamLight, foam * 0.75);
                 alpha = saturate(max(alpha, foam * 0.8 * smoothstep(0.0, 0.10, depth)) + glint);
+
+                color = lerp(color, skyLight * 1.15 + sun.color * sun.shadowAttenuation * 0.4, froth * 0.9);
+                alpha = saturate(max(alpha, froth * 0.85));
 
                 color = MixFog(color, i.fogFactor);
                 return half4(color, alpha);

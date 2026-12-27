@@ -9,12 +9,18 @@ namespace Lucent
     {
         private const float ReachBarrel = 1.55f;
         private const float CarryHeight = 0.48f;
-        private const float MoveSeconds = 0.65f, PourSeconds = 1.5f, FillSeconds = 2.1f;
+        private const float MoveSeconds = 0.65f, PourSeconds = 3.0f, FillSeconds = 2.1f;
         private static readonly Vector3 Rose = new Vector3(0f, 0.215f, 0.275f); // bông sen, khớp với ROSE trong build_rain.py
-        private const float Tilt = 38f;
+        private const float Tilt = 50f;
 
-        private static readonly int FromId = Shader.PropertyToID("_From");
-        private static readonly int UntilId = Shader.PropertyToID("_Until");
+        // Bông sen có 48 lỗ, mỗi lỗ rộng 2,2 mm; nước trong bình cao hơn bông sen chừng 7 phân nên phun ra 1,15 m/s.
+        private const float HoleRadius = 0.0011f, JetSpeed = 1.15f;
+        private const float RoseHeight = 0.42f; // bông sen cách mặt đất
+        private static readonly Vector3 Face = new Vector3(0f, 0.634f, 0.773f); // hướng mặt bông sen khi bình đứng thẳng
+
+        private static readonly int BeatId = Shader.PropertyToID("_Beat");
+        private static readonly int SinceId = Shader.PropertyToID("_Since");
+        private static readonly int StoppedId = Shader.PropertyToID("_Stopped");
 
         private enum Doing { Resting, Pouring, Carried, Filling, PuttingDown }
 
@@ -27,6 +33,7 @@ namespace Lucent
         private Doing doing;
         private float time;
         private bool given;
+        private float beat, hits;
         private Vector3 fromPosition;
         private Quaternion fromRotation;
         private Material streamMaterial;
@@ -42,7 +49,15 @@ namespace Lucent
         private void Awake()
         {
             streamMaterial = stream.material;
+            float rate = JetSpeed / (9.01f * HoleRadius);
+            streamMaterial.SetFloat("_Radius", HoleRadius);
+            streamMaterial.SetFloat("_Speed", JetSpeed);
+            streamMaterial.SetFloat("_Rate", rate);
+            streamMaterial.SetFloat("_Rough", 0.12f);
+            streamMaterial.SetFloat("_Last", 0.42f);
             stream.enabled = false;
+            // Shader tự tính chỗ nước bay tới, nên báo khung rộng để dòng nước không bị bỏ vẽ.
+            stream.GetComponent<MeshFilter>().mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4f);
             sound = can.gameObject.AddComponent<AudioSource>();
             sound.clip = pourSound;
             sound.loop = true;
@@ -110,8 +125,9 @@ namespace Lucent
         public string Hint()
         {
             if (Weather == null || IsBusy || !IsAtBarrel) return null;
-            if (Weather.State.can >= WeatherSim.CanSize) return "Thùng hứng nước mưa. Bình tưới đang đầy.";
-            return Weather.CanFill ? "Nhấn E để múc đầy bình tưới." : "Thùng cạn rồi. Đợi trời mưa.";
+            string left = "Trong thùng có khoảng " + Mathf.RoundToInt(Weather.BarrelLitres) + " lít nước mưa.";
+            if (Weather.State.can >= WeatherSim.CanSize) return left + " Bình tưới đang đầy.";
+            return Weather.CanFill ? left + " Nhấn E để múc đầy bình." : "Thùng cạn rồi. Đợi trời mưa.";
         }
 
         private void LateUpdate()
@@ -177,10 +193,15 @@ namespace Lucent
         private void Pouring()
         {
             // Nghiêng về phía gốc cây, nước rơi xuống đất cạnh cuống chứ không dội vào hoa.
-            Vector3 soil = new Vector3(PlantBed.CenterX + 0.07f, 0.05f, PlantBed.CenterZ - 0.05f);
+            // Cây đã xòe lá thì nước đập vào lá, không lọt xuyên xuống đất.
+            float leaves = 0.028f * Mathf.InverseLerp(1.4f, 2.6f, game.Plant.Growth);
+            Vector3 soil = new Vector3(PlantBed.CenterX + 0.07f, 0.05f + leaves, PlantBed.CenterZ - 0.05f);
             Vector3 toward = new Vector3(PlantBed.CenterX - RainSpots.CanX, 0f, PlantBed.CenterZ - RainSpots.CanZ).normalized;
-            Vector3 rose = soil - toward * 0.13f + Vector3.up * 0.42f;
             Quaternion level = Quaternion.LookRotation(toward), tilted = level * Quaternion.Euler(Tilt, 0f, 0f);
+            // Tia nước bay theo đường cong, nên bông sen phải lùi lại đúng bằng quãng nước bay tới trước.
+            Vector3 jet = tilted * Face * JetSpeed;
+            float falls = RainWater.FallSeconds(RoseHeight, -jet.y);
+            Vector3 rose = soil - new Vector3(jet.x, 0f, jet.z) * falls + Vector3.up * RoseHeight;
             Vector3 above = rose - tilted * Rose;
 
             float start = MoveSeconds, end = start + PourSeconds;
@@ -189,10 +210,20 @@ namespace Lucent
             else if (time < end) can.SetPositionAndRotation(above, tilted);
             else Fly(above, tilted, RestPosition, RestRotation, (time - end) / MoveSeconds, 0.16f);
 
-            stream.transform.SetPositionAndRotation(rose, level);
-            stream.enabled = time > start && time < end + 0.30f;
-            streamMaterial.SetFloat(FromId, Mathf.Clamp01((time - start) / 0.30f));
-            streamMaterial.SetFloat(UntilId, Mathf.Clamp01((time - end) / 0.30f));
+            stream.transform.SetPositionAndRotation(rose, tilted);
+            stream.enabled = time > start && time < end + 0.45f;
+            beat = Mathf.Repeat(beat + JetSpeed / (9.01f * HoleRadius) * Mathf.Min(Time.unscaledDeltaTime, 0.05f), 4096f);
+            streamMaterial.SetFloat(BeatId, beat);
+            streamMaterial.SetFloat("_Floor", soil.y);
+            streamMaterial.SetFloat(SinceId, time - start);
+            streamMaterial.SetFloat(StoppedId, time - end);
+            if (time > start + falls && time < end + falls && game.rain != null)
+            {
+                hits += Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 260f;
+                int now = (int)hits;
+                hits -= now;
+                game.rain.WetSoil(soil, 0.075f, now);
+            }
             bool heard = time > start + 0.2f && time < end + 0.2f;
             sound.volume = 0.30f;
             if (heard && !sound.isPlaying) sound.Play();
@@ -212,7 +243,7 @@ namespace Lucent
             Quaternion turn = Quaternion.Euler(0f, 60f, 0f);
             // Bình dài hơn thân: lùi lại một chút để cả vòi lẫn quai lọt lòng thùng.
             Vector3 center = new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ) - turn * Vector3.forward * 0.09f;
-            Vector3 above = center + Vector3.up * (RainSpots.BarrelRim + 0.05f), dipped = center + Vector3.up * Mathf.Max(0.13f, water - 0.17f);
+            Vector3 above = center + Vector3.up * (RainSpots.BarrelRim + 0.05f), dipped = center + Vector3.up * Mathf.Max(0.12f, water - 0.17f);
             const float a = 0.65f, b = 1.05f, c = 1.45f;
             if (time < a) Fly(fromPosition, fromRotation, above, turn, time / a, 0.35f);
             else if (time < b) can.SetPositionAndRotation(Vector3.Lerp(above, dipped, Smooth((time - a) / (b - a))), turn);

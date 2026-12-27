@@ -13,8 +13,8 @@ namespace Lucent
         public float rain;            // đang rơi chừng nào
         public float wet;             // mặt đất ướt chừng nào
         public float puddle;          // vũng nước đầy chừng nào
-        public float runoff;          // nước chảy trong máng
-        public float barrel = 0.55f;  // nước trong thùng
+        public float runoff;          // nước đang chảy trong máng, lít mỗi giây
+        public float barrel = 0.55f;  // nước trong thùng, 0 cạn, 1 đầy tới miệng
         public int can = WeatherSim.CanSize; // bình còn tưới được mấy lần
     }
 
@@ -23,7 +23,8 @@ namespace Lucent
     {
         public const int CanSize = 3;
         public const float GatherSeconds = 26f; // mây kéo tới trước khi giọt đầu tiên rơi
-        private const float FillCost = 0.12f;
+        public const float CanLitres = 2f; // một bình
+        private const float RoofSoaks = 7f, RoofDrains = 13f; // giây: ván lợp thấm rồi nước mới chảy, tạnh rồi máng còn rỏ rất lâu
 
         private readonly Random random;
 
@@ -34,6 +35,7 @@ namespace Lucent
             State = state ?? new WeatherState();
             random = new Random(seed);
             State.barrel = Clamp01(State.barrel);
+            State.runoff = Math.Max(0f, Math.Min(RainWater.RoofInflow(1f), State.runoff));
             State.can = Math.Max(0, Math.Min(CanSize, State.can));
         }
 
@@ -66,7 +68,7 @@ namespace Lucent
             else
             {
                 if (hold) s.dryLeft = Math.Max(s.dryLeft, GatherSeconds + 6f);
-                else if (s.barrel < 0.13f) s.dryLeft = Math.Min(s.dryLeft, 60f); // thùng cạn thì trời cũng sắp mưa
+                else if (s.barrel < 0.06f) s.dryLeft = Math.Min(s.dryLeft, 60f); // thùng cạn thì trời cũng sắp mưa
                 s.dryLeft -= dt;
                 if (s.dryLeft <= 0f) StartRain((float)random.NextDouble());
             }
@@ -80,8 +82,13 @@ namespace Lucent
             float dry = 0.35f + 0.65f * sunlight;
             s.wet = Clamp01(s.wet + (s.rain > 0.03f ? (0.35f + s.rain) * dt / 16f : -dry * dt / 85f));
             s.puddle = Clamp01(s.puddle + (s.rain > 0.03f ? s.rain * dt / 48f : -dry * dt / 130f));
-            s.runoff = Toward(s.runoff, s.rain > 0.05f ? 0.25f + 0.75f * s.rain : 0f, dt / (s.rain > 0.05f ? 9f : 26f));
-            s.barrel = Clamp01(s.barrel + s.runoff * dt * 0.0062f);
+            // Nước trên mái dồn xuống máng chậm hơn mưa một nhịp, và rút đi từ từ như mọi lưu vực thật.
+            float inflow = RainWater.RoofInflow(s.rain) * Clamp01(s.wet * 2.5f - 0.2f);
+            s.runoff += (inflow - s.runoff) * (1f - (float)Math.Exp(-dt / (inflow > s.runoff ? RoofSoaks : RoofDrains)));
+            if (s.runoff < 0.00006f) s.runoff = 0f;
+            float level = s.barrel + s.runoff * dt * RainWater.TimeSqueeze / RainWater.Capacity;
+            s.barrel = Clamp01(level);
+            Overflow = level > 1f ? s.runoff : 0f;
         }
 
         private void StartRain(float pick)
@@ -100,12 +107,17 @@ namespace Lucent
             State.rainLeft += GatherSeconds;
         }
 
-        public bool CanFill { get { return State.can < CanSize && State.barrel >= FillCost * 0.5f; } }
+        /// <summary>Thùng đầy thì nước chảy vào bao nhiêu tràn ra bấy nhiêu, lít mỗi giây.</summary>
+        public float Overflow { get; private set; }
+
+        public float BarrelLitres { get { return State.barrel * RainWater.Capacity; } }
+
+        public bool CanFill { get { return State.can < CanSize && BarrelLitres >= CanLitres * 2f; } }
 
         public void Fill()
         {
             if (!CanFill) return;
-            State.barrel = Clamp01(State.barrel - FillCost);
+            State.barrel = Clamp01(State.barrel - CanLitres * (CanSize - State.can) / CanSize / RainWater.Capacity);
             State.can = CanSize;
         }
 

@@ -43,14 +43,26 @@ namespace Lucent.EditorTools
             rain.barrelWater = Add(root, "MatNuocThung", "rain_barrel_water", false, ref ok);
             Transform stream = Add(root, "NuocMang", "rain_gutter_stream", false, ref ok);
             can.can = Add(root, "BinhTuoi", "rain_can", true, ref ok);
+            Transform spill = Add(root, "NuocTran", "rain_overflow", false, ref ok);
             Transform pour = Add(root, "TiaTuoi", "rain_can_stream", false, ref ok);
-            if (stream != null) rain.gutterStream = stream.GetComponent<MeshRenderer>();
+            if (stream != null)
+            {
+                stream.localPosition = new Vector3(RainWater.LipX, RainWater.LipY, RainWater.LipZ);
+                rain.gutterStream = stream.GetComponent<MeshRenderer>();
+            }
+            if (spill != null)
+            {
+                spill.localPosition = new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ);
+                rain.overflow = spill.GetComponent<MeshRenderer>();
+            }
             if (pour != null) can.stream = pour.GetComponent<MeshRenderer>();
             if (can.can != null) can.can.localPosition = new Vector3(RainSpots.CanX, 0f, RainSpots.CanZ);
 
             rain.fallMaterial = GetMaterial("Lucent/RainFall", "M_RainFall", ref ok);
-            rain.splashMaterial = GetMaterial("Lucent/Splash", "M_Splash", ref ok);
-            if (rain.splashMaterial != null) rain.splashMaterial.enableInstancing = true;
+            rain.dropMaterial = GetMaterial("Lucent/Drops", "M_Drops", ref ok);
+            if (rain.dropMaterial != null) rain.dropMaterial.enableInstancing = true;
+            AssetDatabase.DeleteAsset(Folder + "M_Splash.mat"); // vòng nước vẽ sẵn của bản trước
+            AssetDatabase.DeleteAsset("Assets/Lucent/Art/Shaders/LucentSplash.shader");
             rain.rainSound = Clip("A_Rain", ref ok);
             rain.roofSound = Clip("A_RainRoof", ref ok);
             rain.pourSound = can.pourSound = Clip("A_Pour", ref ok);

@@ -8,14 +8,14 @@ namespace Lucent
     /// </summary>
     public static class RainSpots
     {
-        public const float BarrelX = 2.30f, BarrelZ = -7.84f, BarrelRadius = 0.34f;
+        public const float BarrelX = 2.30f, BarrelZ = -7.74f, BarrelRadius = 0.34f;
         public const float BarrelRim = 0.895f;
         private const float BarrelBase = 0.055f, BarrelHeight = 0.84f;
         public const float PostX = 2.27f, PostZ = -8.40f;
         public const float CanX = 0.70f, CanZ = 0.95f; // cạnh ụ bồ công anh, bên phải chỗ ngồi
 
-        /// <summary>Độ cao mặt nước trong thùng. level: 0 là cạn, 1 là đầy.</summary>
-        public static float WaterHeight(float level) { return 0.17f + 0.65f * level; }
+        /// <summary>Độ cao mặt nước trong thùng. level: 0 là cạn, 1 là đầy tới miệng.</summary>
+        public static float WaterHeight(float level) { return RainWater.SurfaceAt(level * RainWater.Capacity); }
 
         /// <summary>Bán kính lòng thùng ở độ cao y.</summary>
         public static float WaterRadius(float y)

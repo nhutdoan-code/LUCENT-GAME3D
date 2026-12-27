@@ -44,23 +44,26 @@ Shader "Lucent/RainFall"
                 Varyings o;
                 const float3 box = float3(13.0, 7.5, 13.0);
                 float rain = _LucentRain.x;
-                float speed = lerp(5.5, 8.6, rain) * (0.88 + 0.24 * seed.a);
+                // Giọt càng to rơi càng nhanh (Atlas và cộng sự): 1 mm rơi 4 m/s, 2 mm rơi 6,5 m/s, 4 mm rơi gần 9 m/s.
+                // Mưa nhỏ chỉ có giọt nhỏ; mưa lớn mới có thêm giọt to.
+                float wideMm = lerp(0.9, 4.2, pow(seed.a, 1.4));
+                float speed = 9.65 - 10.3 * exp(-0.6 * wideMm);
                 float3 fall = float3(_LucentWind.x * 0.9, -speed, _LucentWind.y * 0.9);
-                float3 p = seed.rgb * box + _LucentRainDrift.xyz * float3(1.0, 0.88 + 0.24 * seed.a, 1.0);
+                float3 p = seed.rgb * box + _LucentRainDrift.xyz * float3(1.0, speed, 1.0);
                 float3 corner = _WorldSpaceCameraPos - box * float3(0.5, 0.42, 0.5);
                 p = corner + frac((p - corner) / box) * box;
 
                 float3 along = normalize(fall);
-                float size = lerp(0.14, 0.34, rain) * (0.7 + 0.6 * seed.a);
+                float size = speed * 0.038;
                 float3 toEye = _WorldSpaceCameraPos - p;
                 float away = max(length(toEye), 0.01);
                 // Giọt mảnh hơn một điểm ảnh thì vẽ rộng ra và nhạt đi, để không nhấp nháy.
-                float width = 0.0020, drawn = max(width, away * 0.00095);
+                float width = 0.0009 + 0.00042 * wideMm, drawn = max(width, away * 0.00090);
                 float3 side = normalize(cross(along, toEye / away));
 
-                half alpha = _Opacity * lerp(0.55, 1.0, rain) * width / drawn * 2.1;
+                half alpha = _Opacity * width / drawn * 2.6;
                 alpha *= saturate((away - 0.55) / 0.7) * saturate((6.4 - away) / 2.0);
-                alpha *= step(seed.a, saturate(rain * 1.15)); // mưa bụi thì ít vệt hơn
+                alpha *= step(seed.a, saturate(rain * 1.05 + 0.04)) * saturate(rain * 12.0);
                 alpha *= 1.0 - Sheltered(p - along * 0.3);
 
                 p += side * (uv.x - 0.5) * drawn * 2.0 - along * (uv.y - 0.5) * size;

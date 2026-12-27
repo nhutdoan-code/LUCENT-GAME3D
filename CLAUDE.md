@@ -112,6 +112,8 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
 4. Mưa và nguồn nước (menu M5.8, build_rain.py, Scripts/Weather): đã dựng, chờ duyệt.
    - Mưa khoảng một phần năm thời gian; giữ mưa lại khi đang có chuyện của truyện hoặc hạt đang bay. F4 gọi mưa là phím thử, bỏ khi xuất bản.
    - Mưa đổ mái xuống máng gỗ vào thùng ở góc phải nhà; bình tưới được 3 lần, cạn thì ra thùng múc. Không bao giờ bị kẹt vì hết nước.
+   - Người dùng yêu cầu nước phải đúng thực tế: mm mưa mỗi giờ x diện tích mái = lưu lượng = mực nước dâng; độ cao rơi và lưu lượng quyết định
+     nước văng, bọt, sóng. Công thức nằm trong RainWater.cs và SplashSim.cs, không chỉnh hình bằng cảm tính. Thùng 203 lít, bình 2 lít, dồn thời gian 12 lần.
    - Trời ẩm thì chùm lông hạt bồ công anh khép lại, không thả hạt được (có thật: Seale và cộng sự, eLife 2022). Chim, ong, bướm đi trú.
    - Chỗ dưới mái nhà khô: RainSpots.Sheltered phải khớp LucentRain.hlsl.
 5. Các bước sau, làm lần lượt: dòng suối chảy qua sân sau một đêm mưa lớn; đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;

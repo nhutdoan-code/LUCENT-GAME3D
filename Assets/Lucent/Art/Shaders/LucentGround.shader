@@ -194,6 +194,7 @@ Shader "Lucent/Ground"
                 half wet = Wetness(i.positionWS, float3(0, 1, 0));
                 half dirt = max(onPath, onPatch);
                 albedo *= lerp(1.0h, lerp(0.80h, 0.52h, dirt), wet);
+                albedo *= lerp(1.0h, 0.56h, onPatch * _LucentBed * (1.0h - wet));
                 half3 color = albedo * (sun.color * sun.shadowAttenuation * saturate(dot(n, sun.direction)) + SampleSH(n));
                 color += SampleSH(reflect(-v, n)) * wet * dirt * (0.02h + 0.30h * pow(1.0 - saturate(dot(n, v)), 4.0));
                 if (_LucentRain.z > 0.01 && onPath > 0.05) color = Puddle(color, p, onPath, v, sun);

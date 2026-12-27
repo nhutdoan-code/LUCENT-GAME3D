@@ -4,6 +4,8 @@
 
 float4 _LucentRain; // x: mưa lớn chừng nào, y: độ ướt, z: vũng nước đầy chừng nào, w: đồng hồ riêng của mưa
 
+float _LucentBed;   // đất quanh gốc bồ công anh ướt chừng nào, theo thanh Nước của cây
+
 float RainHash(float2 p)
 {
     float3 q = frac(float3(p.xyx) * 0.1031);

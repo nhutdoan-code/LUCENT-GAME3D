@@ -1,4 +1,4 @@
-"""Thung hung nuoc mua, mang go, binh tuoi, dong nuoc roi va tieng mua.
+"""Thung hung nuoc mua, mang go, binh tuoi, tia nuoc va tieng mua.
 Dung: python3 build_rain.py -- <thu muc luoi> <thu muc am thanh>
 Toa do thung va mang tinh theo mai nha trong build_environment.house(): mep mai phai o x = 2.15, y = 2.735, dau mai z = -8.35."""
 import math
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_environment as env
 from build_guests import RATE, write_wav
 
-BARREL = (2.30, -7.84)              # phai khop voi RainSpots.cs
+BARREL = (2.30, -7.74)              # phai khop voi RainSpots.cs
 BARREL_H, R_END, R_MID, WALL = .84, .275, .325, .022
 GUTTER_X, GUTTER_BACK, GUTTER_FRONT = 2.27, (-11.62, 2.60), (-8.00, 2.52)
 
@@ -90,7 +90,7 @@ def barrel_water():
     """Mat nuoc, ban kinh 1 de C# co gian theo do cao. Mau dinh xanh la la do sau."""
     b = env.Builder()
     a = np.linspace(0, 2 * math.pi, 41)
-    P = np.stack([np.stack([np.sin(a) * q, 0 * a, np.cos(a) * q], -1) for q in np.linspace(.01, 1, 7)])
+    P = np.stack([np.stack([np.sin(a) * q, 0 * a, np.cos(a) * q], -1) for q in np.linspace(.0005, 1, 7)])
     sheet(b, P, np.array([0, 255, 0, 255.]), P[..., [0, 2]] * .27, "Still", np.array([0, 1., 0]))
     return b
 
@@ -191,52 +191,65 @@ def can():
     e = np.linspace(0, 2 * math.pi, 21)
     face = np.stack([ROSE + ax * (.003 * (1 - (r / .027) ** 2)) + r * (np.cos(e)[:, None] * u + np.sin(e)[:, None] * v) for r in (.0005, .013, .027)])
     sheet(b, face, np.array([172, 150, 102.]), face[..., :2] * 6, "Metal", ax)
-    for r, k in ((.0, 1), (.010, 6), (.019, 11)):         # lo nuoc
-        for j in range(k):
-            w = j * 2 * math.pi / k
-            at = ROSE + ax * (.0034 * (1 - (r / .027) ** 2) + .0004) + r * (math.cos(w) * u + math.sin(w) * v)
-            g = np.stack([at + q * (np.cos(e[::4])[:, None] * u + np.sin(e[::4])[:, None] * v) for q in (.0002, .0017)])
-            sheet(b, g, np.array([38, 34, 30.]), g[..., :2], "Metal", ax)
+    for k in range(48):                                   # lo nuoc, trung voi can_stream()
+        r, w = .0245 * math.sqrt((k + .5) / 48), k * 2.39996
+        at = ROSE + ax * (.0034 * (1 - (r / .027) ** 2) + .0004) + r * (math.cos(w) * u + math.sin(w) * v)
+        g = np.stack([at + q * (np.cos(e[::4])[:, None] * u + np.sin(e[::4])[:, None] * v) for q in (.0002, .0011)])
+        sheet(b, g, np.array([38, 34, 30.]), g[..., :2], "Metal", ax)
     # Quai: vong tu mieng truoc ra lung binh
     pipe(b, curve([(0, CAN_H - .002, .055), (0, .235, .045), (0, .262, -.030), (0, .225, -.115), (0, .130, -.118), (0, .070, -CAN_R + .001)], 30), .0062, zinc * .92, sides=10)
     return b
 
 
-def stream(paths, radii, name):
-    """Cac tia nuoc roi. uv.y: met doc theo tia, uv.x: quanh tia; mau do: gan mieng voi 0 -> 255 cuoi tia."""
+def strands(starts, dirs, sizes, rows):
+    """Dai mong cho LucentPour.shader. Cho dung la mieng tia, NORMAL la huong phun, mau do: co tia, xanh la: so rieng,
+    uv.x: mep dai, uv.y: tuoi cua nuoc 0..1. Shader tu tinh duong roi."""
     b = env.Builder()
-    for p, r in zip(paths, radii):
-        t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
-        u = np.cross(t, [.31, 0, .95]); u /= np.linalg.norm(u, axis=1, keepdims=True); v = np.cross(t, u)
-        a = np.linspace(0, 2 * math.pi, 9)
-        d = np.cos(a)[None, :, None] * u[:, None] + np.sin(a)[None, :, None] * v[:, None]
-        l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
-        q = np.linspace(0, 1, len(p))
-        col = np.stack([np.broadcast_to(q[:, None] * 255, (len(p), 9)), np.full((len(p), 9), 255 * random.Random(len(b.P)).random()), np.zeros((len(p), 9)), np.full((len(p), 9), 255.)], -1)
-        sheet(b, p[:, None] + d * np.asarray(r)[:, None, None], col, np.stack(np.broadcast_arrays(a[None] / (2 * math.pi), l[:, None]), -1), "Pour", d)
+    rng = np.random.default_rng(8)
+    q = np.linspace(0, 1, rows)
+    i = np.arange(rows * 2).reshape(rows, 2)
+    f = np.concatenate([np.stack([i[:-1, 0], i[1:, 0], i[1:, 1]], 1), np.stack([i[:-1, 0], i[1:, 1], i[:-1, 1]], 1)])
+    for p, d, s in zip(starts, dirs, sizes):
+        col = np.array([255 * s, 255 * rng.random(), 0, 255.])
+        b.add(np.tile(np.asarray(p, float), (rows * 2, 1)), np.asarray(d, float), np.tile(col, (rows * 2, 1)), f, np.stack([np.tile([0., 1.], rows), np.repeat(q, 2)], 1), "Pour")
     return b
 
 
-def fall(start, speed, drop, n=26):
-    end = (-speed[1] - math.sqrt(speed[1] ** 2 + 2 * 9.8 * drop)) / -9.8
-    t = np.linspace(0, end, n)[:, None]
-    return np.asarray(start, float) + np.asarray(speed, float) * t + np.array([0, -4.9, 0]) * t ** 2
-
-
 def gutter_stream():
-    # Goc toa do the gioi; C# cat o mat nuoc bang shader
-    p = fall((GUTTER_X, GUTTER_FRONT[1] - .066, GUTTER_FRONT[0] - .01), (.05, 0, .26), 2.32, 40)
-    return stream([p, p + np.array([.012, 0, .004])], [np.linspace(.013, .0075, 40), np.linspace(.008, .004, 40)], "gutter")
+    """Ba nhanh lon xoan vao nhau (tong tiet dien bang dong chinh) va vai tia nho tach ra o mep mang. Goc o mieng mang."""
+    return strands([(0, 0, 0), (.007, .001, 0), (-.007, .001, 0), (.022, .004, 0), (-.019, .003, 0), (.013, .002, 0), (-.030, .010, 0), (.004, 0, 0), (-.011, .001, 0)],
+                   [(0, 0, 1), (-.018, 0, 1.03), (.020, 0, .97), (.06, 0, .92), (-.05, 0, .86), (-.04, 0, 1.10), (-.09, 0, .72), (.07, 0, 1.16), (.03, 0, .78)],
+                   [.66, .55, .47, .26, .22, .17, .15, .13, .11], 90)
 
 
 def can_stream():
-    """Goc o bong sen khi binh dang nghieng, phun ve +z va roi xuong 0.42 m."""
-    P, R = [], []
-    for r, k in ((.0, 1), (.010, 5), (.019, 9)):
-        for j in range(k):
-            w = j * 2 * math.pi / k
-            P.append(fall((r * math.cos(w), r * math.sin(w) * .7, 0), (r * math.cos(w) * 9, .10 + r * math.sin(w) * 5, .40 + r * math.sin(w) * 4), .42, 18)); R.append(np.linspace(.0016, .0011, 18))
-    return stream(P, R, "can")
+    """48 lo cua bong sen. Goc o bong sen, truc nhu binh: voi chi ve +z."""
+    ax = np.array([0, .634, .773])
+    u, v = np.array([1., 0, 0]), np.cross(ax, [1., 0, 0])
+    P, D, S = [], [], []
+    rng = np.random.default_rng(3)
+    for k in range(48):                                   # xep deu tren mat hoi vong, tia ngoai loe ra
+        r, a = .0245 * math.sqrt((k + .5) / 48), k * 2.39996
+        o = math.cos(a) * u + math.sin(a) * v
+        d = ax + o * (r / .0245) * .115 + rng.normal(0, .012, 3)
+        P.append(o * r); D.append(d / np.linalg.norm(d) * rng.uniform(.95, 1.04)); S.append(rng.uniform(.80, 1.0))
+    return strands(P, D, S, 22)
+
+
+def overflow():
+    """Vet nuoc tran doc thanh thung, nam sat go va vuot qua dai sat."""
+    b = env.Builder()
+    h = np.linspace(BARREL_H + .004, .0, 60)
+    for k, a0 in enumerate((.25, .95, 1.75, 2.6, -.55, -1.5, 3.6)):
+        a = a0 + np.linspace(-.13, .13, 7)
+        H, A = np.meshgrid(h, a, indexing="ij")
+        hoop = sum(np.exp(-((h - y) / .024) ** 4) for y in (.085, .27, .57, .755))
+        R = barrel_r(H) + .0025 + .0060 * hoop[:, None]
+        out = np.stack([np.sin(A), 0 * A, np.cos(A)], -1)
+        P = np.stack([np.sin(A) * R, .055 + H, np.cos(A) * R], -1)
+        uv = np.stack(np.broadcast_arrays(np.linspace(0, 1, 7)[None], (h[0] - h)[:, None]), -1)
+        sheet(b, P, np.array([36. * k + 12, 0, 0, 255]), uv, "Trickle", out)
+    return b
 
 
 # ------------------------------------------------------------------ Tieng mua: tong hop, khong lay tu dau
@@ -303,7 +316,7 @@ def metal(folder):
 
 def main():
     out, tex = sys.argv[sys.argv.index("--") + 1:][:2]
-    for name, f in (("rain_barrel", barrel), ("rain_barrel_water", barrel_water), ("rain_gutter", gutter), ("rain_can", can), ("rain_gutter_stream", gutter_stream), ("rain_can_stream", can_stream)):
+    for name, f in (("rain_barrel", barrel), ("rain_barrel_water", barrel_water), ("rain_gutter", gutter), ("rain_can", can), ("rain_gutter_stream", gutter_stream), ("rain_can_stream", can_stream), ("rain_overflow", overflow)):
         f().write(os.path.join(out, name + ".lmesh"))
     metal(tex)
     sounds(tex)
