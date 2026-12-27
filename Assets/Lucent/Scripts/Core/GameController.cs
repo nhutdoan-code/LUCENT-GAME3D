@@ -23,6 +23,7 @@ namespace Lucent
         public HomeSigns home;
         public RainSky rain;
         public WaterCan can;
+        public YardBrook brook;
 
         private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
@@ -77,7 +78,7 @@ namespace Lucent
         private void OnDestroy() { Time.timeScale = 1f; }
 
         /// <summary>Đang có chuyện của truyện hoặc hạt đang bay thì khoan đổ mưa.</summary>
-        private bool HoldRain
+        public bool HoldRain
         {
             get
             {
@@ -182,6 +183,7 @@ namespace Lucent
             if (Input.GetKeyDown(KeyCode.Space)) ReleaseSeeds();
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
             if (rain != null && Input.GetKeyDown(KeyCode.F4)) Weather.Toggle(); // phím thử, bỏ đi khi xuất bản
+            if (brook != null && Input.GetKeyDown(KeyCode.F6)) brook.Toggle(); // phím thử, bỏ đi khi xuất bản
             if (Input.GetKeyDown(KeyCode.F)) ToggleCloseLook();
 
             if (Input.GetMouseButtonDown(0))
@@ -230,6 +232,7 @@ namespace Lucent
             if (guests != null && story != null) guests.Restore();
             if (home != null && story != null) home.Restore();
             if (can != null) can.Restore();
+            if (brook != null && story != null) brook.Restore();
         }
 
         public void SaveNow()

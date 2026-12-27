@@ -34,7 +34,8 @@ namespace Lucent
         private float time;
         private bool given;
         private float beat, hits;
-        private Vector3 fromPosition;
+        private bool atBrook;
+        private Vector3 fromPosition, dip;
         private Quaternion fromRotation;
         private Material streamMaterial;
         private AudioSource sound;
@@ -122,8 +123,36 @@ namespace Lucent
             }
         }
 
+        /// <summary>Đứng ở bờ suối trong sân và nhìn xuống nước.</summary>
+        public bool IsAtBrook
+        {
+            get
+            {
+                if (game.player.IsSeated || !WalkMap.BrookFlows || game.player.IsNearPlant) return false;
+                Transform eye = Camera.main.transform;
+                Vector3 at;
+                return eye.forward.y < -0.45f && FindDip(eye, out at);
+            }
+        }
+
+        public bool IsAtWater { get { return IsAtBarrel || IsAtBrook; } }
+
+        // Chỗ nhúng bình: tim suối, ngang tầm chỗ đang nhìn.
+        private static bool FindDip(Transform eye, out Vector3 at)
+        {
+            Vector3 look = eye.position + eye.forward * (eye.position.y / Mathf.Max(0.2f, -eye.forward.y));
+            // Cứ hai mét có một chỗ lòng suối trống đá cuội, xem cobbles() trong build_brook.py.
+            float z = 2f * Mathf.Round(Mathf.Clamp(look.z, -7f, 20f) / 2f);
+            at = new Vector3(Brook.CenterX(z), Brook.BedY(z), z);
+            Vector3 toLook = at - look, toEye = at - eye.position;
+            toLook.y = toEye.y = 0f;
+            return toLook.magnitude < 1.5f && toEye.magnitude < 1.9f;
+        }
+
         public string Hint()
         {
+            if (Weather != null && !IsBusy && !IsAtBarrel && IsAtBrook)
+                return Weather.CanFillAtBrook ? "Nhấn E để múc nước suối." : null;
             if (Weather == null || IsBusy || !IsAtBarrel) return null;
             string left = "Trong thùng có khoảng " + Mathf.RoundToInt(Weather.BarrelLitres) + " lít nước mưa.";
             if (Weather.State.can >= WeatherSim.CanSize) return left + " Bình tưới đang đầy.";
@@ -135,8 +164,10 @@ namespace Lucent
             if (game == null || Weather == null) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             time += dt;
-            if (!game.story.notebook.IsOpen && Input.GetKeyDown(KeyCode.E) && !IsBusy && IsAtBarrel && Weather.CanFill)
+            if (!game.story.notebook.IsOpen && Input.GetKeyDown(KeyCode.E) && !IsBusy
+                && (IsAtBarrel ? Weather.CanFill : IsAtBrook && Weather.CanFillAtBrook))
             {
+                atBrook = !IsAtBarrel && FindDip(Camera.main.transform, out dip);
                 if (doing == Doing.Resting)
                 {
                     Quaternion turn;
@@ -153,7 +184,7 @@ namespace Lucent
                     if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && !IsNearSpot(1.6f) && IsNearSpot(3f)) Begin(Doing.Carried);
                     break;
                 case Doing.Pouring: Pouring(); break;
-                case Doing.Filling: Filling(); break;
+                case Doing.Filling: if (atBrook) Dipping(); else Filling(); break;
                 case Doing.Carried: Carry(); break;
                 case Doing.PuttingDown:
                     Fly(fromPosition, fromRotation, RestPosition, RestRotation, time / MoveSeconds, 0.30f);
@@ -262,6 +293,36 @@ namespace Lucent
             Begin(Doing.Carried);
             time = MoveSeconds;
         }
+
+        // Suối nông hơn chiều cao bình, nên phải ngả bình nằm xuống, miệng quay ngược dòng cho nước tràn vào.
+        private void Dipping()
+        {
+            float slope = Brook.Slope(dip.z);
+            Vector3 upstream = new Vector3(slope, 0f, 1f).normalized, side = Vector3.Cross(Vector3.up, upstream);
+            Quaternion level = Quaternion.LookRotation(side), lying = Quaternion.AngleAxis(74f, side) * level;
+            if (Vector3.Dot(lying * Vector3.up, upstream) < 0f) lying = Quaternion.AngleAxis(-74f, side) * level;
+            Vector3 low = dip + Vector3.up * DipHeight - lying * Vector3.up * 0.10f, high = low + Vector3.up * 0.42f;
+            const float a = 0.65f, b = 1.05f, c = 1.60f;
+            if (time < a) Fly(fromPosition, fromRotation, high, level, time / a, 0.20f);
+            else if (time < b) can.SetPositionAndRotation(Vector3.Lerp(high, low, Smooth((time - a) / (b - a))), Quaternion.Slerp(level, lying, Smooth((time - a) / (b - a))));
+            else if (time < c)
+            {
+                if (!given) { given = true; Weather.FillAtBrook(); game.SaveNow(); game.Say("Bình tưới đã đầy."); }
+                float t = Smooth((time - b - 0.15f) / (c - b - 0.15f));
+                can.SetPositionAndRotation(Vector3.Lerp(low, high, t), Quaternion.Slerp(lying, level, t));
+            }
+            else
+            {
+                Quaternion held;
+                Vector3 hand = Hand(out held);
+                Fly(high, level, hand, held, (time - c) / (FillSeconds - c), 0.12f);
+            }
+            if (time < FillSeconds) return;
+            Begin(Doing.Carried);
+            time = MoveSeconds;
+        }
+
+        private const float DipHeight = 0.130f; // tâm bình cách đáy suối
 
         // Nhấc lên rồi mới đưa sang, để bình không quệt vào cây hay thành thùng.
         private void Fly(Vector3 from, Quaternion turnFrom, Vector3 to, Quaternion turnTo, float t, float lift)

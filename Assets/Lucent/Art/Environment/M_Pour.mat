@@ -26,8 +26,16 @@ Material:
     m_Ints: []
     m_Floats:
     - _Amount: 1
+    - _Beat: 0
     - _Floor: -100
     - _From: 1
+    - _Last: 0.65
+    - _Radius: 0.009
+    - _Rate: 5
+    - _Rough: 1
+    - _Since: 100
+    - _Speed: 0.45
+    - _Stopped: -1
     - _Until: 0
     m_Colors: []
   m_BuildTextureStacks: []

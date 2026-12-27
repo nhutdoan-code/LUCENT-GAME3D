@@ -14,6 +14,7 @@ Shader "Lucent/Ground"
         _Patch ("Vung dat quanh cay: x, z, ban kinh", Vector) = (0, 0, 0, 0)
         _Scale ("Do min", Float) = 3
         [Toggle] _Textured ("Dung anh", Float) = 0
+        [Toggle] _BrookBed ("La long suoi", Float) = 0
         _TurfTex ("Tham co", 2D) = "gray" {}
         [Normal] _TurfNormal ("Tham co, loi lom", 2D) = "bump" {}
         _DirtTex ("Dat soi", 2D) = "gray" {}
@@ -42,7 +43,9 @@ Shader "Lucent/Ground"
             half _Bump;
             half4 _TurfTint;
             half _Textured;
+            half _BrookBed;
         CBUFFER_END
+        #include "LucentBrook.hlsl"
         ENDHLSL
 
         Pass
@@ -184,19 +187,32 @@ Shader "Lucent/Ground"
                 float fromPath = abs(i.positionWS.x - PathCenter(i.positionWS.z));
                 float onPath = (1.0 - smoothstep(width - 0.08, width + 0.16, fromPath)) * step(-7.2, i.positionWS.z) * _PathAmount;
 
+                // Lòng suối là đất sỏi, bờ thì cỏ phủ xuống tới đâu hay tới đó; từng quãng có bãi bùn.
+                float across = BrookAcross(i.positionWS.xz), onBed = 0.0, onMud = 0.0, soaked = 0.0, under = 0.0;
+                if (abs(across) < 1.5)
+                {
+                    float rough = Fractal(i.positionWS.xz * 7.0) - 0.5;
+                    onMud = BrookMud(across + rough * 0.55, i.positionWS.z + rough * 1.1);
+                    onBed = saturate(max(smoothstep(0.045, 0.105, -i.positionWS.y + rough * 0.07), onMud * 1.1));
+                    float surface = BrookBed(i.positionWS.z) + _LucentBrook.y;
+                    soaked = (1.0 - smoothstep(surface + 0.01, surface + 0.075, i.positionWS.y + rough * 0.03)) * step(abs(across), 0.9);
+                    under = smoothstep(surface + 0.004, surface - 0.010, i.positionWS.y) * step(abs(across), 0.8);
+                }
+
                 half3 albedo;
                 float2 tilt;
-                Textured(i.positionWS.xz, max(onPath, onPatch), onPatch, broad, saturate(1.0 - distanceToEye / 30.0), albedo, tilt);
+                Textured(i.positionWS.xz, max(max(onPath, onPatch), onBed), max(onPatch, max(onBed * 0.85, onMud)), broad, saturate(1.0 - distanceToEye / 30.0), albedo, tilt);
                 float3 n = normalize(normalize(i.normalWS) + float3(tilt.x, 0, tilt.y) * _Bump * 2.2);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
 
                 float3 v = (_WorldSpaceCameraPos - i.positionWS) / max(distanceToEye, 0.001);
                 half wet = Wetness(i.positionWS, float3(0, 1, 0));
-                half dirt = max(onPath, onPatch);
+                half dirt = max(max(onPath, onPatch), onBed);
+                wet = max(wet, max(soaked, onMud * 0.75)); // bùn lũ để lại thì lâu khô
                 albedo *= lerp(1.0h, lerp(0.80h, 0.52h, dirt), wet);
                 albedo *= lerp(1.0h, 0.56h, onPatch * _LucentBed * (1.0h - wet));
                 half3 color = albedo * (sun.color * sun.shadowAttenuation * saturate(dot(n, sun.direction)) + SampleSH(n));
-                color += SampleSH(reflect(-v, n)) * wet * dirt * (0.02h + 0.30h * pow(1.0 - saturate(dot(n, v)), 4.0));
+                color += SampleSH(reflect(-v, n)) * wet * dirt * (1.0h - under) * (0.02h + 0.30h * pow(1.0 - saturate(dot(n, v)), 4.0));
                 if (_LucentRain.z > 0.01 && onPath > 0.05) color = Puddle(color, p, onPath, v, sun);
                 return half4(MixFog(color, i.fogFactor), 1);
             }
@@ -204,6 +220,7 @@ Shader "Lucent/Ground"
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 p = i.positionWS.xz + i.positionWS.y * 0.37;
+                if (_BrookBed < 0.5) BrookCut(i.positionWS.xz);
                 if (_Textured > 0.5) return Photographed(i, p);
                 float distanceToEye = length(i.positionWS - _WorldSpaceCameraPos);
                 // Chi tiết nhỏ mờ dần theo khoảng cách để không nhấp nháy.
@@ -288,8 +305,25 @@ Shader "Lucent/Ground"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
-            float4 Vert(float4 positionOS : POSITION) : SV_POSITION { return TransformObjectToHClip(positionOS.xyz); }
-            half4 Frag() : SV_Target { return 0; }
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 place : TEXCOORD0;
+            };
+
+            Varyings Vert(float4 positionOS : POSITION)
+            {
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(positionOS.xyz);
+                o.place = TransformObjectToWorld(positionOS.xyz).xz;
+                return o;
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                if (_BrookBed < 0.5) BrookCut(i.place);
+                return 0;
+            }
             ENDHLSL
         }
 
@@ -307,6 +341,7 @@ Shader "Lucent/Ground"
             {
                 float4 positionCS : SV_POSITION;
                 float3 normalWS : TEXCOORD0;
+                float2 place : TEXCOORD1;
             };
 
             Varyings Vert(float4 positionOS : POSITION, float3 normalOS : NORMAL)
@@ -314,10 +349,15 @@ Shader "Lucent/Ground"
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(normalOS);
+                o.place = TransformObjectToWorld(positionOS.xyz).xz;
                 return o;
             }
 
-            half4 Frag(Varyings i) : SV_Target { return half4(normalize(i.normalWS), 0); }
+            half4 Frag(Varyings i) : SV_Target
+            {
+                if (_BrookBed < 0.5) BrookCut(i.place);
+                return half4(normalize(i.normalWS), 0);
+            }
             ENDHLSL
         }
     }

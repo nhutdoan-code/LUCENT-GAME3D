@@ -43,6 +43,11 @@ namespace Lucent
         public bool ring;      // vòng mầm quanh ụ bồ công anh
         public bool toldGift, toldTracks;
 
+        // Dòng suối trong sân
+        public bool brook;     // đã chảy qua sân
+        public bool brookDue;  // đêm nay mưa lớn, chờ lúc người chơi không nhìn
+        public bool toldBrook, toldBank;
+
         public bool HasPage(NotebookPage page) { return (pages & (1 << (int)page)) != 0; }
 
         /// <returns>true nếu trang này vừa mới hiện ra.</returns>

@@ -92,8 +92,18 @@ namespace Lucent
             }
         }
 
+        // Game lưu từ trước khi có suối: cây nào đứng đúng lòng suối thì dời sang bờ gần nhất.
+        private static MeadowFlower OffBrook(MeadowFlower f)
+        {
+            if (!Brook.Covers(f.x, f.z, 0.10f)) return f;
+            bool left = Brook.Across(f.x, f.z) < 0.2f;
+            for (int i = 0; i < 60 && Brook.Covers(f.x, f.z, 0.15f); i++) f.x += left ? -0.06f : 0.06f;
+            return f;
+        }
+
         private void Add(MeadowFlower f)
         {
+            f = OffBrook(f);
             GameObject go = new GameObject("BoCongAnhMoi_" + (flowers.Count + 1));
             go.transform.SetParent(transform, false);
             go.transform.localPosition = new Vector3(f.x, 0f, f.z);

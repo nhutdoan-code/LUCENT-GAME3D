@@ -895,6 +895,12 @@ def forest_floor():
     return b
 
 
+def on_brook(x, z):
+    """Goc bui nam trong long suoi cua san (build_brook.py)."""
+    import build_brook as brook
+    return brook.TO + 0.6 < z < brook.FROM - 0.6 and abs(float(brook.across(x, z))) < 0.75
+
+
 def undergrowth():
     """Duong xi va bui viet quat o mep rung."""
     rng = random.Random(13)
@@ -902,7 +908,7 @@ def undergrowth():
     for _ in range(560):
         a = rng.uniform(0, 6.2832)
         r = edge_distance(a) + rng.uniform(-0.8, 1.2) + 8 * rng.random() ** 2
-        b = Builder() if on_trail(math.sin(a) * r, math.cos(a) * r, 0.6) else whole
+        b = Builder() if on_trail(math.sin(a) * r, math.cos(a) * r, 0.6) or on_brook(math.sin(a) * r, math.cos(a) * r) else whole
         c = np.array([math.sin(a) * r, 0.02, math.cos(a) * r])
         if rng.random() < 0.55:  # duong xi
             n, h = rng.randint(7, 11), rng.uniform(0.45, 0.85)

@@ -26,6 +26,7 @@ Shader "Lucent/ForestGround"
             half _Brightness;
             half _Bump;
         CBUFFER_END
+        #include "LucentBrook.hlsl"
         ENDHLSL
 
         Pass
@@ -91,6 +92,7 @@ Shader "Lucent/ForestGround"
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 p = i.positionWS.xz;
+                BrookCut(p);
                 // Ảnh lá kim phủ hai lần, lần sau xoay 37 độ, trộn theo mảng nên không lộ ô lặp.
                 float2 a = p / 1.6, b = float2(p.x * 0.7986 - p.y * 0.6018, p.x * 0.6018 + p.y * 0.7986) / 2.05 + 0.31;
                 half pick = smoothstep(0.35, 0.65, 0.5 + 0.28 * sin(p.x * 1.3 + 1.9 * sin(p.y * 0.8)) + 0.22 * sin(p.y * 1.7 + 1.3 * sin(p.x * 0.6)));

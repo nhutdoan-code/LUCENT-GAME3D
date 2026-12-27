@@ -7,6 +7,7 @@ Shader "Lucent/Water"
         _DeepColor ("Mau nuoc sau", Color) = (0.055, 0.075, 0.060, 1)
         _FlowSpeed ("Toc do chay (m/s)", Float) = 0.45
         _Wave ("Do gon", Range(0, 2)) = 1
+        [Toggle] _Brook ("La suoi trong san", Float) = 0
     }
 
     SubShader
@@ -33,13 +34,19 @@ Shader "Lucent/Water"
                 half4 _DeepColor;
                 float _FlowSpeed;
                 half _Wave;
+                half _Brook;
             CBUFFER_END
+            #include "LucentBrook.hlsl"
+
+            // Quãng nước đã trôi. Suối trong sân lúc nhanh lúc chậm nên phải cộng dồn từ ngoài.
+            float Travel() { return _Brook > 0.5 ? _LucentBrook.w : _Time.y * _FlowSpeed; }
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float4 uvData : TEXCOORD1;
+                float bank : TEXCOORD3;
                 float fogFactor : TEXCOORD2;
             };
 
@@ -77,7 +84,7 @@ Shader "Lucent/Water"
             // Một lớp gợn: trôi theo dòng, hơi xoay chéo để các lớp không trùng nhau, tan dần ở xa.
             float2 Layer(float2 uv, float2 scale, float turn, float speed, float height, float fade)
             {
-                float2 p = uv + float2(_Time.y * _FlowSpeed * speed, 0.12 * sin(uv.x * 1.3 + _Time.y * 0.4));
+                float2 p = uv + float2(Travel() * speed, 0.12 * sin(uv.x * 1.3 + _Time.y * 0.4));
                 float s, c;
                 sincos(turn, s, c);
                 float2 d = Slope(float2(p.x * c - p.y * s, p.x * s + p.y * c) * scale + scale.yx) * float2(0.6, 1.0);
@@ -153,6 +160,7 @@ Shader "Lucent/Water"
                 o.positionWS = TransformObjectToWorld(positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.uvData = float4(uv, color.r, color.g);
+                o.bank = color.b * 0.4; // lòng suối ở đây cao hơn đáy giữa dòng bao nhiêu mét
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -176,6 +184,8 @@ Shader "Lucent/Water"
                 // Giữa rừng: nhìn lên cao thấy trời, nhìn ngang thấy bóng cây.
                 half sky = 0.10 + 0.90 * smoothstep(0.45, 1.0, r.y + 0.22 * (Noise(r.xz * 2.2 + 2.0) - 0.5));
                 // Trong lòng thùng: chỉ nhìn lên thật cao mới thấy trời, thấp hơn là thành gỗ tối.
+                // Sân trống nên suối trong sân thấy trời nhiều hơn suối rừng.
+                if (_Brook > 0.5) sky = 0.16 + 0.84 * smoothstep(0.16, 0.62, r.y + 0.16 * (Noise(r.xz * 2.6 + 2.0) - 0.5));
                 if (pool) sky = 0.06 + 0.94 * smoothstep(0.50, 0.86, r.y);
                 half3 skyLight = SampleSH(float3(0, 1, 0));
                 half3 mirror = lerp(skyLight * half3(0.20, 0.24, 0.16), lerp(skyLight, unity_FogColor.rgb, 0.4), sky);
@@ -186,13 +196,25 @@ Shader "Lucent/Water"
                 half glint = pow(saturate(dot(n, halfway)), 420.0) * 1.3 * sun.shadowAttenuation;
 
                 half depth = i.uvData.w;
+                half murk = 0.0;
+                if (_Brook > 0.5)
+                {
+                    float metres = _LucentBrook.y - i.bank;
+                    if (metres <= 0.0) discard;
+                    depth = saturate(metres / 0.13);
+                    murk = _LucentBrook.z * saturate(metres / 0.05);
+                }
                 half3 body = _DeepColor.rgb * (skyLight * 1.6 + sun.color * sun.shadowAttenuation * 0.5);
                 half3 color = lerp(body, mirror, saturate(fresnel * (pool ? 3.0 : 1.6) + 0.05)) + sun.color * glint;
                 half alpha = lerp(0.25, 0.62, depth);
+                // Nước lũ mang bùn: ngả nâu và khó nhìn thấy đáy.
+                color = lerp(color, half3(0.190, 0.128, 0.068) * (skyLight * 1.5 + sun.color * sun.shadowAttenuation * 0.55), murk * (1.0 - saturate(fresnel * 1.3)) * 0.92);
+                if (_Brook > 0.5) alpha = lerp(0.16 + 0.34 * depth, 0.92, murk);
                 alpha = max(alpha, fresnel) * smoothstep(0.0, 0.10, depth);
 
                 // Bọt trắng vỡ vụn quanh đá.
-                half foam = i.uvData.z * smoothstep(0.46, 0.70, Noise(float2(uv.x + _Time.y * _FlowSpeed, uv.y) * float2(14.0, 20.0)) * 0.6 + Noise(float2(uv.x + _Time.y * _FlowSpeed * 0.7, uv.y) * float2(5.0, 9.0)) * 0.5);
+                float grain = _Brook > 0.5 ? 2.6 : 1.0;
+                half foam = i.uvData.z * (_Brook > 0.5 ? 0.45 + 0.30 * _LucentBrook.z : 1.0) * smoothstep(0.46, 0.70, Noise(float2(uv.x + Travel(), uv.y) * float2(14.0, 20.0) * grain) * 0.6 + Noise(float2(uv.x + Travel() * 0.7, uv.y) * float2(5.0, 9.0) * grain) * 0.5);
                 half3 foamLight = skyLight * 0.8 + sun.color * sun.shadowAttenuation * 0.6;
                 color = lerp(color, foamLight, foam * 0.75);
                 alpha = saturate(max(alpha, foam * 0.8 * smoothstep(0.0, 0.10, depth)) + glint);

@@ -15,6 +15,7 @@ namespace Lucent
         public float puddle;          // vũng nước đầy chừng nào
         public float runoff;          // nước đang chảy trong máng, lít mỗi giây
         public float barrel = 0.55f;  // nước trong thùng, 0 cạn, 1 đầy tới miệng
+        public float storm;           // nước mưa từ rừng đang dồn về suối, lít mỗi giây
         public int can = WeatherSim.CanSize; // bình còn tưới được mấy lần
     }
 
@@ -26,6 +27,8 @@ namespace Lucent
         public const float CanLitres = 2f; // một bình
         private const float RoofSoaks = 7f, RoofDrains = 13f; // giây: ván lợp thấm rồi nước mới chảy, tạnh rồi máng còn rỏ rất lâu
 
+        private const float ForestSoaks = 34f, ForestDrains = 120f; // rừng nhả nước chậm hơn mái nhà nhiều: suối lên sau mưa và rút rất từ từ
+
         private readonly Random random;
 
         public WeatherState State { get; private set; }
@@ -35,6 +38,7 @@ namespace Lucent
             State = state ?? new WeatherState();
             random = new Random(seed);
             State.barrel = Clamp01(State.barrel);
+            State.storm = Math.Max(0f, Math.Min(Brook.StormInflow(1f), State.storm));
             State.runoff = Math.Max(0f, Math.Min(RainWater.RoofInflow(1f), State.runoff));
             State.can = Math.Max(0, Math.Min(CanSize, State.can));
         }
@@ -86,6 +90,8 @@ namespace Lucent
             float inflow = RainWater.RoofInflow(s.rain) * Clamp01(s.wet * 2.5f - 0.2f);
             s.runoff += (inflow - s.runoff) * (1f - (float)Math.Exp(-dt / (inflow > s.runoff ? RoofSoaks : RoofDrains)));
             if (s.runoff < 0.00006f) s.runoff = 0f;
+            float fromForest = Brook.StormInflow(s.rain) * Clamp01(s.wet * 1.6f - 0.3f);
+            s.storm += (fromForest - s.storm) * (1f - (float)Math.Exp(-dt / (fromForest > s.storm ? ForestSoaks : ForestDrains)));
             float level = s.barrel + s.runoff * dt * RainWater.TimeSqueeze / RainWater.Capacity;
             s.barrel = Clamp01(level);
             Overflow = level > 1f ? s.runoff : 0f;
@@ -96,6 +102,22 @@ namespace Lucent
             // Phần lớn là mưa nhỏ, thỉnh thoảng một trận lớn.
             State.strength = pick < 0.35f ? 0.38f : pick < 0.80f ? 0.65f : 1f;
             State.rainLeft = Range(75f, 135f);
+            State.dryLeft = 0f;
+        }
+
+        /// <summary>Suối trong sân đang chảy bao nhiêu lít mỗi giây.</summary>
+        public float BrookFlow { get { return Brook.BaseFlow + State.storm; } }
+
+        /// <summary>Nước đục chừng nào: chỉ khi nước đang lớn mới cuốn theo bùn.</summary>
+        public float BrookMurk { get { return Clamp01((State.storm - 0.6f) / 5f); } }
+
+        public bool IsHeavyRain { get { return State.rain > 0.75f; } }
+
+        /// <summary>Một trận mưa lớn kéo tới, đổ suốt đêm.</summary>
+        public void StartStorm(float seconds)
+        {
+            State.strength = 1f;
+            State.rainLeft = seconds + GatherSeconds;
             State.dryLeft = 0f;
         }
 
@@ -120,6 +142,9 @@ namespace Lucent
             State.barrel = Clamp01(State.barrel - CanLitres * (CanSize - State.can) / CanSize / RainWater.Capacity);
             State.can = CanSize;
         }
+
+        public bool CanFillAtBrook { get { return State.can < CanSize; } }
+        public void FillAtBrook() { State.can = CanSize; }
 
         /// <returns>false nếu bình đã cạn.</returns>
         public bool UseCan()

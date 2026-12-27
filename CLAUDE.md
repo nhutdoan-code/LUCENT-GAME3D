@@ -109,14 +109,18 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Thả hạt khi cây khỏe: đêm đó dấu chân tiến thêm một đoạn từ cổng vào tới ghế, hoặc có một bông hoa dương xỉ ở đầu lối mòn.
    - Mỗi chuyến vào sâu trong rừng: hoa ngả về phía cổng, ghế dời chỗ, đèn sáng ban ngày, vòng mầm quanh ụ đất.
    - Mọi thứ chỉ đổi khi người chơi không nhìn thấy.
-4. Mưa và nguồn nước (menu M5.8, build_rain.py, Scripts/Weather): đã dựng, chờ duyệt.
+4. Mưa và nguồn nước (menu M5.8, build_rain.py, Scripts/Weather): đã duyệt 2026-12-27.
    - Mưa khoảng một phần năm thời gian; giữ mưa lại khi đang có chuyện của truyện hoặc hạt đang bay. F4 gọi mưa là phím thử, bỏ khi xuất bản.
    - Mưa đổ mái xuống máng gỗ vào thùng ở góc phải nhà; bình tưới được 3 lần, cạn thì ra thùng múc. Không bao giờ bị kẹt vì hết nước.
    - Người dùng yêu cầu nước phải đúng thực tế: mm mưa mỗi giờ x diện tích mái = lưu lượng = mực nước dâng; độ cao rơi và lưu lượng quyết định
      nước văng, bọt, sóng. Công thức nằm trong RainWater.cs và SplashSim.cs, không chỉnh hình bằng cảm tính. Thùng 203 lít, bình 2 lít, dồn thời gian 12 lần.
    - Trời ẩm thì chùm lông hạt bồ công anh khép lại, không thả hạt được (có thật: Seale và cộng sự, eLife 2022). Chim, ong, bướm đi trú.
    - Chỗ dưới mái nhà khô: RainSpots.Sheltered phải khớp LucentRain.hlsl.
-5. Các bước sau, làm lần lượt: dòng suối chảy qua sân sau một đêm mưa lớn; đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;
+5. Dòng suối qua sân (menu M5.9, build_brook.py, Brook.cs, YardBrook.cs, LucentBrook.hlsl): đã dựng, chờ duyệt.
+   - Người dùng chọn đường A: bên phải sân, không cắt lối đi, là nhánh tràn ra từ suối trong rừng nên đi ngược dòng là vào rừng.
+   - Hiện ra sau một đêm mưa lớn khi người chơi đã gặp suối trong rừng (driftSeen), lúc không ai nhìn; rồi ở lại luôn. F6 là phím thử, bỏ khi xuất bản.
+   - Mực nước, tốc độ, độ đục tính theo lượng mưa (công thức Manning). Hình lòng suối viết ở ba chỗ, phải khớp nhau: Brook.cs, LucentBrook.hlsl, build_brook.py.
+6. Các bước sau, làm lần lượt: đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
    đổi theo sự kiện và mùa. Rồi tới chương 4.
 

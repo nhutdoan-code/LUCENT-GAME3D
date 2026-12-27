@@ -1,0 +1,113 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Lucent.EditorTools
+{
+    /// <summary>
+    /// M5 bước 4, phần 5: dòng suối nhỏ chảy qua sân sau một đêm mưa lớn. Menu: Lucent > M5.9. Chạy lại được.
+    /// Tự dựng lại mọi phần trước, nên chỉ cần chạy một menu này.
+    /// </summary>
+    public static class M5BrookSetup
+    {
+        private const string RootName = "SuoiTrongSan";
+        private const string Folder = "Assets/Lucent/Art/Environment/";
+        private const string Meadow = "Assets/Lucent/Art/Ground/M_Meadow.mat";
+        private const string BrookSound = "Assets/Lucent/Audio/A_Brook.wav";
+
+        [MenuItem("Lucent/M5.9 - Dòng suối qua sân")]
+        public static void Build()
+        {
+            if (EditorApplication.isPlaying) { Warn("Hãy tắt Play trước."); return; }
+
+            var scene = EditorSceneManager.GetActiveScene();
+            GameController game = Object.FindObjectOfType<GameController>();
+            if (scene.name != "Garden" || game == null || game.player == null)
+            {
+                Warn("Hãy mở scene Garden và chạy menu M5.1 trước.");
+                return;
+            }
+
+            M5RainSetup.Build();
+            if (game.rain == null) return; // các menu trước đã báo thiếu gì
+
+            GameObject old = GameObject.Find(RootName);
+            if (old != null) Object.DestroyImmediate(old);
+            Transform root = new GameObject(RootName).transform;
+            YardBrook brook = root.gameObject.AddComponent<YardBrook>();
+            brook.game = game;
+
+            bool ok = true;
+            Transform parts = M5ChapterOneSetup.Child(root, "LongSuoi", Vector3.zero, 0f);
+            brook.parts = parts.gameObject;
+            Transform bed = Add(parts, "Long", "brook_bed", ref ok);
+            Add(parts, "Da", "brook_stones", ref ok);
+            Add(parts, "CayVenBo", "brook_plants", ref ok);
+            Add(parts, "DauChan", "brook_tracks", ref ok);
+            brook.water = Add(root, "MatNuoc", "brook_water", ref ok);
+
+            Material meadow = AssetDatabase.LoadAssetAtPath<Material>(Meadow);
+            AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(BrookSound);
+            if (meadow == null) { Debug.LogError("Lucent: thiếu " + Meadow); ok = false; }
+            if (clip == null) { Debug.LogError("Lucent: thiếu " + BrookSound); ok = false; }
+            if (ok)
+            {
+                // Lòng suối dùng đúng vật liệu của mặt cỏ, nên bờ và sân liền nhau không thấy đường ranh.
+                Material soil = Copy(meadow, "M_BrookBed");
+                soil.SetFloat("_BrookBed", 1f);
+                bed.GetComponent<MeshRenderer>().sharedMaterial = soil;
+                MeshRenderer surface = brook.water.GetComponent<MeshRenderer>();
+                Material water = Copy(surface.sharedMaterial, "M_BrookWater");
+                water.SetFloat("_Brook", 1f);
+                water.SetFloat("_Wave", 1.3f);
+                surface.sharedMaterial = water;
+
+                AudioSource sound = M5ChapterOneSetup.Child(root, "TiengSuoiNho", new Vector3(4f, 0f, 0f), 0f).gameObject.AddComponent<AudioSource>();
+                sound.clip = clip;
+                sound.loop = true;
+                sound.playOnAwake = false;
+                sound.spatialBlend = 1f;
+                sound.spread = 60f;
+                sound.volume = 0f;
+                sound.rolloffMode = AudioRolloffMode.Linear;
+                sound.minDistance = 1.2f;
+                sound.maxDistance = 14f;
+                brook.sound = sound;
+                parts.gameObject.SetActive(false);
+                brook.water.gameObject.SetActive(false);
+            }
+
+            game.brook = ok ? brook : null;
+            if (!ok) Object.DestroyImmediate(root.gameObject);
+            EditorUtility.SetDirty(game);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            if (ok) Debug.Log("Lucent M5.9: đã dựng dòng suối qua sân. Bấm Play rồi nhấn F6 để xem ngay.");
+            else Warn("Thiếu file của phần dòng suối. Hãy giải nén lại gói rồi xem Console để biết file nào.");
+        }
+
+        private static Transform Add(Transform root, string name, string file, ref bool ok)
+        {
+            Transform t = M4HouseSetup.AddModel(root, name, file, false);
+            ok &= t != null;
+            return t;
+        }
+
+        private static Material Copy(Material source, string name)
+        {
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(Folder + name + ".mat");
+            if (m == null)
+            {
+                m = new Material(source);
+                AssetDatabase.CreateAsset(m, Folder + name + ".mat");
+            }
+            m.shader = source.shader;
+            m.CopyPropertiesFromMaterial(source);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static void Warn(string text) { EditorUtility.DisplayDialog("Lucent", text, "OK"); }
+    }
+}

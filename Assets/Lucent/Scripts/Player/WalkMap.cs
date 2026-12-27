@@ -57,6 +57,9 @@ namespace Lucent
         };
 
         private readonly List<float[]> trunks = new List<float[]> { new[] { 0.75f, -9.0f, 0.20f }, new[] { FarAway, FarAway, 0.09f } }; // chiếc ghế, rồi bình tưới
+        /// <summary>Suối đã chảy qua sân chưa.</summary>
+        public static bool BrookFlows;
+
         private readonly bool[] unlocked = new bool[Enum.GetValues(typeof(WalkArea)).Length];
 
         public WalkMap() { Unlock(WalkArea.Garden); }
@@ -126,7 +129,8 @@ namespace Lucent
             if (z < -7.38f && z > -9.5f && x > -5.7f && x < 1.7f) return DeckHeight;
             if (Math.Abs(x + 2f) < 0.80f && z < -6.53f && z >= -7.38f)
                 return z < -7.10f ? 0.46f : z < -6.82f ? 0.31f : 0.16f;
-            return PlantBed.HeightAt(x, z) + Glade.HeightAt(x, z);
+            // Suối trong sân hẹp, bước qua được: chỉ hơi thấp người xuống chứ không lội tận đáy.
+            return PlantBed.HeightAt(x, z) + Glade.HeightAt(x, z) + (BrookFlows ? 0.25f * Brook.HeightAt(x, z) : 0f);
         }
 
         // Bãi cỏ ngoài cổng, tới sát mép rừng. Phía cuối lối mòn là sương.

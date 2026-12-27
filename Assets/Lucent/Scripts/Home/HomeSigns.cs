@@ -123,7 +123,7 @@ namespace Lucent
             TellOnce(eye);
         }
 
-        private bool AtBarrel { get { return game.can != null && game.can.IsAtBarrel; } } // phím E lúc này là để múc nước
+        private bool AtBarrel { get { return game.can != null && game.can.IsAtWater; } } // phím E lúc này là để múc nước
 
         private delegate void Step();
 
