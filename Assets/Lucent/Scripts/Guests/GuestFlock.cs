@@ -216,7 +216,9 @@ namespace Lucent
         private void UpdateSound(float dt, Vector3 eye, bool daylight)
         {
             bool hush = hushLeft > 0f;
-            float day = daylight ? SongVolume * Mathf.Lerp(0.6f, 1f, 1f - Mathf.Clamp01((game.day.TimeOfDay - 0.05f) / 0.35f)) : 0f;
+            // Cây héo thì rừng cũng im đi, chăm lại thì tiếng chim trở lại.
+            float care = Mathf.Lerp(0.3f, 1f, game.Plant.State.health / 60f);
+            float day = daylight ? care * SongVolume * Mathf.Lerp(0.6f, 1f, 1f - Mathf.Clamp01((game.day.TimeOfDay - 0.05f) / 0.35f)) : 0f;
             // Tắt gần như ngay lập tức, rồi mới dè dặt trở lại.
             song.volume = Mathf.MoveTowards(song.volume, hush ? 0f : day, dt * (hush ? 1.6f : 0.06f));
 

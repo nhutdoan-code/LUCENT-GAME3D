@@ -20,6 +20,7 @@ namespace Lucent
         public PlayerWalk player;
         public ChapterOne story;
         public GuestFlock guests;
+        public HomeSigns home;
 
         private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
@@ -111,6 +112,7 @@ namespace Lucent
                 : "Hạt bay vào rừng. Lần sau thử chờ gió đổi hướng nhé.");
 
             if (first) story.OnSeedsReleased(plantView.HeadPosition);
+            if (home != null) home.OnReleased(rooted);
             Plant.ReleaseSeeds();
             SaveNow();
         }
@@ -191,6 +193,7 @@ namespace Lucent
             day.Apply();
             if (story != null) story.Restore(this, data.story);
             if (guests != null && story != null) guests.Restore();
+            if (home != null && story != null) home.Restore();
         }
 
         public void SaveNow()

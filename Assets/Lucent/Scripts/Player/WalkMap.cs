@@ -43,7 +43,6 @@ namespace Lucent
             new[] { PlantBed.CenterX, PlantBed.CenterZ, 0.36f },
             new[] { 6.6f, 3.2f, 0.16f },
             new[] { 7.5f, 4.7f, 0.14f },
-            new[] { 0.75f, -9.0f, 0.20f },   // ghế có cuốn sổ
             new[] { -3.00f, 10.45f, 0.05f }, // cánh cổng khi đã mở
             new[] { -3.08f, 10.90f, 0.05f },
             new[] { -3.16f, 11.35f, 0.05f },
@@ -54,7 +53,7 @@ namespace Lucent
             new[] { -10.0f, 23.0f, 0.24f }
         };
 
-        private readonly List<float[]> trunks = new List<float[]>();
+        private readonly List<float[]> trunks = new List<float[]> { new[] { 0.75f, -9.0f, 0.20f } }; // phần tử đầu là chiếc ghế
         private readonly bool[] unlocked = new bool[Enum.GetValues(typeof(WalkArea)).Length];
 
         public WalkMap() { Unlock(WalkArea.Garden); }
@@ -71,6 +70,13 @@ namespace Lucent
             inside |= unlocked[(int)WalkArea.Glade] && Glade.CanWalk(x, z);
             inside |= unlocked[(int)WalkArea.Creek] && Creek.CanWalk(x, z);
             return inside && !Hits(Obstacles, x, z) && !Hits(trunks, x, z);
+        }
+
+        /// <summary>Chiếc ghế không phải lúc nào cũng ở yên một chỗ.</summary>
+        public void MoveStool(float x, float z)
+        {
+            trunks[0][0] = x;
+            trunks[0][1] = z;
         }
 
         /// <summary>Thêm gốc cây trong rừng làm vật cản.</summary>

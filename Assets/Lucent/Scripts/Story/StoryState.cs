@@ -30,6 +30,19 @@ namespace Lucent
         public float birdTrust;        // 0 là lạ, 1 là quen hẳn
         public int birdSeedGeneration; // đời cây mà con chim đã tha đi một hạt
 
+        // Dấu hiệu ở nhà, xem HomeRules
+        public int held;       // món đang cầm: 0 là không, 1..8 là đồ nhặt được, 9..16 là thứ được trả lại
+        public int onStool;    // món nằm trên ghế, cùng cách đánh số
+        public bool stoolDue;  // đã qua một đêm, chờ lúc người chơi không nhìn thì đổi
+        public int ledge;      // mỗi bit là một món đã bày trên bậu cửa sổ
+        public int answer;     // rừng sắp đáp lại lần thả hạt: 0 không, 1 dấu chân, 2 hoa dương xỉ
+        public int approach;   // dấu chân đã tới đâu, 0..5
+        public bool fernNight; // đêm nào cũng có một bông hoa dương xỉ, tới khi được nhìn thấy
+        public int homeSign;   // điều đang khác ở nhà, xem HomeSign
+        public int signsShown; // đã có bao nhiêu lần đổi khác
+        public bool ring;      // vòng mầm quanh ụ bồ công anh
+        public bool toldGift, toldTracks;
+
         public bool HasPage(NotebookPage page) { return (pages & (1 << (int)page)) != 0; }
 
         /// <returns>true nếu trang này vừa mới hiện ra.</returns>

@@ -71,7 +71,8 @@ namespace Lucent
             {
                 float dx = flowers[i].x - x, dz = flowers[i].z - z;
                 if (flowers[i].age < GrowSeconds * 0.8f || dx * dx + dz * dz > within * within) continue;
-                into.Add(new P3(flowers[i].x, BloomHeight * bodies[i].localScale.y, flowers[i].z));
+                Vector3 top = bodies[i].TransformPoint(0f, BloomHeight, 0f);
+                into.Add(new P3(top.x, top.y, top.z));
             }
         }
 
@@ -81,13 +82,29 @@ namespace Lucent
             go.transform.SetParent(transform, false);
             go.transform.localPosition = new Vector3(f.x, 0f, f.z);
             // Góc xoay lấy từ vị trí nên mở lại game cây vẫn y như cũ.
-            float yaw = Mathf.Repeat(f.x * 137.3f + f.z * 71.9f, 360f);
-            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localRotation = Stand(f);
             go.AddComponent<MeshFilter>().sharedMesh = flowerMesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = flowerMaterial;
             go.SetActive(false);
             flowers.Add(f);
             bodies.Add(go.transform);
+        }
+
+        /// <summary>Cả vườn hoa ngả về phía cổng rừng, giống những thân bạch dương quanh trảng.</summary>
+        public void LeanToForest(bool on)
+        {
+            leaning = on;
+            for (int i = 0; i < bodies.Count; i++) bodies[i].localRotation = Stand(flowers[i]);
+        }
+
+        private bool leaning;
+
+        private Quaternion Stand(MeadowFlower f)
+        {
+            Quaternion turn = Quaternion.Euler(0f, Mathf.Repeat(f.x * 137.3f + f.z * 71.9f, 360f), 0f);
+            if (!leaning) return turn;
+            Vector3 way = new Vector3(-2f - f.x, 0f, 30f - f.z).normalized;
+            return Quaternion.AngleAxis(24f, Vector3.Cross(Vector3.up, way)) * turn;
         }
 
         private void Refresh()

@@ -64,7 +64,7 @@ namespace Lucent.EditorTools
             else Warn("Thiếu file của phần khách ghé thăm. Hãy giải nén lại gói rồi xem Console để biết file nào.");
         }
 
-        private static GuestPart Part(Transform root, string file, ref bool ok)
+        public static GuestPart Part(Transform root, string file, ref bool ok)
         {
             Transform t = M4HouseSetup.AddModel(root, file, file, false);
             if (t == null) { ok = false; return new GuestPart(); }

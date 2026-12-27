@@ -45,6 +45,9 @@ namespace Lucent
 
         public StoryState State { get { return state; } }
 
+        /// <summary>Mọi cây mà cuốn sổ nhận ra được, kèm chỗ mọc.</summary>
+        public SpeciesSpot[] Places { get { return places; } }
+
         /// <summary>Lần thả hạt đầu tiên, khi cổng còn khóa.</summary>
         public bool IsFirstRelease { get { return !state.gateOpen && !state.seedsWaiting; } }
 
@@ -226,6 +229,8 @@ namespace Lucent
         public string Hint()
         {
             if (IsNearBook) return "Nhấn E để cầm cuốn sổ lên.";
+            string home = game.home != null ? game.home.Hint() : null;
+            if (home != null) return home;
             if (guides.IsWaiting && noticed <= 0f) return "Vài hạt không rơi xuống. Chúng lơ lửng trước cổng rừng.";
             if (next != null)
             {

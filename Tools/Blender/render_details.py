@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-PARTS, OUT, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
+PARTS, OUT, ONLY = (sys.argv[1], sys.argv[2], sys.argv[3:]) if __name__ == "__main__" else ("", "", [])
 
 
 class M:
@@ -669,27 +669,33 @@ def simple(name, normal):
     return m
 
 
-for name in (ONLY or ITEMS):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    S = bpy.context.scene
-    COLOR, NORMAL = simple("color", False), simple("normal", True)
-    build, W, H = ITEMS[name]
-    c, size, tilt = build()
-    cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; cam.sensor_fit = "VERTICAL"; cam.ortho_scale = size; cam.clip_start = .0001
-    co = bpy.data.objects.new("c", cam); S.collection.objects.link(co); S.camera = co
-    co.location = Vector(c) + Vector((0, -math.cos(tilt), math.sin(tilt))) * size * 3
-    co.rotation_euler = (Vector(c) - co.location).to_track_quat("-Z", "Y").to_euler()
-    l = bpy.data.lights.new("s", "SUN"); l.energy = 4.2; l.angle = .15
-    lo = bpy.data.objects.new("s", l); S.collection.objects.link(lo); lo.rotation_euler = Vector((-.75, -.75, .9)).to_track_quat("Z", "Y").to_euler()
-    w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .55
-    S.render.engine = "CYCLES"; S.render.film_transparent = True; S.cycles.max_bounces = 2
-    S.view_settings.view_transform = "Standard"
-    S.render.resolution_x, S.render.resolution_y = W, H
-    for suffix, material, samples in (("", None, 24), ("_n", NORMAL, 12)):
-        bpy.context.view_layer.material_override = material
-        S.view_settings.view_transform = "Raw" if material else "Standard"
-        S.cycles.samples = samples
-        S.render.filepath = "%s/%s%s.png" % (OUT, name, suffix)
-        bpy.ops.render.render(write_still=True)
-    print("LUCENT_DETAIL", name)
+def render():
+    global COLOR, NORMAL
+    for name in (ONLY or ITEMS):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        S = bpy.context.scene
+        COLOR, NORMAL = simple("color", False), simple("normal", True)
+        build, W, H = ITEMS[name]
+        c, size, tilt = build()
+        cam = bpy.data.cameras.new("c"); cam.type = "ORTHO"; cam.sensor_fit = "VERTICAL"; cam.ortho_scale = size; cam.clip_start = .0001
+        co = bpy.data.objects.new("c", cam); S.collection.objects.link(co); S.camera = co
+        co.location = Vector(c) + Vector((0, -math.cos(tilt), math.sin(tilt))) * size * 3
+        co.rotation_euler = (Vector(c) - co.location).to_track_quat("-Z", "Y").to_euler()
+        l = bpy.data.lights.new("s", "SUN"); l.energy = 4.2; l.angle = .15
+        lo = bpy.data.objects.new("s", l); S.collection.objects.link(lo); lo.rotation_euler = Vector((-.75, -.75, .9)).to_track_quat("Z", "Y").to_euler()
+        w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True
+        w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .55
+        S.render.engine = "CYCLES"; S.render.film_transparent = True; S.cycles.max_bounces = 2
+        S.view_settings.view_transform = "Standard"
+        S.render.resolution_x, S.render.resolution_y = W, H
+        for suffix, material, samples in (("", None, 24), ("_n", NORMAL, 12)):
+            bpy.context.view_layer.material_override = material
+            S.view_settings.view_transform = "Raw" if material else "Standard"
+            S.cycles.samples = samples
+            S.render.filepath = "%s/%s%s.png" % (OUT, name, suffix)
+            bpy.ops.render.render(write_still=True)
+        print("LUCENT_DETAIL", name)
+
+
+if __name__ == "__main__":
+    render()

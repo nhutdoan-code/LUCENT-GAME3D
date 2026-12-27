@@ -84,6 +84,9 @@ namespace Lucent
         public float TimeOfDay { get; set; }
         public bool IsNight { get { return TimeOfDay >= DayShare; } }
 
+        /// <summary>Đèn trong nhà sáng cả ban ngày. Không ai bật nó.</summary>
+        public bool LampLeftOn { get; set; }
+
         /// <summary>Độ nắng 0..1 mà cây nhận được.</summary>
         public float Sunlight
         {
@@ -131,7 +134,7 @@ namespace Lucent
 
             // Đèn trong nhà bật lúc trời nhá nhem, tắt khi mặt trời lên.
             float lamp = IsNight ? 1f - Step(0.93f, 1f, night) : 1f - Step(4f, 9f, sunHeight);
-            Shader.SetGlobalFloat(LampId, IsNight || day > 0.5f ? lamp : 0f);
+            Shader.SetGlobalFloat(LampId, LampLeftOn ? 1f : IsNight || day > 0.5f ? lamp : 0f);
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = p.skyLight;

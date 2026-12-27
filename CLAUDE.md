@@ -100,11 +100,16 @@ Cốt truyện chính (đã chốt 2026-12-25): khu rừng cũng đang tìm hi�
 
 Bước 4 của M5, làm trước chương 4, duyệt từng phần:
 1. Sổ mới (đã duyệt): chia theo vùng, bóng mực cho loài chưa gặp, trang ghi thêm cho loài đã gặp.
-2. Sinh vật: đã dựng sẻ thông vàng, ong nghệ đất, bướm vàng chanh (build_guests.py, Scripts/Guests, menu M5.6), chờ duyệt; sóc và nhím làm sau.
+2. Sinh vật: đã dựng sẻ thông vàng, ong nghệ đất, bướm vàng chanh (build_guests.py, Scripts/Guests, menu M5.6), đã duyệt; sóc và nhím làm sau.
    Ngồi yên thì chúng tới gần, chạy thì bay mất. Độ quen của chim được lưu lại. Mỗi ngày một lần cả rừng im bặt vài giây.
    Loài sống quanh năm và loài chỉ ghé mùa hè. Riêng nai sừng tấm chỉ có dấu chân, không bao giờ thấy.
 3. Mỗi lần về nhà có một thứ đã khác; thả hạt thì đêm đó rừng đáp lại; để đồ lên ghế, lần sau mở game đã bị đổi.
    Bỏ chơi lâu không bị phạt, không điểm danh hằng ngày. Làm xong thì cho vài người chưa biết game chơi thử.
+   Đã dựng, chờ duyệt (HomeRules.cs, HomeSigns.cs, build_keepsakes.py, menu M5.7):
+   - Nhặt được 8 món, để lên ghế, qua đêm hoặc lần sau mở game thì đổi thành thứ khác; bày lên bậu cửa sổ.
+   - Thả hạt khi cây khỏe: đêm đó dấu chân tiến thêm một đoạn từ cổng vào tới ghế, hoặc có một bông hoa dương xỉ ở đầu lối mòn.
+   - Mỗi chuyến vào sâu trong rừng: hoa ngả về phía cổng, ghế dời chỗ, đèn sáng ban ngày, vòng mầm quanh ụ đất.
+   - Mọi thứ chỉ đổi khi người chơi không nhìn thấy.
 4. Đem cây rừng về trồng trong vườn, đúng chỗ nó ưa.
 
 Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
@@ -116,8 +121,7 @@ Cuốn sổ là chìa khóa, không phải hướng dẫn chơi:
 - Chia theo vùng; vùng chưa mở thì chưa có trong sổ. Loài chưa gặp là bóng mực kèm một đặc điểm. Không ghi còn thiếu mấy loài.
 - Đã thử và bỏ phần "Tự thấy" (câu hỏi rồi tự trả lời khi gặp đúng lúc): người dùng thấy thừa, không hứng thú.
   Phần thưởng phải là chuyện xảy ra trong thế giới game, không phải thêm chữ trong sổ.
-- Dòng đỏ còn nợ, phải làm ứng nghiệm: cỏ ba lá đặt xuống sáng ra thành bốn (chiếc ghế); quả việt quất hết sau một đêm;
-  dương xỉ nở hoa đúng một đêm; vết lún trong rêu bằng chân mình (chương 5); nước suối đứng lại một nhịp; thông nghe thấy nước (chương 4).
+- Dòng đỏ còn nợ, phải làm ứng nghiệm: vết lún trong rêu bằng chân mình (chương 5); nước suối đứng lại một nhịp; thông nghe thấy nước (chương 4).
 
 Vùng rừng chưa mở được che bằng sương ở lối vào, không dùng tường vô hình giữa chỗ trống.
 Hai loại nền gặp nhau phải tan dần vào nhau theo mảng loang, không để lộ đường ranh.
