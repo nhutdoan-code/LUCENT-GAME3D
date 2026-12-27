@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_Splash
-  m_Shader: {fileID: 4800000, guid: 239af9746981dda48b8a8039fd5366a6, type: 3}
+  m_Name: M_Drops
+  m_Shader: {fileID: 4800000, guid: e020ec100a667634780637ca758278b9, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -24,7 +24,6 @@ Material:
     serializedVersion: 3
     m_TexEnvs: []
     m_Ints: []
-    m_Floats:
-    - _Opacity: 0.5
+    m_Floats: []
     m_Colors: []
   m_BuildTextureStacks: []
