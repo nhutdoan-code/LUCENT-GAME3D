@@ -29,6 +29,7 @@ namespace Lucent
         private static readonly int SunDirId = Shader.PropertyToID("_SunDir");
         private static readonly int MoonDirId = Shader.PropertyToID("_MoonDir");
         private static readonly int NightId = Shader.PropertyToID("_Night");
+        private static readonly int OvercastId = Shader.PropertyToID("_Overcast");
         private static readonly int CloudCoverId = Shader.PropertyToID("_CloudCover");
         private static readonly int CloudOffsetId = Shader.PropertyToID("_CloudOffset");
 
@@ -84,6 +85,14 @@ namespace Lucent
         public float TimeOfDay { get; set; }
         public bool IsNight { get { return TimeOfDay >= DayShare; } }
 
+        /// <summary>Mây mưa che kín chừng nào, 0..1.</summary>
+        public float Overcast { get; set; }
+
+        /// <summary>Mưa đang rơi chừng nào, 0..1. Mưa làm khung cảnh xa mờ đi.</summary>
+        public float Rain { get; set; }
+
+        private float clearFog = -1f;
+
         /// <summary>Đèn trong nhà sáng cả ban ngày. Không ai bật nó.</summary>
         public bool LampLeftOn { get; set; }
 
@@ -94,7 +103,7 @@ namespace Lucent
             {
                 if (IsNight) return 0f;
                 // Lên nhanh sau bình minh, giữ cao gần cả ngày.
-                return Mathf.Clamp01(Mathf.Sin(Mathf.PI * TimeOfDay / DayShare) * 1.5f);
+                return Mathf.Clamp01(Mathf.Sin(Mathf.PI * TimeOfDay / DayShare) * 1.5f) * (1f - 0.6f * Overcast);
             }
         }
 
@@ -126,10 +135,22 @@ namespace Lucent
             float dayAmount = IsNight ? 0f : Step(3f, 24f, sunHeight);
             float nightAmount = IsNight ? Step(0f, 0.16f, night) * (1f - Step(0.84f, 1f, night)) : 0f;
             Palette p = Palette.Mix(Palette.Mix(Twilight, Midnight, nightAmount), Noon, dayAmount);
+            if (Overcast > 0f)
+            {
+                // Trời mưa: mọi màu ngả về một sắc xám hơi lạnh, sáng theo đúng giờ trong ngày.
+                float g = p.horizon.r * 0.30f + p.horizon.g * 0.55f + p.horizon.b * 0.15f;
+                float a = p.skyLight.r * 0.30f + p.skyLight.g * 0.55f + p.skyLight.b * 0.15f;
+                p = Palette.Mix(p, new Palette
+                {
+                    zenith = Grey(g, 0.62f, 0.66f, 0.71f), horizon = Grey(g, 0.84f, 0.88f, 0.91f), cloud = Grey(g, 0.74f, 0.78f, 0.82f),
+                    skyLight = Grey(a, 1.02f, 1.08f, 1.14f), sideLight = Grey(a, 0.80f, 0.84f, 0.84f), groundLight = Grey(a, 0.44f, 0.44f, 0.40f)
+                }, Overcast * 0.94f);
+            }
 
             Color sunColor = Color.Lerp(new Color(1f, 0.62f, 0.36f), new Color(1f, 0.95f, 0.86f), dayAmount);
             sun.transform.rotation = Quaternion.LookRotation(IsNight ? -toMoon : -toSun);
             sun.intensity = IsNight ? moonIntensity * nightAmount : noonIntensity * Step(0f, 16f, sunHeight);
+            sun.intensity *= 1f - 0.86f * Overcast;
             sun.color = IsNight ? new Color(0.62f, 0.74f, 1f) : sunColor;
 
             // Đèn trong nhà bật lúc trời nhá nhem, tắt khi mặt trời lên.
@@ -141,6 +162,8 @@ namespace Lucent
             RenderSettings.ambientEquatorColor = p.sideLight;
             RenderSettings.ambientGroundColor = p.groundLight;
             RenderSettings.fogColor = p.horizon;
+            if (clearFog < 0f) clearFog = RenderSettings.fogDensity;
+            RenderSettings.fogDensity = clearFog * (1f + 0.35f * Overcast + 0.95f * Rain);
 
             if (skyMaterial == null) return;
             if (sky == null)
@@ -155,7 +178,8 @@ namespace Lucent
             sky.SetVector(SunDirId, toSun);
             sky.SetVector(MoonDirId, toMoon);
             sky.SetFloat(NightId, nightAmount);
-            sky.SetFloat(CloudCoverId, cloudCover);
+            sky.SetFloat(CloudCoverId, Mathf.Lerp(cloudCover, 1f, Overcast));
+            sky.SetFloat(OvercastId, Overcast);
             sky.SetVector(CloudOffsetId, cloudOffset);
         }
 
@@ -170,6 +194,8 @@ namespace Lucent
             Vector3 flat = new Vector3(x, 0f, z).normalized * Mathf.Cos(h);
             return new Vector3(flat.x, Mathf.Sin(h), flat.z);
         }
+
+        private static Color Grey(float light, float r, float g, float b) { return new Color(light * r, light * g, light * b); }
 
         private static float Step(float from, float to, float x)
         {

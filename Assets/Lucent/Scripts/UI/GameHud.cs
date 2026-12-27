@@ -77,7 +77,7 @@ namespace Lucent
 
         private void DrawButtons(float x, float y, float width)
         {
-            if (GUI.Button(new Rect(x, y, 119f, 26f), "Tưới nước (Q)")) game.WaterPlant();
+            if (GUI.Button(new Rect(x, y, 119f, 26f), game.can != null ? "Tưới (Q)  còn " + game.Weather.State.can : "Tưới nước (Q)")) game.WaterPlant();
             GUI.enabled = game.Plant.ReadyToRelease;
             if (GUI.Button(new Rect(x + 127f, y, 119f, 26f), "Thả hạt (Space)")) game.ReleaseSeeds();
             GUI.enabled = true;
@@ -116,7 +116,8 @@ namespace Lucent
             if (IsWalking && game.player.IsAtLockedGate) return "Cổng cài then từ phía bên kia. Trong rừng im ắng lạ thường.";
             if (game.player != null && game.player.IsOutsideGate) return null; // đang khám phá thì để yên
             if (s.water < DandelionSim.ThirstyBelow)
-                return near ? "Cây đang khát. Nhấn Q để tưới." : "Cây bồ công anh đang khát. Hãy quay lại chỗ cây.";
+                return near ? game.can != null && game.Weather.State.can == 0 ? "Cây đang khát mà bình đã cạn. Thùng nước mưa ở góc phải nhà." : "Cây đang khát. Nhấn Q để tưới." : "Cây bồ công anh đang khát. Hãy quay lại chỗ cây.";
+            if (game.Plant.ReadyToRelease && game.Weather.IsDamp) return near ? "Trời ẩm, chùm lông của hạt khép lại. Đợi khô rồi hạt mới bay." : null;
             if (game.Plant.ReadyToRelease)
                 return near
                     ? "Hạt đã chín, gió đang thổi " + game.Wind.DirectionName() + ". Nhấn Space để thả hạt."

@@ -63,6 +63,7 @@ Shader "Lucent/Grass"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LucentRain.hlsl"
 
             struct Varyings
             {
@@ -88,7 +89,8 @@ Shader "Lucent/Grass"
             half4 Frag(Varyings i) : SV_Target
             {
                 half tip = i.color.a;
-                half3 albedo = i.color.rgb * _Tint.rgb;
+                half wet = _LucentRain.y;
+                half3 albedo = i.color.rgb * _Tint.rgb * lerp(1.0h, 0.84h, wet);
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS + float3(0, 0.03, 0)));
 
@@ -100,13 +102,14 @@ Shader "Lucent/Grass"
                 half diffuse = saturate(dot(n, sun.direction)) * 0.85 + 0.10;
                 float3 halfway = sun.direction + viewDir;
                 halfway /= max(length(halfway), 0.0001);
-                half gloss = pow(saturate(dot(n, halfway)), 26.0) * 0.045 * tip;
+                half gloss = pow(saturate(dot(n, halfway)), lerp(26.0, 48.0, wet)) * lerp(0.045, 0.16, wet) * tip;
                 half back = pow(saturate(dot(viewDir, -sun.direction)), 3.0) * _Translucency;
                 half depth = lerp(0.50h, 1.0h, saturate(tip * 1.6h));
 
                 half3 color = albedo * sun.color * sun.shadowAttenuation * (diffuse + back) * depth;
                 color += sun.color * sun.shadowAttenuation * gloss;
                 color += albedo * SampleSH(n) * depth;
+                color += SampleSH(n) * wet * tip * 0.022h;
                 color = MixFog(color, i.fogFactor);
                 return half4(color, 1);
             }

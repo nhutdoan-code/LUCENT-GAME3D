@@ -119,9 +119,11 @@ namespace Lucent
             FollowHand(eye, busy);
             if (busy) { target = 0; return; }
             target = FindTarget(eye);
-            if (Input.GetKeyDown(KeyCode.E) && !game.player.IsSeated && !game.player.IsNearPlant) Use(eye);
+            if (Input.GetKeyDown(KeyCode.E) && !game.player.IsSeated && !game.player.IsNearPlant && !AtBarrel) Use(eye);
             TellOnce(eye);
         }
+
+        private bool AtBarrel { get { return game.can != null && game.can.IsAtBarrel; } } // phím E lúc này là để múc nước
 
         private delegate void Step();
 
@@ -273,7 +275,7 @@ namespace Lucent
         /// <summary>Lời nhắc phím, null nếu không có gì.</summary>
         public string Hint()
         {
-            if (State == null || game.player.IsSeated) return null;
+            if (State == null || game.player.IsSeated || AtBarrel) return null;
             Transform eye = Camera.main.transform;
             if (HomeRules.IsGift(State.held) && NearLedge(eye)) return "Nhấn E để đặt lên bậu cửa sổ.";
             if (State.hasNotebook && NearStool(eye))

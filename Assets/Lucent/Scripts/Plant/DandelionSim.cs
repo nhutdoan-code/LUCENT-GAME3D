@@ -92,6 +92,13 @@ namespace Lucent
             }
         }
 
+        /// <param name="amount">Độ lớn của mưa nhân với số giây.</param>
+        public void Rain(float amount)
+        {
+            // Mưa thấm đất đến đủ ẩm rồi thôi, không làm úng cây.
+            if (State.water < 85f) State.water = Math.Min(85f, State.water + amount * 2.4f);
+        }
+
         public void Water()
         {
             State.water = Clamp(State.water + WaterPerClick, 0f, 100f);

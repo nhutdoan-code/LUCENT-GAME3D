@@ -101,6 +101,15 @@ namespace Lucent.EditorTools
             Materials["Leather"].SetFloat("_Triplanar", 1f);
             Materials["Leather"].SetFloat("_Tiling", 14f);
             ok &= Surface(surface, "Paper", "T_WoodOld", 0.4f, 0.05f);
+            if (File.Exists("Assets/Lucent/Art/Textures/T_Metal.png")) // có từ gói mưa trở đi
+            {
+                ok &= Surface(surface, "Metal", "T_Metal", 0.5f, 0.42f);
+                Materials["Metal"].SetFloat("_Triplanar", 1f);
+                Materials["Metal"].SetFloat("_Tiling", 6f);
+                Shader pour = Shader.Find("Lucent/Pour");
+                if (pour == null) { Debug.LogError("Lucent: thiếu shader Lucent/Pour"); return false; }
+                Materials["Pour"] = GetMaterial(pour, "M_Pour");
+            }
             Materials["Foliage"] = GetMaterial(foliage, "M_Foliage");
             ok &= SurfaceTextures.Assign(Materials["Foliage"], "T_Foliage");
             Shader forest = Shader.Find("Lucent/ForestGround");
@@ -112,6 +121,9 @@ namespace Lucent.EditorTools
             Shader water = Shader.Find("Lucent/Water"), track = Shader.Find("Lucent/Track");
             if (water == null || track == null) { Debug.LogError("Lucent: thiếu shader Lucent/Water hoặc Lucent/Track"); return false; }
             Materials["Water"] = GetMaterial(water, "M_Water");
+            Material still = Materials["Still"] = GetMaterial(water, "M_BarrelWater"); // nước đứng trong thùng
+            still.SetFloat("_FlowSpeed", 0.03f);
+            still.SetFloat("_Wave", 0.30f);
             Materials["Track"] = GetMaterial(track, "M_Track");
             Materials["Track"].SetFloat("_Strength", 1f);
             ok &= SurfaceTextures.Assign(Materials["Track"], "T_Track");

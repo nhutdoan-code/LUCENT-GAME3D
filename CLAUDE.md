@@ -33,7 +33,7 @@ những hạt đó để khám phá khu rừng.
 
 ## 2. Vòng chơi
 
-1. Chăm cây: tưới nước, để ý nắng và thời tiết.
+1. Chăm cây: tưới bằng bình, nước múc từ thùng hứng nước mưa; để ý nắng và thời tiết.
 2. Cây lớn qua 6 giai đoạn:
    hạt -> cây con -> cụm lá -> nụ -> hoa vàng -> cầu hạt trắng.
 3. Chờ gió thuận, chọn lúc thả hạt.
@@ -52,7 +52,7 @@ Không có màn thua. Bỏ bê thì cây héo, chăm lại thì cây hồi phụ
 | 1 khu vườn, 1 ngôi nhà, hàng rào, đi bộ | Nội thất |
 | 1 cây bồ công anh, 6 giai đoạn | Nhiều cây chính cùng lúc |
 | Chỉ số: nước, nắng, sức khỏe | Nhiệm vụ, tiền tệ, cửa hàng |
-| Nắng, mưa, gió đổi hướng | Tuyết, bão, cầu vồng, dự báo |
+| Nắng, mưa, gió đổi hướng, thùng hứng nước mưa | Tuyết, bão, cầu vồng, dự báo |
 | Ngày và đêm | Bốn mùa |
 | Vài vùng rừng mở khóa dần | Thế giới mở, đi lại tự do khắp rừng |
 | 11 loài cây trong sổ, vài loài vật Bắc Âu | Backend, tài khoản, chơi mạng |
@@ -74,7 +74,6 @@ Làm đúng thứ tự. Hết mỗi mốc thì dừng, đưa bằng chứng, ch�
 | M5 | Đi bộ và truyện: bước 1 đi bộ trong vườn, bước 2 hai chương đầu, bước 3 con suối, bước 4 níu chân người chơi, bước 5 các chương sau | Duyệt từng bước |
 | M6 | Âm thanh, menu, bản Windows | File .exe chạy ngoài Unity |
 
-Mưa, gió và đo FPS của M4 chưa làm, sẽ xen vào giữa các bước của M5.
 
 Các chương:
 1. Khu vườn (đã duyệt): lần thả hạt đầu, gió về phía cổng, vài hạt đợi trước cổng rồi bay vào rừng,
@@ -99,7 +98,7 @@ Cốt truyện chính (đã chốt 2026-12-25): khu rừng cũng đang tìm hi�
   và một trang sổ về loài chưa có tên mà đặc điểm chính là thói quen của người chơi.
 
 Bước 4 của M5, làm trước chương 4, duyệt từng phần:
-1. Sổ mới (đã duyệt): chia theo vùng, bóng mực cho loài chưa gặp. Trang loài kiểu bảo tàng thay cho trang chính và trang ghi thêm: đã dựng, chờ duyệt.
+1. Sổ mới (đã duyệt): chia theo vùng, bóng mực cho loài chưa gặp. Trang loài kiểu bảo tàng thay cho trang chính và trang ghi thêm: đã duyệt 2026-12-27.
 2. Sinh vật: đã dựng sẻ thông vàng, ong nghệ đất, bướm vàng chanh (build_guests.py, Scripts/Guests, menu M5.6), đã duyệt; sóc và nhím làm sau.
    Ngồi yên thì chúng tới gần, chạy thì bay mất. Độ quen của chim được lưu lại. Mỗi ngày một lần cả rừng im bặt vài giây.
    Loài sống quanh năm và loài chỉ ghé mùa hè. Riêng nai sừng tấm chỉ có dấu chân, không bao giờ thấy.
@@ -110,10 +109,18 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Thả hạt khi cây khỏe: đêm đó dấu chân tiến thêm một đoạn từ cổng vào tới ghế, hoặc có một bông hoa dương xỉ ở đầu lối mòn.
    - Mỗi chuyến vào sâu trong rừng: hoa ngả về phía cổng, ghế dời chỗ, đèn sáng ban ngày, vòng mầm quanh ụ đất.
    - Mọi thứ chỉ đổi khi người chơi không nhìn thấy.
-4. Đem cây rừng về trồng trong vườn, đúng chỗ nó ưa.
+4. Mưa và nguồn nước (menu M5.8, build_rain.py, Scripts/Weather): đã dựng, chờ duyệt.
+   - Mưa khoảng một phần năm thời gian; giữ mưa lại khi đang có chuyện của truyện hoặc hạt đang bay. F4 gọi mưa là phím thử, bỏ khi xuất bản.
+   - Mưa đổ mái xuống máng gỗ vào thùng ở góc phải nhà; bình tưới được 3 lần, cạn thì ra thùng múc. Không bao giờ bị kẹt vì hết nước.
+   - Trời ẩm thì chùm lông hạt bồ công anh khép lại, không thả hạt được (có thật: Seale và cộng sự, eLife 2022). Chim, ong, bướm đi trú.
+   - Chỗ dưới mái nhà khô: RainSpots.Sheltered phải khớp LucentRain.hlsl.
+5. Các bước sau, làm lần lượt: dòng suối chảy qua sân sau một đêm mưa lớn; đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;
+   nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
+   đổi theo sự kiện và mùa. Rồi tới chương 4.
 
 Mỗi trang loài là một trang bảo tàng thật (người dùng chốt 2026-12-27): vừa chơi vừa học.
 - Có đường nối từ đoạn chữ tới đúng bộ phận trên hình. Lượng chữ tùy loài, không nhồi cho đầy.
+- Trang bên phải phải có ít nhất ba hình phóng to có thật (hoa bổ dọc, hạt, rễ, nhánh giâm...), không để toàn chữ.
 - Phải có: kích thước, nơi mọc, ăn được hay không, y học, nhân giống, dấu đóng (ăn được, ăn một phần, không ăn, có độc), nguồn ở chân trang.
 - Chỉ ghi điều có thật, tra nguồn trước khi viết. Tách rõ: được cơ quan y tế ghi nhận, kinh nghiệm dân gian, chưa có bằng chứng.
   Cây độc phải nói rõ độc. Không ghi liều dùng. Chân trang luôn có câu "Để học, không tự dùng làm thuốc".

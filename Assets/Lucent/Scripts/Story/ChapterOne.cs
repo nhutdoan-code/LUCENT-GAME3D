@@ -231,6 +231,8 @@ namespace Lucent
             if (IsNearBook) return "Nhấn E để cầm cuốn sổ lên.";
             string home = game.home != null ? game.home.Hint() : null;
             if (home != null) return home;
+            string can = game.can != null ? game.can.Hint() : null;
+            if (can != null) return can;
             if (guides.IsWaiting && noticed <= 0f) return "Vài hạt không rơi xuống. Chúng lơ lửng trước cổng rừng.";
             if (next != null)
             {

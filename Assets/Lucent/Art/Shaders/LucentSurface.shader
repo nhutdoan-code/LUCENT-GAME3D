@@ -43,6 +43,7 @@ Shader "Lucent/Surface"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LucentRain.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -114,6 +115,10 @@ Shader "Lucent/Surface"
                 }
 
                 half3 albedo = saturate(i.color.rgb * _BaseColor.rgb * detail * 4.6);
+                // Gỗ, đá ngấm nước thì sẫm lại và bóng lên.
+                half wet = Wetness(i.positionWS, n0);
+                albedo *= lerp(1.0h, 0.60h, wet);
+                half smoothness = lerp(_Smoothness, max(_Smoothness, 0.52h), wet);
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 light = sun.color * sun.shadowAttenuation;
@@ -121,13 +126,15 @@ Shader "Lucent/Surface"
 
                 float3 halfway = sun.direction + viewDir;
                 halfway /= max(length(halfway), 0.0001);
-                half gloss = pow(saturate(dot(n, halfway)), exp2(3.0 + 6.0 * _Smoothness)) * _Smoothness * 0.5;
+                half gloss = pow(saturate(dot(n, halfway)), exp2(3.0 + 6.0 * smoothness)) * smoothness * 0.5;
 
                 half ambientAo = lerp(0.35h, 1.0h, i.color.a);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                     ambientAo *= SampleAmbientOcclusion(GetNormalizedScreenSpaceUV(i.positionCS));
                 #endif
                 half3 color = light * lambert * (albedo + gloss) + albedo * SampleSH(n) * ambientAo;
+                half rim = pow(1.0 - saturate(dot(n, viewDir)), 4.0);
+                color += SampleSH(reflect(-viewDir, n)) * wet * (0.025h + 0.42h * rim) * ambientAo;
                 return half4(MixFog(clamp(color, 0.0, 6.0), i.uvFog.z), 1);
             }
             ENDHLSL

@@ -27,6 +27,7 @@ Shader "Lucent/Water"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LucentRain.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _DeepColor;
@@ -110,6 +111,7 @@ Shader "Lucent/Water"
                 float3 v = toEye / max(away, 0.001);
 
                 float2 d = Ripples(uv, away);
+                if (_LucentRain.x > 0.02 && away < 16.0) d += RainRings(i.positionWS.xz, 0.15).yx * 0.42 * (1.0 - Sheltered(i.positionWS)) * saturate(1.6 - away / 10.0);
                 float3 n = normalize(float3(-d.y, 1.0, -d.x));
 
                 half fresnel = 0.03 + 0.97 * pow(1.0 - saturate(dot(n, v)), 5.0);

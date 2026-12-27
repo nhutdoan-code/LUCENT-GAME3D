@@ -43,6 +43,7 @@ Shader "Lucent/ForestGround"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LucentRain.hlsl"
 
             TEXTURE2D(_LitterTex);
             SAMPLER(sampler_LitterTex);
@@ -115,11 +116,15 @@ Shader "Lucent/ForestGround"
                 slope = lerp(slope, dirtSlope, worn);
                 albedo *= _Brightness * lerp(0.70, 1.25, i.mix.b);
 
+                half wet = _LucentRain.y;
+                albedo *= lerp(1.0h, lerp(0.70h, 0.56h, worn), wet);
                 half seen = saturate(1.0 - distance(i.positionWS, _WorldSpaceCameraPos) / 28.0);
                 float3 n = normalize(normalize(i.normalWS) + float3(slope.x, 0, slope.y) * _Bump * seen);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 color = albedo * sun.color * saturate(dot(n, sun.direction)) * sun.shadowAttenuation;
                 color += albedo * SampleSH(n) * i.mix.a;
+                float3 v = normalize(_WorldSpaceCameraPos - i.positionWS);
+                color += SampleSH(reflect(-v, n)) * wet * i.mix.a * (0.015h + 0.16h * pow(1.0 - saturate(dot(n, v)), 4.0));
                 color = MixFog(color, i.fogCover.x);
 
                 // Lá kim sáng nổi lên trước, chỗ tối nhường cho cỏ, nên hai nền cài vào nhau.

@@ -21,6 +21,8 @@ namespace Lucent
         public ChapterOne story;
         public GuestFlock guests;
         public HomeSigns home;
+        public RainSky rain;
+        public WaterCan can;
 
         private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
@@ -29,6 +31,7 @@ namespace Lucent
 
         public DandelionSim Plant { get; private set; }
         public WindSim Wind { get; private set; }
+        public WeatherSim Weather { get; private set; }
         public bool FastForward { get; private set; }
         public string Message { get; private set; }
         public bool HasMessage { get { return Time.unscaledTime < messageUntil; } }
@@ -48,13 +51,21 @@ namespace Lucent
             float dt = Time.deltaTime;
             GrowthStage before = Plant.Stage;
             Wind.Tick(dt);
+            if (rain != null)
+            {
+                Weather.Tick(dt, day.Sunlight, HoldRain);
+                day.Overcast = Weather.State.overcast;
+                day.Rain = Weather.State.rain;
+            }
             day.Tick(dt, Wind.Yaw);
             if (grass != null) grass.SetWind(Wind.Yaw, guests != null ? dt * guests.Breath : dt);
             Plant.Tick(dt, day.Sunlight, player != null && player.IsAwayFromPlant);
+            Plant.Rain(Weather.State.rain * dt);
             meadow.Tick(dt);
+            plantView.Damp = Weather.IsDamp;
             if (Plant.Stage != before) OnStageChanged();
 
-            plantView.Show(Plant.Growth, Plant.State.health / 100f, day.IsNight, Wind.Yaw,
+            plantView.Show(Plant.Growth, Plant.State.health / 100f, day.IsNight || Weather.IsRaining, Wind.Yaw,
                 Plant.IsFading, Plant.FadeAmount);
 
             saveTimer += Time.unscaledDeltaTime;
@@ -64,6 +75,23 @@ namespace Lucent
         private void OnApplicationQuit() { SaveNow(); }
 
         private void OnDestroy() { Time.timeScale = 1f; }
+
+        /// <summary>Đang có chuyện của truyện hoặc hạt đang bay thì khoan đổ mưa.</summary>
+        private bool HoldRain
+        {
+            get
+            {
+                return seedFlight.IsFlying || story != null && (story.IsBusy || story.guides.IsWaiting || story.IsFirstRelease && Plant.ReadyToRelease);
+            }
+        }
+
+        /// <summary>Nước vừa chạm gốc cây.</summary>
+        public void OnWatered()
+        {
+            Plant.Water();
+            Say("Đã tưới nước.");
+            SaveNow();
+        }
 
         private bool IsPlantInReach()
         {
@@ -80,8 +108,8 @@ namespace Lucent
                 Say("Đất còn ẩm, chưa cần tưới thêm.");
                 return;
             }
-            Plant.Water();
-            Say("Đã tưới nước.");
+            if (can != null) can.Pour();
+            else OnWatered();
         }
 
         public void ReleaseSeeds()
@@ -93,6 +121,11 @@ namespace Lucent
                 return;
             }
             if (seedFlight.IsFlying) return;
+            if (Weather.IsDamp)
+            {
+                Say(Weather.IsRaining ? "Mưa làm chùm lông của hạt khép lại, chưa bay được." : "Hạt còn ướt, chùm lông chưa xòe ra.");
+                return;
+            }
             bool first = story != null && story.IsFirstRelease;
             if (first && Mathf.Abs(Wind.Yaw - ChapterOne.GateYaw) > 8f)
             {
@@ -148,6 +181,7 @@ namespace Lucent
             if (Input.GetKeyDown(KeyCode.Q)) WaterPlant();
             if (Input.GetKeyDown(KeyCode.Space)) ReleaseSeeds();
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
+            if (rain != null && Input.GetKeyDown(KeyCode.F4)) Weather.Toggle(); // phím thử, bỏ đi khi xuất bản
             if (Input.GetKeyDown(KeyCode.F)) ToggleCloseLook();
 
             if (Input.GetMouseButtonDown(0))
@@ -188,12 +222,14 @@ namespace Lucent
         private void Apply(SaveData data)
         {
             Plant = new DandelionSim(data.plant);
+            Weather = new WeatherSim(data.weather, System.Environment.TickCount);
             meadow.Restore(data.flowers);
             day.TimeOfDay = Mathf.Repeat(data.timeOfDay, 1f);
             day.Apply();
             if (story != null) story.Restore(this, data.story);
             if (guests != null && story != null) guests.Restore();
             if (home != null && story != null) home.Restore();
+            if (can != null) can.Restore();
         }
 
         public void SaveNow()
@@ -205,6 +241,7 @@ namespace Lucent
                 plant = Plant.State,
                 flowers = meadow.Snapshot(),
                 timeOfDay = day.TimeOfDay,
+                weather = Weather.State,
                 story = story != null ? story.State : new StoryState()
             });
         }

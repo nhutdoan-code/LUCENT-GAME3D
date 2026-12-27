@@ -96,6 +96,10 @@ namespace Lucent
         /// <param name="growth">0..5 từ DandelionSim.Growth</param>
         /// <param name="health">0..1</param>
         /// <param name="fade">0 là bình thường hoặc vừa thả hạt, 1 là cây cũ đã tàn hết</param>
+        /// <summary>Không khí đẫm nước thì chùm lông của các hạt khép lại, cầu hạt thu nhỏ thành một chỏm.</summary>
+        public bool Damp { get; set; }
+        private float shut;
+
         public void Show(float growth, float health, bool isNight, float windYaw, bool seedsGone, float fade)
         {
             // Sau khi hạt bay: cuống trơ đứng lại, héo từ từ, cuối cùng mới biến mất.
@@ -190,6 +194,10 @@ namespace Lucent
             Resize(receptacle, growth >= SeedHeadFrom ? Mathf.Lerp(0.7f, 1f, ball) : 0f);
             // Khi thả, SeedFlight vẽ các hạt thay cho cây.
             Resize(seedHead, growth >= SeedHeadFrom && !seedsGone ? Mathf.Lerp(0.3f, 1f, ball) : 0f);
+            shut = Mathf.MoveTowards(shut, Damp ? 1f : 0f, Time.deltaTime * 0.12f);
+            float closed = Mathf.SmoothStep(0f, 1f, shut);
+            Vector3 size = seedHead.localScale;
+            seedHead.localScale = new Vector3(size.x * (1f - 0.52f * closed), size.y * (1f - 0.12f * closed), size.z * (1f - 0.52f * closed));
         }
 
         private void CreateSeedHead()

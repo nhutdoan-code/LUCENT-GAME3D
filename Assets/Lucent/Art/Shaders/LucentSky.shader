@@ -11,6 +11,7 @@ Shader "Lucent/Sky"
         _MoonDir ("Huong mat trang", Vector) = (0, 1, 0, 0)
         _Night ("Dem", Range(0, 1)) = 0
         _CloudCover ("Luong may", Range(0, 1)) = 0.45
+        _Overcast ("Troi u am", Range(0, 1)) = 0
         _CloudOffset ("May troi (xy) va bien dang (z)", Vector) = (0, 0, 0, 0)
     }
 
@@ -37,6 +38,7 @@ Shader "Lucent/Sky"
                 float4 _MoonDir;
                 float _Night;
                 float _CloudCover;
+                float _Overcast;
                 float4 _CloudOffset;
             CBUFFER_END
 
@@ -110,17 +112,20 @@ Shader "Lucent/Sky"
 
                 float aboveHorizon = smoothstep(-0.02, 0.04, dir.y);
                 float sunDot = saturate(dot(dir, _SunDir.xyz));
-                float day = 1.0 - _Night;
+                // Mây mưa dày: không còn thấy mặt trời, mặt trăng, sao.
+                float clearSky = 1.0 - _Overcast;
+                float day = (1.0 - _Night) * clearSky;
+                float night = _Night * clearSky;
                 color += _SunColor.rgb * (pow(sunDot, 6.0) * 0.12 + pow(sunDot, 90.0) * 0.35) * day;
 
                 float moonDot = dot(dir, _MoonDir.xyz);
-                color += float3(0.16, 0.22, 0.36) * pow(saturate(moonDot), 60.0) * 0.5 * _Night;
-                color += Stars(dir) * _Night * smoothstep(0.03, 0.3, dir.y) * 0.9;
+                color += float3(0.16, 0.22, 0.36) * pow(saturate(moonDot), 60.0) * 0.5 * night;
+                color += Stars(dir) * night * smoothstep(0.03, 0.3, dir.y) * 0.9;
 
                 float3 discs = _SunColor.rgb * smoothstep(0.99975, 0.99990, sunDot) * 6.0 * day;
                 float moon = smoothstep(0.99968, 0.99978, moonDot);
                 float craters = 0.75 + 0.35 * Noise(dir.xy * 70.0);
-                discs += float3(0.95, 0.97, 1.0) * moon * craters * 1.3 * _Night;
+                discs += float3(0.95, 0.97, 1.0) * moon * craters * 1.3 * night;
                 color += discs * aboveHorizon;
 
                 float2 plane = dir.xz / (up + 0.18) * 1.1;
@@ -129,7 +134,7 @@ Shader "Lucent/Sky"
                 float cloud = smoothstep(edge, edge + 0.28, density) * smoothstep(0.02, 0.22, dir.y);
                 float3 lit = _CloudColor.rgb * lerp(1.0, 0.78, smoothstep(edge + 0.1, edge + 0.45, density));
                 lit += _SunColor.rgb * pow(sunDot, 12.0) * 0.25 * day;
-                color = lerp(color, lit, cloud * 0.88);
+                color = lerp(color, lit, cloud * lerp(0.88, 0.97, _Overcast));
 
                 return float4(color, 1.0);
             }

@@ -69,6 +69,7 @@ Shader "Lucent/Foliage"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LucentRain.hlsl"
 
             struct Varyings
             {
@@ -119,6 +120,8 @@ Shader "Lucent/Foliage"
 
                 half3 albedo = saturate(leaf.rgb * i.color.rgb * _BaseColor.rgb * 4.6);
                 half ao = saturate(i.color.a * 1.08);
+                half wet = _LucentRain.y;
+                albedo *= lerp(1.0h, 0.84h, wet);
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS + _MainLightPosition.xyz * 0.10));
                 half3 light = sun.color * sun.shadowAttenuation;
@@ -131,7 +134,8 @@ Shader "Lucent/Foliage"
 
                 float3 halfway = sun.direction + viewDir;
                 halfway /= max(length(halfway), 0.0001);
-                color += light * pow(saturate(dot(n, halfway)), 20.0) * 0.05 * ao;
+                color += light * pow(saturate(dot(n, halfway)), lerp(20.0, 40.0, wet)) * lerp(0.05, 0.15, wet) * ao;
+                color += SampleSH(n) * wet * ao * 0.018h;
                 return half4(MixFog(clamp(color, 0.0, 6.0), i.uvFog.z), alpha);
             }
             ENDHLSL

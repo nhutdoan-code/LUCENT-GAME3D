@@ -112,6 +112,7 @@ namespace Lucent
             Transform eye = Camera.main.transform;
             bool reading = game.story.notebook.IsOpen;
 
+            bool raining = game.Weather.IsRaining; // mưa thì chim, ong, bướm đi trú cả
             stillFor = game.player.IsSeated ? stillFor + dt : 0f;
             UpdateHush(dt, eye.position);
             Surroundings s = new Surroundings
@@ -121,7 +122,7 @@ namespace Lucent
                 seated = game.player.IsSeated,
                 speed = reading ? 0f : game.player.Speed,
                 stillFor = stillFor,
-                daylight = game.day.Sunlight > 0.12f,
+                daylight = game.day.Sunlight > 0.12f && !raining,
                 hush = hushLeft > 0f
             };
 
@@ -174,7 +175,7 @@ namespace Lucent
             lastTime = now;
             if (due)
             {
-                bool fits = State.gateOpen && eye.z < InsectsUntilZ && !game.FastForward && !game.story.IsBusy;
+                bool fits = State.gateOpen && !game.Weather.IsRaining && eye.z < InsectsUntilZ && !game.FastForward && !game.story.IsBusy;
                 if (fits) hushLeft = HushSeconds;
                 else if (hushAt < 0.62f) hushAt += 0.03f; // chưa tiện thì chờ thêm một lát
             }

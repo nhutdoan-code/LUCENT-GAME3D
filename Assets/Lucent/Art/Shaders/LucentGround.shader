@@ -59,6 +59,7 @@ Shader "Lucent/Ground"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LucentRain.hlsl"
 
             TEXTURE2D(_TurfTex);
             SAMPLER(sampler_TurfTex);
@@ -143,6 +144,29 @@ Shader "Lucent/Ground"
                 slope = lerp(turfSlope, dirtSlope, mask) * seen;
             }
 
+            // Vũng nước đọng ở chỗ trũng của lối đi: đầy dần khi mưa, cạn từ mép vào khi tạnh.
+            half3 Puddle(half3 ground, float2 p, float onPath, float3 v, Light sun)
+            {
+                float hollow = Noise(p * float2(1.5, 0.95) + 21.0) * 0.76 + Noise(p * 4.3 + 3.0) * 0.20 + Noise(p * 13.0) * 0.04;
+                float level = lerp(0.86, 0.615, _LucentRain.z) + (1.0 - onPath) * 0.25;
+                half cover = smoothstep(level, level + 0.025, hollow);
+                half damp = smoothstep(level - 0.10, level, hollow); // viền đất sũng quanh vũng
+                ground *= lerp(1.0h, 0.62h, damp);
+                if (cover < 0.01) return ground;
+                float2 ring = RainRings(p, 0.17) * 0.55;
+                float2 breeze = float2(Noise(p * 9.0 + _LucentRain.w * 0.9), Noise(p * 9.0 + 40.0 - _LucentRain.w * 0.8)) - 0.5;
+                float3 n = normalize(float3(ring.x + breeze.x * 0.03, 1.0, ring.y + breeze.y * 0.03));
+                half fresnel = 0.03 + 0.97 * pow(1.0 - saturate(dot(n, v)), 5.0);
+                float3 r = reflect(-v, n);
+                half3 up = SampleSH(float3(0, 1, 0));
+                // Nhìn ngang thấy bóng rừng, nhìn xuống thấy trời.
+                half3 mirror = lerp(up * half3(0.22, 0.25, 0.20), lerp(up, unity_FogColor.rgb, 0.5), smoothstep(0.12, 0.55, r.y + 0.25 * (Noise(r.xz * 5.0 + p * 0.4) - 0.5)));
+                float3 halfway = sun.direction + v;
+                halfway /= max(length(halfway), 0.001);
+                mirror += sun.color * sun.shadowAttenuation * pow(saturate(dot(n, halfway)), 500.0) * 6.0;
+                return lerp(ground, ground * 0.55 * (1.0 - fresnel) + mirror * saturate(fresnel * 1.35 + 0.05), cover);
+            }
+
             // Nhánh dùng ảnh: chỉ tính đúng những gì cần, vì mặt đất chiếm nửa màn hình.
             half4 Photographed(Varyings i, float2 p)
             {
@@ -165,7 +189,14 @@ Shader "Lucent/Ground"
                 Textured(i.positionWS.xz, max(onPath, onPatch), onPatch, broad, saturate(1.0 - distanceToEye / 30.0), albedo, tilt);
                 float3 n = normalize(normalize(i.normalWS) + float3(tilt.x, 0, tilt.y) * _Bump * 2.2);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+
+                float3 v = (_WorldSpaceCameraPos - i.positionWS) / max(distanceToEye, 0.001);
+                half wet = Wetness(i.positionWS, float3(0, 1, 0));
+                half dirt = max(onPath, onPatch);
+                albedo *= lerp(1.0h, lerp(0.80h, 0.52h, dirt), wet);
                 half3 color = albedo * (sun.color * sun.shadowAttenuation * saturate(dot(n, sun.direction)) + SampleSH(n));
+                color += SampleSH(reflect(-v, n)) * wet * dirt * (0.02h + 0.30h * pow(1.0 - saturate(dot(n, v)), 4.0));
+                if (_LucentRain.z > 0.01 && onPath > 0.05) color = Puddle(color, p, onPath, v, sun);
                 return half4(MixFog(color, i.fogFactor), 1);
             }
 
