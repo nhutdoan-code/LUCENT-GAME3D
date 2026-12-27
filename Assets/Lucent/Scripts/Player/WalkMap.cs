@@ -75,7 +75,7 @@ namespace Lucent
             inside |= unlocked[(int)WalkArea.Meadow] && InMeadow(x, z);
             inside |= unlocked[(int)WalkArea.Glade] && Glade.CanWalk(x, z);
             inside |= unlocked[(int)WalkArea.Creek] && Creek.CanWalk(x, z);
-            return inside && !Hits(Obstacles, x, z) && !Hits(trunks, x, z);
+            return inside && !(BrookFlows && Hits(Brook.Boulders, x, z)) && !Hits(Obstacles, x, z) && !Hits(trunks, x, z);
         }
 
         /// <summary>Chiếc ghế không phải lúc nào cũng ở yên một chỗ.</summary>
@@ -116,6 +116,7 @@ namespace Lucent
                 float nx = x + dx, nz = z + dz;
                 PushOut(Obstacles, ref nx, ref nz);
                 PushOut(trunks, ref nx, ref nz);
+                if (BrookFlows) PushOut(Brook.Boulders, ref nx, ref nz);
                 if (CanStand(nx, nz)) { x = nx; z = nz; }
                 else if (CanStand(x + dx, z)) x += dx;
                 else if (CanStand(x, z + dz)) z += dz;
@@ -129,8 +130,7 @@ namespace Lucent
             if (z < -7.38f && z > -9.5f && x > -5.7f && x < 1.7f) return DeckHeight;
             if (Math.Abs(x + 2f) < 0.80f && z < -6.53f && z >= -7.38f)
                 return z < -7.10f ? 0.46f : z < -6.82f ? 0.31f : 0.16f;
-            // Suối trong sân hẹp, bước qua được: chỉ hơi thấp người xuống chứ không lội tận đáy.
-            return PlantBed.HeightAt(x, z) + Glade.HeightAt(x, z) + (BrookFlows ? 0.25f * Brook.HeightAt(x, z) : 0f);
+            return PlantBed.HeightAt(x, z) + Glade.HeightAt(x, z) + (BrookFlows ? Brook.HeightAt(x, z) : 0f);
         }
 
         // Bãi cỏ ngoài cổng, tới sát mép rừng. Phía cuối lối mòn là sương.

@@ -96,8 +96,8 @@ namespace Lucent
         private static MeadowFlower OffBrook(MeadowFlower f)
         {
             if (!Brook.Covers(f.x, f.z, 0.10f)) return f;
-            bool left = Brook.Across(f.x, f.z) < 0.2f;
-            for (int i = 0; i < 60 && Brook.Covers(f.x, f.z, 0.15f); i++) f.x += left ? -0.06f : 0.06f;
+            bool left = Brook.Across(f.x, f.z) < 0.25f;
+            for (int i = 0; i < 90 && Brook.Covers(f.x, f.z, 0.15f); i++) f.x += left ? -0.06f : 0.06f;
             return f;
         }
 

@@ -92,6 +92,7 @@ Shader "Lucent/Water"
             }
 
             float4 _LucentPool;   // tâm thùng (xz), bán kính lòng thùng, độ mạnh của dòng đổ 0..1
+            float4 _LucentSteps[4]; // chân người chơi vừa bước xuống nước: x, z, bao nhiêu giây trước, mạnh chừng nào
             float4 _LucentImpact; // chỗ nước đổ (xz), năng lượng 0..1, đồng hồ
 
             // Đám bọt: mỗi ô một bong bóng cỡ ngẫu nhiên, sáng ở viền.
@@ -145,6 +146,21 @@ Shader "Lucent/Water"
                 return s;
             }
 
+            // Vòng sóng lan ra từ mỗi bước chân.
+            float2 StepWaves(float2 p)
+            {
+                float2 slope = 0.0;
+                for (int k = 0; k < 4; k++)
+                {
+                    float4 q = _LucentSteps[k];
+                    if (q.w <= 0.0 || q.z > 3.0) continue;
+                    float2 d = p - q.xy;
+                    float r = max(length(d), 0.01), front = r - 0.10 - q.z * 0.34;
+                    slope += d / r * sin(front * 46.0) * exp(-front * front * 55.0) * exp(-q.z * 1.3) * q.w * smoothstep(0.0, 0.06, r);
+                }
+                return slope;
+            }
+
             float2 Ripples(float2 uv, float away)
             {
                 float2 d = Layer(uv, float2(0.9, 1.9), 0.25, 1.0, 0.085, saturate(1.0 - away / 45.0));
@@ -160,7 +176,7 @@ Shader "Lucent/Water"
                 o.positionWS = TransformObjectToWorld(positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.uvData = float4(uv, color.r, color.g);
-                o.bank = color.b * 0.4; // lòng suối ở đây cao hơn đáy giữa dòng bao nhiêu mét
+                o.bank = color.b * 0.5 - 0.06; // lòng suối ở đây cao hơn đáy giữa dòng bao nhiêu mét
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -175,6 +191,7 @@ Shader "Lucent/Water"
                 float2 d = Ripples(uv, away);
                 if (_LucentRain.x > 0.02 && away < 16.0) d += RainRings(i.positionWS.xz, 0.15).yx * 0.42 * (1.0 - Sheltered(i.positionWS)) * saturate(1.6 - away / 10.0);
                 half froth = 0.0;
+                if (_Brook > 0.5) d += StepWaves(i.positionWS.xz).yx * 0.30;
                 bool pool = distance(i.positionWS.xz, _LucentPool.xy) < _LucentPool.z + 0.03;
                 if (pool && _LucentImpact.z > 0.002) d += PoolWaves(i.positionWS.xz, froth).yx;
                 float3 n = normalize(float3(-d.y, 1.0, -d.x));

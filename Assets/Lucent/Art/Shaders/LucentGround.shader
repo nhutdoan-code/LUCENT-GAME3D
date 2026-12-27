@@ -19,6 +19,8 @@ Shader "Lucent/Ground"
         [Normal] _TurfNormal ("Tham co, loi lom", 2D) = "bump" {}
         _DirtTex ("Dat soi", 2D) = "gray" {}
         [Normal] _DirtNormal ("Dat soi, loi lom", 2D) = "bump" {}
+        _GravelTex ("Soi suoi", 2D) = "gray" {}
+        [Normal] _GravelNormal ("Soi suoi, loi lom", 2D) = "bump" {}
         _TurfTint ("Nhan mau tham co", Color) = (1, 1, 1, 1)
         _Bump ("Do san", Range(0, 1)) = 0.4
     }
@@ -70,6 +72,8 @@ Shader "Lucent/Ground"
             SAMPLER(sampler_TurfNormal);
             TEXTURE2D(_DirtTex);
             TEXTURE2D(_DirtNormal);
+            TEXTURE2D(_GravelTex);
+            TEXTURE2D(_GravelNormal);
 
             struct Varyings
             {
@@ -188,20 +192,36 @@ Shader "Lucent/Ground"
                 float onPath = (1.0 - smoothstep(width - 0.08, width + 0.16, fromPath)) * step(-7.2, i.positionWS.z) * _PathAmount;
 
                 // Lòng suối là đất sỏi, bờ thì cỏ phủ xuống tới đâu hay tới đó; từng quãng có bãi bùn.
-                float across = BrookAcross(i.positionWS.xz), onBed = 0.0, onMud = 0.0, soaked = 0.0, under = 0.0;
-                if (abs(across) < 1.5)
+                float across = BrookAcross(i.positionWS.xz), onBed = 0.0, onMud = 0.0, onGravel = 0.0, soaked = 0.0, under = 0.0;
+                if (abs(across) < 2.3)
                 {
                     float rough = Fractal(i.positionWS.xz * 7.0) - 0.5;
                     onMud = BrookMud(across + rough * 0.55, i.positionWS.z + rough * 1.1);
-                    onBed = saturate(max(smoothstep(0.045, 0.105, -i.positionWS.y + rough * 0.07), onMud * 1.1));
-                    float surface = BrookBed(i.positionWS.z) + _LucentBrook.y;
-                    soaked = (1.0 - smoothstep(surface + 0.01, surface + 0.075, i.positionWS.y + rough * 0.03)) * step(abs(across), 0.9);
-                    under = smoothstep(surface + 0.004, surface - 0.010, i.positionWS.y) * step(abs(across), 0.8);
+                    onBed = saturate(max(smoothstep(-0.03, 0.03, -i.positionWS.y - BrookGrassLine(across, i.positionWS.z) + rough * 0.07), onMud * 1.1));
+                    float surface = BrookSurface(i.positionWS.z);
+                    soaked = (1.0 - smoothstep(surface + 0.01, surface + 0.075, i.positionWS.y + rough * 0.03)) * step(abs(across), 1.9);
+                    under = smoothstep(surface + 0.004, surface - 0.010, i.positionWS.y) * step(abs(across), 1.8);
+                    // Sỏi phủ từ đáy lên quá mép nước một chút, cao hơn nữa là đất bờ.
+                    onGravel = _BrookBed * smoothstep(0.10, -0.03, i.positionWS.y - surface + rough * 0.13);
                 }
 
                 half3 albedo;
                 float2 tilt;
                 Textured(i.positionWS.xz, max(max(onPath, onPatch), onBed), max(onPatch, max(onBed * 0.85, onMud)), broad, saturate(1.0 - distanceToEye / 30.0), albedo, tilt);
+                if (onGravel > 0.01)
+                {
+                    float2 g = i.positionWS.xz / 1.3, g2 = Turn(i.positionWS.xz, float2(0.7986, 0.6018)) / 1.75 + 0.4;
+                    float2 gx = ddx(g), gy = ddy(g), hx = ddx(g2), hy = ddy(g2);
+                    float swap = smoothstep(0.44, 0.56, Fractal(i.positionWS.xz * 1.3 + 8.0));
+                    half3 gravel = lerp(SAMPLE_TEXTURE2D_GRAD(_GravelTex, sampler_TurfTex, g, gx, gy).rgb, SAMPLE_TEXTURE2D_GRAD(_GravelTex, sampler_TurfTex, g2, hx, hy).rgb, swap);
+                    float2 lean = lerp(UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_GravelNormal, sampler_TurfNormal, g, gx, gy)).xy,
+                                       Turn(UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_GravelNormal, sampler_TurfNormal, g2, hx, hy)).xy, float2(0.7986, -0.6018)), swap);
+                    // Chỗ nước lặng có phù sa mịn phủ lên sỏi.
+                    float silt = smoothstep(0.50, 0.72, Fractal(i.positionWS.xz * 0.8 + 31.0)) * 0.55;
+                    gravel = lerp(gravel, half3(0.150, 0.118, 0.078), silt);
+                    albedo = lerp(albedo, gravel, onGravel);
+                    tilt = lerp(tilt, lean * (1.0 - silt) * 1.5, onGravel);
+                }
                 float3 n = normalize(normalize(i.normalWS) + float3(tilt.x, 0, tilt.y) * _Bump * 2.2);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
 
@@ -211,7 +231,15 @@ Shader "Lucent/Ground"
                 wet = max(wet, max(soaked, onMud * 0.75)); // bùn lũ để lại thì lâu khô
                 albedo *= lerp(1.0h, lerp(0.80h, 0.52h, dirt), wet);
                 albedo *= lerp(1.0h, 0.56h, onPatch * _LucentBed * (1.0h - wet));
-                half3 color = albedo * (sun.color * sun.shadowAttenuation * saturate(dot(n, sun.direction)) + SampleSH(n));
+                float net = 1.0;
+                if (under > 0.01)
+                {
+                    // Nắng qua mặt nước gợn hắt thành lưới sáng lay động dưới đáy.
+                    float2 q = i.positionWS.xz * 7.0, move = float2(0.35, -0.8) * _LucentBrook.w * 3.0;
+                    float a = Noise(q + move) - Noise(q * 1.13 + 17.0 + move * 0.8 + _LucentRain.w * 0.35);
+                    net = lerp(1.0, 0.82 + 0.75 * pow(saturate(1.0 - abs(a) * 2.6), 5.0), under * (1.0 - _LucentBrook.z));
+                }
+                half3 color = albedo * (sun.color * sun.shadowAttenuation * net * saturate(dot(n, sun.direction)) + SampleSH(n));
                 color += SampleSH(reflect(-v, n)) * wet * dirt * (1.0h - under) * (0.02h + 0.30h * pow(1.0 - saturate(dot(n, v)), 4.0));
                 if (_LucentRain.z > 0.01 && onPath > 0.05) color = Puddle(color, p, onPath, v, sun);
                 return half4(MixFog(color, i.fogFactor), 1);
@@ -279,8 +307,15 @@ Shader "Lucent/Ground"
 
             float3 _LightDirection;
 
-            float4 Vert(float4 positionOS : POSITION, float3 normalOS : NORMAL) : SV_POSITION
+            struct Varyings
             {
+                float4 positionCS : SV_POSITION;
+                float2 place : TEXCOORD0;
+            };
+
+            Varyings Vert(float4 positionOS : POSITION, float3 normalOS : NORMAL)
+            {
+                Varyings o;
                 float4 clip = TransformWorldToHClip(ApplyShadowBias(
                     TransformObjectToWorld(positionOS.xyz), TransformObjectToWorldNormal(normalOS), _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -288,10 +323,17 @@ Shader "Lucent/Ground"
                 #else
                     clip.z = max(clip.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
-                return clip;
+                o.positionCS = clip;
+                o.place = TransformObjectToWorld(positionOS.xyz).xz;
+                return o;
             }
 
-            half4 Frag() : SV_Target { return 0; }
+            // Không khoét ở đây thì mặt sân phẳng che nắng cả lòng suối.
+            half4 Frag(Varyings i) : SV_Target
+            {
+                if (_BrookBed < 0.5) BrookCut(i.place);
+                return 0;
+            }
             ENDHLSL
         }
 

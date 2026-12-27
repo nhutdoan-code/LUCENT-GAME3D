@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_environment as env
 import build_glade as glade
 import solids
-from build_environment import Builder, boulder, strip, unit_rows, UP
+from build_environment import Builder, strip, unit_rows, UP
 
 FROM, TO = 22.4, -9.7
 POSTS = [(1, 10), (3, 10), (5, 10), (7, 10), (9, -8), (9, -6), (9, -4)]
@@ -20,12 +20,12 @@ POSTS = [(1, 10), (3, 10), (5, 10), (7, 10), (9, -8), (9, -6), (9, -4)]
 
 def center(z):
     z = np.asarray(z, float)
-    return 4 + .24 * np.sin(z * .62 + .8) + .12 * np.sin(z * 1.31) + .060 * np.maximum(z - 9, 0) ** 2 + .10 * np.maximum(-z, 0) ** 2
+    return 4.12 + .34 * np.sin(z * .50 + 1.1) + .10 * np.sin(z * 1.17) + .060 * np.maximum(z - 9, 0) ** 2 + .105 * np.maximum(-z, 0) ** 2
 
 
 def slope(z):
     z = np.asarray(z, float)
-    return .1488 * np.cos(z * .62 + .8) + .1572 * np.cos(z * 1.31) + .12 * np.maximum(z - 9, 0) - .20 * np.maximum(-z, 0)
+    return .170 * np.cos(z * .50 + 1.1) + .117 * np.cos(z * 1.17) + .12 * np.maximum(z - 9, 0) - .21 * np.maximum(-z, 0)
 
 
 def across(x, z):
@@ -37,23 +37,44 @@ def place(s, z):
     return center(z) + np.asarray(s, float) * np.sqrt(1 + slope(z) ** 2)
 
 
+def mean_bed(z):
+    return -.25 - .0034 * (FROM - np.asarray(z, float))
+
+
 def bed(z):
-    return -.15 - .0034 * (FROM - np.asarray(z, float))
+    """Day that o giua dong: cho vung sau, cho go soi nong."""
+    return mean_bed(z) - .045 * np.sin(np.asarray(z, float) * .9 + .4)
 
 
-def bank(z):
-    return .62 + .09 * np.sin(np.asarray(z) * 1.3) + .06 * np.sin(np.asarray(z) * 2.9 + 1)
+def narrow(z):
+    z = np.asarray(z, float)
+    return 1 - .30 * np.exp(-((z - 10) / 1.4) ** 2) - .34 * glade.smooth(5.0, 6.6, -z) - .20 * glade.smooth(7.3, 8.1, -z) - .15 * glade.smooth(19.5, 21, z)
+
+
+def bank(z, side):
+    """Tu tim suoi ra toi mep co. Hai bo khong song song."""
+    z, side = np.asarray(z, float), np.asarray(side, float)
+    return (1.26 + .20 * np.sin(z * .83 + 1 + side * 1.3) + .09 * np.sin(z * 2.3 + side * 2) + .04 * np.sin(z * 5.3 + side)) * narrow(z)
 
 
 def height(x, z):
-    d = np.abs(across(x, z))
-    inside = (np.asarray(z) < FROM) & (np.asarray(z) > TO)
-    ends = glade.smooth(0, 1.1, FROM - np.asarray(z, float)) * glade.smooth(0, 1.1, np.asarray(z, float) - TO)
-    return np.where(inside, bed(z) * ends * (1 - glade.smooth(.15, bank(z), d)), 0.0)
+    s, z = across(x, z), np.asarray(z, float)
+    inside = (z < FROM) & (z > TO)
+    ends = glade.smooth(0, 1.1, FROM - z) * glade.smooth(0, 1.1, z - TO)
+    w = bank(z, np.where(s < 0, -1, 1))
+    return np.where(inside, bed(z) * ends * (1 - glade.smooth(.40 * w, w, np.abs(s))), 0.0)
+
+
+def lumps(x, z):
+    """Go ghe nho cua day va vach bo, chi co trong mo hinh, khong anh huong cho dung."""
+    y = height(x, z)
+    a = .5 * np.sin(x * 9 + 2 * np.sin(z * 5)) * np.sin(z * 11 + 1.5 * np.sin(x * 6)) + .5 * np.sin(x * 23 + z * 7) * np.sin(z * 19 - x * 5)
+    return y + (.012 + .016 * glade.smooth(.10, .16, -y)) * a * glade.smooth(.02, .10, -y)
 
 
 def mud(z, s):
-    return glade.smooth(.15, .45, np.sin(z * .9 + .6)) * glade.smooth(.35, .55, s) * (1 - glade.smooth(1.05, 1.22, s))
+    o = s - bank(z, 1)
+    return glade.smooth(.15, .45, np.sin(z * .9 + .6)) * glade.smooth(-.40, -.20, o) * (1 - glade.smooth(.42, .62, o))
 
 
 def sheet(b, P, C, U, mat):
@@ -72,74 +93,163 @@ def sheet(b, P, C, U, mat):
 
 def channel():
     b = Builder()
-    zs = np.linspace(TO + .001, FROM - .001, 560)
-    half = np.array([0, .07, .15, .21, .27, .33, .39, .45, .51, .57, .63, .70, .77, .83, .88])
-    s = np.concatenate([-half[:0:-1], half])
+    zs = np.linspace(TO + .001, FROM - .001, 540)
+    s = np.concatenate([[-1.90], np.linspace(-1.86, 1.86, 63), [1.90]])
     Z, S = np.meshgrid(zs, s, indexing="ij")
     X = place(S, Z)
-    Y = height(X, Z)
-    lumps = .5 * np.sin(X * 9 + 2 * np.sin(Z * 5)) * np.sin(Z * 11 + 1.5 * np.sin(X * 6)) + .5 * np.sin(X * 23 + Z * 7) * np.sin(Z * 19 - X * 5)
-    Y = Y + .014 * lumps * glade.smooth(.05, .14, -Y)
+    Y = lumps(X, Z)
     Y[:, 0] = Y[:, -1] = -.012
     sheet(b, np.stack([X, Y, Z], -1), np.full(X.shape + (4,), 255.0), np.stack([X, Z], -1), "Stone")
     return b
 
 
+BASE_DEPTH = .10  # muc nuoc luc kho rao, chi de dat bot quanh da
+
+
 def water():
     b = Builder()
-    zs = np.linspace(TO + .001, FROM - .001, 620)
-    s = np.linspace(-.66, .66, 33)
+    zs, s = np.linspace(TO + .001, FROM - .001, 620), np.linspace(-1.45, 1.45, 47)
     Z, S = np.meshgrid(zs, s, indexing="ij")
     X = place(S, Z)
-    Y = bed(Z)
-    raised = np.clip((height(X, Z) - Y) / .4, 0, 1)
+    Y = mean_bed(Z)
+    raised = np.clip((height(X, Z) - Y + .06) / .5, 0, 1)
     foam = np.zeros_like(X)
-    for x, z, r in COBBLES:
-        if float(height(x, z)) + r * .9 < bed(z) + .045:
-            continue  # chim han duoi nuoc thi khong lam mat nuoc xao dong
-        dx, dz = X - x, z - Z  # nuoc chay ve phia z nho
-        foam = np.maximum(foam, .42 * np.exp(-(dx / (r * .55)) ** 2) * np.exp(-((dz - r) / (r * 1.1)) ** 2))
-        foam = np.maximum(foam, .34 * np.exp(-((np.hypot(dx, dz) - r * 1.05) / .016) ** 2))
+    for x, z, r, top in ROCKS:
+        if r < .07 or top < mean_bed(z) + BASE_DEPTH + .01:
+            continue  # chim duoi nuoc thi mat nuoc khong vo ra
+        dx, dz = (X - x) - (Z - z) * slope(z), (z - Z) * math.sqrt(1 + float(slope(z)) ** 2)  # nuoc chay ve phia z nho
+        for side in (-1, 1):  # hai vet nuoc xoe ra phia sau hon da
+            foam = np.maximum(foam, .55 * np.exp(-((dx - side * (r * .75 + dz * .22)) / .035) ** 2) * np.exp(-((dz - r * .8) / (r * 2.2)) ** 2) * (dz > -r))
     way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(zs), np.diff(center(zs))))])
     C = np.stack([foam, 0 * X, raised, 0 * X + 1], -1) * 255
     sheet(b, np.stack([X, Y, Z], -1), C, np.stack([np.broadcast_to(way[:, None], X.shape), S], -1), "Water")
     return b
 
 
-def cobbles():
-    """Vi tri da cuoi: phan lon nho, nam duoi nuoc; vai hon nho len mat nuoc."""
-    rng = random.Random(311)
-    out = []
-    for _ in range(5200):
-        z, s = rng.uniform(TO + .3, FROM - .3), rng.gauss(0, .24)
-        r = rng.choice([.015, .024, .03, .03, .04, .05, .07, .095]) * rng.uniform(.8, 1.25)
-        x = float(place(s, z))
-        # Cu hai met chua mot cho trong da de nhung binh tuoi, khop voi WaterCan.FindDip
-        dip = abs(z - 2 * round(z / 2)) * math.sqrt(1 + float(slope(z)) ** 2)
-        if dip < .30 + r and abs(s) < .38 + r and r > .017:
-            continue
-        if abs(s) > .56 or len(out) > 780 or any(math.hypot(x - a, z - c) < (r + q) * .92 for a, c, q in out):
-            continue
-        out.append((x, z, r))
+# ---------------------------------------------------------------- Da suoi
+TONES = [((122, 119, 114), 24), ((98, 99, 101), 20), ((146, 138, 125), 14), ((76, 76, 79), 11), ((132, 114, 95), 11),
+         ((146, 126, 114), 6), ((108, 93, 78), 7), ((176, 171, 160), 3), ((116, 86, 70), 2), ((97, 106, 98), 4)]
+SPHERES = {k: env.ico(k) for k in range(5)}
+
+
+def river_stone(b, rng, at, size, level, kind, yaw, tilt, moss=0.0):
+    """Mot hon da: khoi cau bien dang bang vai song lon, mot so bi be goc roi nuoc mai mon.
+    kind: 'tron' da mai nhan, 'det' da phien det, 'goc' da con canh."""
+    pts, tri = SPHERES[level]
+    v = lambda: unit_rows(np.array([rng.gauss(0, 1) for _ in range(3)]))
+    r = np.ones(len(pts))
+    for _ in range(5):
+        r += rng.uniform(.03, .10) * np.sin(pts @ v() * rng.uniform(1.4, 3.2) + rng.uniform(0, 6.28))
+    p = pts * r[:, None]
+    cuts, soft = {"tron": (2, .16), "det": (4, .10), "goc": (8, .045)}[kind]
+    for _ in range(cuts):
+        n, limit = v(), rng.uniform(.62, .92)
+        over = p @ n - limit
+        p = p - np.outer(np.where(over > soft, over, np.where(over > -soft, (over + soft) ** 2 / (4 * soft), 0)), n)
+    p = p / np.abs(p).max(0)
+    if level > 2:  # ro nhe
+        p = p * (1 + .012 * np.sin(p @ v() * 17 + 2 * np.sin(p @ v() * 9)) + .008 * np.sin(p @ v() * 31))[:, None]
+    p = p * np.asarray(size) @ env.rot((1, 0, 0), tilt[0]).T @ env.rot((0, 0, 1), tilt[1]).T @ env.rot((0, 1, 0), yaw).T
+    f = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
+    n = np.zeros_like(p)
+    for k in range(3):
+        np.add.at(n, tri[:, k], f)
+    n = unit_rows(n)
+    tone = np.array(rng.choices([t for t, _ in TONES], [w for _, w in TONES])[0], float) * rng.uniform(.66, .98)
+    if size[0] > .13:
+        tone = np.minimum(tone, 104) * rng.uniform(.85, 1.0)  # da tang phoi mua nang lau nam nen xam sam
+    c = np.tile(tone, (len(p), 1))
+    if level > 1:
+        q = p / max(size)
+        c = c * (1 + .13 * np.sin(q @ v() * 4 + rng.uniform(0, 6)))[:, None]
+        if rng.random() < .22:  # van lop
+            d = v()
+            c = c * (1 + .12 * np.sin(q @ d * rng.uniform(9, 16) + 1.2 * np.sin(q @ v() * 4)))[:, None]
+        if level > 2 and rng.random() < .3:  # mach thach anh trang bang ngang
+            d, o = v(), rng.uniform(-.3, .3)
+            c = c + (np.array([182, 177, 166]) - c) * (np.exp(-((q @ d - o + .05 * np.sin(q @ v() * 7)) / .035) ** 2) * .8)[:, None]
+    if moss:
+        q = p / max(size)  # reu loang tung dam, bam cho ngua len
+        loose = sum(np.sin(q @ v() * f + rng.uniform(0, 6)) for f in (3.1, 5.3, 8.7, 13.0)) / 4
+        m = glade.smooth(.45, .80, n[:, 1] * .8 + .55 * loose) * moss
+        c = c + (np.array([70, 88, 38]) * rng.uniform(.85, 1.15) - c) * m[:, None]
+    low = (p[:, 1] - p[:, 1].min()) / max(1e-6, np.ptp(p[:, 1]))
+    P = p + np.asarray(at, float)
+    b.add(P, n, np.concatenate([np.clip(c, 0, 255), (120 + 135 * glade.smooth(0, .55, low))[:, None]], 1), tri, P[:, [0, 2]], "Stone")
+    return float(P[:, 1].max())
+
+
+def lay():
+    """Cho nam cua tung hon: it da tang, da cuoi tu thanh dam o go nong, soi rai day khap long suoi va bai bo."""
+    rng = random.Random(1207)
+    out, cells = [], {}
+
+    def free(x, z, r, gap):
+        k = int(1 + (r + .4) / .4)
+        cx, cz = int(x // .4), int(z // .4)
+        for a in range(cx - k, cx + k + 1):
+            for c in range(cz - k, cz + k + 1):
+                for q in cells.get((a, c), ()):
+                    if math.hypot(x - q[0], z - q[1]) < (r + q[2]) * gap:
+                        return False
+        return True
+
+    def dip(s, z, r):
+        """Cu hai met chua mot cho trong da de nhung binh tuoi, khop voi WaterCan.FindDip."""
+        return r > .018 and abs(z - 2 * round(z / 2)) * math.sqrt(1 + float(slope(z)) ** 2) < .30 + r and abs(s) < .40 + r
+
+    def put(want, low, high, spread, gap, crowd):
+        n = tries = 0
+        while n < want and tries < want * 60:
+            tries += 1
+            z = rng.uniform(TO + .5, FROM - .5)
+            side = rng.choice([-1, 1])
+            w = float(bank(z, side))
+            r = low * (high / low) ** (rng.random() ** 1.7)
+            s = side * w * min(1.02 if r < .10 else .80, abs(rng.gauss(0, spread)))
+            x = float(place(s, z))
+            shoal = .5 - .5 * math.sin(z * .9 + .4)
+            patch = .5 + .5 * math.sin(x * 2.1 + 1.7 * math.sin(z * 1.3)) * math.sin(z * 1.7 + 1.2 * math.sin(x * 1.9))
+            if rng.random() > (.18 + .82 * shoal * patch) ** crowd or dip(s, z, r) or not free(x, z, r, gap):
+                continue
+            if r > .05 and (float(mud(z, s)) > .3 or min(math.hypot(x - a, z - c) for a, c in POSTS) < r + .14):
+                continue
+            if r > .16 and (min(abs(q[1] - z) for q in out) < 1.3 if out else False):
+                continue
+            out.append((x, z, r, s))
+            cells.setdefault((int(x // .4), int(z // .4)), []).append((x, z, r))
+            n += 1
+        return n
+
+    print("da:", [put(13, .20, .34, .62, 1.0, 0), put(60, .10, .19, .50, .86, .7), put(420, .045, .10, .52, .84, 1.0), put(2300, .013, .040, .50, .80, .8)])
     return out
-
-
-COBBLES = cobbles()
 
 
 def stones():
     rng = random.Random(9)
-    b = Builder()
-    for x, z, r in COBBLES:
-        flat = rng.uniform(.5, .8)
-        boulder(b, rng, (x, float(height(x, z)) + r * flat * .35, z), (r, r * flat, r * rng.uniform(.75, 1.05)), 1 if r < .045 else 2, moss=.25 if r > .06 else 0)
+    big, small = Builder(), Builder()
+    for x, z, r, s in LAID:
+        kind = rng.choices(["tron", "det", "goc"], [1, 4, 6] if r > .13 else [5, 3, 3 if r > .05 else 1])[0]
+        tall = {"tron": rng.uniform(.55, .82), "det": rng.uniform(.26, .42), "goc": rng.uniform(.50, .85)}[kind]
+        size = (r, r * tall, r * rng.uniform(.58, .95))
+        lean = 16 if r < .1 else 9
+        level = 4 if r > .19 else 3 if r > .12 else 2 if r > .045 else 1
+        sunk = rng.uniform(.05, .45) if r < .19 else rng.uniform(.26, .42)  # hon nao cung lun mot phan trong soi
+        if abs(s) > .72 * float(bank(z, 1 if s > 0 else -1)):
+            sunk = max(sunk, rng.uniform(.36, .55))  # tren bo thi vui sau trong dat, khong nam choi voi tren co
+        # Da nam xuoi dong: canh dai huong theo dong chay
+        yaw = math.degrees(math.atan2(1, float(slope(z)))) + rng.gauss(0, 38) if r > .04 else rng.uniform(0, 360)
+        y = float(lumps(x, z)) + size[1] * (1 - 2 * sunk) * .9
+        top = river_stone(small if r < .045 else big, rng, (x, y, z), size, level, kind, yaw, (rng.gauss(0, lean), rng.gauss(0, lean)),
+                          moss=rng.uniform(.4, .9) if r > .13 and rng.random() < .65 else 0)
+        ROCKS.append((x, z, r, top))
     # Hai dau: nuoc chui vao giua da phu reu o mep rung.
     for z0, way in ((FROM, -1), (TO, 1)):
-        for s, back, r in ((-1.05, .1, .42), (1.10, .3, .36), (-.72, -.55, .24), (.74, -.35, .22), (-1.5, 1.1, .3), (1.6, 1.2, .26), (.05, -.62, .34)):
+        for s, back, r in ((-1.30, .1, .46), (1.35, .3, .40), (-.80, -.35, .30), (.86, -.25, .27), (-1.7, 1.1, .3), (1.8, 1.2, .28), (.05, -.45, .38), (-.35, .2, .22)):
             z = z0 + way * back
             x = float(place(s, z)) if TO < z < FROM else float(place(s, z0) + (z - z0) * slope(z0))
-            boulder(b, rng, (x, r * .22, z), (r, r * rng.uniform(.6, .8), r * rng.uniform(.8, 1)), 3, moss=.9)
-    return b
+            river_stone(big, rng, (x, r * .16, z), (r, r * rng.uniform(.55, .8), r * rng.uniform(.7, .95)), 3, rng.choice(["tron", "goc"]), rng.uniform(0, 360), (rng.gauss(0, 8), rng.gauss(0, 8)), moss=.9)
+    return big, small
 
 
 def plants():
@@ -147,24 +257,24 @@ def plants():
     rng = random.Random(44)
     b = Builder()
     n = 0
-    while n < 105:
+    while n < 210:
         z, side = rng.uniform(TO + .5, FROM - .4), rng.choice([-1, 1])
-        s = side * float(bank(z)) * rng.uniform(.72, 1.08)
+        s = side * float(bank(z, side)) * rng.uniform(.66, 1.05)
         x = float(place(s, z))
-        if mud(z, s) > .1 or math.sin(z * 1.9 + side) < -.25 or min(math.hypot(x - a, z - c) for a, c in POSTS) < .22:
+        if mud(z, s) > .1 or math.sin(z * 1.9 + side * 2) + .5 * math.sin(z * 4.3) < -.1 or min(math.hypot(x - a, z - c) for a, c in POSTS) < .42:
             continue
-        y = float(height(x, z))
+        y = float(lumps(x, z))
         tone = np.array([88.0, 112, 48]) * rng.uniform(.8, 1.2)
-        size = rng.uniform(.55, 1.0)
-        for _ in range(rng.randint(11, 18)):
+        size = rng.uniform(.6, 1.25)
+        for _ in range(rng.randint(12, 22)):
             yaw = rng.uniform(0, 6.283)
-            glade.blade_strip(b, (x + math.sin(yaw) * .025, y - .01, z + math.cos(yaw) * .025), yaw, rng.uniform(.18, .38) * size, rng.uniform(.0032, .0055),
+            glade.blade_strip(b, (x + math.sin(yaw) * .03, y - .01, z + math.cos(yaw) * .03), yaw, rng.uniform(.18, .40) * size, rng.uniform(.0032, .0060),
                               rng.uniform(1.1, 1.5), rng.uniform(.6, 1.7), tone * rng.uniform(.85, 1.15))
         n += 1
     for z0, way in ((FROM, -1), (TO, 1)):
-        for _ in range(9):
-            z = z0 + way * rng.uniform(-1.6, .7)
-            s = rng.choice([-1, 1]) * rng.uniform(.75, 1.7)
+        for _ in range(12):
+            z = z0 + way * rng.uniform(-1.6, .9)
+            s = rng.choice([-1, 1]) * rng.uniform(1.05, 2.1)
             x = float(place(s, z)) if TO < z < FROM else float(place(s, z0) + (z - z0) * slope(z0))
             h, tone, k = rng.uniform(.45, .8), rng.uniform(.8, 1.15), rng.randint(7, 11)
             c = np.array([x, .03, z])
@@ -177,10 +287,13 @@ def plants():
     return b
 
 
+LAID, ROCKS = [], []
+
+
 def tracks():
     """Dau hai mong tren cac bai bun ben bo phai, di nguoc dong (ve phia z lon)."""
     zs = np.arange(-6.5, 21.5, .25)
-    glade.HOOFS = np.stack([place(.80, zs), zs], -1)
+    glade.HOOFS = np.stack([place(bank(zs, 1) + .10, zs), zs], -1)
     glade.height = height
     whole = glade.along
 
@@ -204,11 +317,18 @@ def main():
     out = sys.argv[sys.argv.index("--") + 1]
     save = lambda b, n: b.write(os.path.join(out, n + ".lmesh"))
     save(channel(), "brook_bed")
+    LAID.extend(lay())
+    big, small = stones()
+    save(big, "brook_rocks")
+    save(small, "brook_pebbles")
     save(water(), "brook_water")
     solids.STONES.clear()
-    save(stones(), "brook_stones")
+    for x, z, r, top in ROCKS:
+        if r > .06:
+            solids.STONES.append((np.array([x, top - r * .6, z]), np.array([r, r * .7, r])))
     save(solids.clear(plants(), ("Foliage", "Plant")), "brook_plants")
     save(tracks(), "brook_tracks")
+    print("BOULDERS", ", ".join("new[] { %.2ff, %.2ff, %.2ff }" % (x, z, r * .85) for x, z, r, _ in ROCKS if r > .19))
     print("LUCENT_BROOK_OK")
 
 

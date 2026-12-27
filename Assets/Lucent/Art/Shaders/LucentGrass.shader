@@ -49,10 +49,10 @@ Shader "Lucent/Grass"
                 sink = max(sink, 0.20 * smoothstep(_FadeStart, _FadeEnd, distance(p.xz, _WorldSpaceCameraPos.xz)));
             // Bên suối cỏ mọc theo dốc bờ; dưới lòng suối và trên bãi bùn thì không có cỏ.
             float s = BrookAcross(p.xz);
-            if (abs(s) < 1.5)
+            if (abs(s) < 2.3)
             {
                 float height = BrookHeight(s, p.z);
-                sink += -height + (p.z > 9.8 || p.x > 8.8 ? 0.28 : 0.12) * max(smoothstep(0.075, 0.125, -height), smoothstep(0.35, 0.65, BrookMud(s + 0.10 * sin(p.z * 7.0 + 2.0 * sin(p.x * 9.0)), p.z)));
+                sink += -height + (p.z > 9.8 || p.x > 8.8 ? 0.28 : 0.12) * max(smoothstep(-0.02, 0.025, -height - BrookGrassLine(s, p.z)), smoothstep(0.35, 0.65, BrookMud(s + 0.10 * sin(p.z * 7.0 + 2.0 * sin(p.x * 9.0)), p.z)));
             }
             return sink;
         }

@@ -174,6 +174,16 @@ namespace Lucent
         /// <summary>Nước tưới chạm đất.</summary>
         public void WetSoil(Vector3 at, float spread, int count) { splash.StrikeSoil(at.x, at.y, at.z, spread, count); }
 
+        /// <summary>Bước chân xuống nước: nước văng lên quanh cổ chân.</summary>
+        public void Step(float x, float y, float z, float strength)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                float a = Random.Range(0f, 6.2832f);
+                splash.Plop(x + Mathf.Sin(a) * 0.09f, y + 0.002f, z + Mathf.Cos(a) * 0.09f, strength, false);
+            }
+        }
+
         // Giọt mưa đập xuống chỗ cứng thì vỡ thành vài hạt văng lên một hai phân. Rơi vào cỏ thì cỏ đỡ hết.
         private void RainOnGround(float dt, WeatherState s, Vector3 eye, float canopy)
         {

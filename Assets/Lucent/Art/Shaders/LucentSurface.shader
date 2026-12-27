@@ -11,6 +11,7 @@ Shader "Lucent/Surface"
         _Smoothness ("Do bong", Range(0, 1)) = 0.2
         [Toggle] _Triplanar ("Phu anh theo toa do the gioi", Float) = 0
         _Tiling ("So lan lap moi met (khi phu theo the gioi)", Float) = 1.5
+        [Toggle] _InBrook ("Da nam trong suoi", Float) = 0
     }
 
     SubShader
@@ -26,7 +27,9 @@ Shader "Lucent/Surface"
             half _Smoothness;
             half _Triplanar;
             float _Tiling;
+            half _InBrook;
         CBUFFER_END
+        #include "LucentBrook.hlsl"
         ENDHLSL
 
         Pass
@@ -116,7 +119,14 @@ Shader "Lucent/Surface"
 
                 half3 albedo = saturate(i.color.rgb * _BaseColor.rgb * detail * 4.6);
                 // Gỗ, đá ngấm nước thì sẫm lại và bóng lên.
-                half wet = Wetness(i.positionWS, n0);
+                half wet = Wetness(i.positionWS, n0), under = 0.0;
+                if (_InBrook > 0.5)
+                {
+                    // Phần chìm và viền vừa bị nước liếm thì sẫm màu, phần khô ở trên thì nhạt.
+                    float above = i.positionWS.y - BrookSurface(i.positionWS.z);
+                    wet = max(wet, 1.0 - smoothstep(0.008, 0.035, above));
+                    under = smoothstep(0.004, -0.004, above);
+                }
                 albedo *= lerp(1.0h, 0.60h, wet);
                 half smoothness = lerp(_Smoothness, max(_Smoothness, 0.52h), wet);
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
@@ -134,7 +144,7 @@ Shader "Lucent/Surface"
                 #endif
                 half3 color = light * lambert * (albedo + gloss) + albedo * SampleSH(n) * ambientAo;
                 half rim = pow(1.0 - saturate(dot(n, viewDir)), 4.0);
-                color += SampleSH(reflect(-viewDir, n)) * wet * (0.025h + 0.42h * rim) * ambientAo;
+                color += SampleSH(reflect(-viewDir, n)) * wet * (1.0h - under) * (0.025h + 0.42h * rim) * ambientAo;
                 return half4(MixFog(clamp(color, 0.0, 6.0), i.uvFog.z), 1);
             }
             ENDHLSL

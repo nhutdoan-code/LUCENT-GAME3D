@@ -146,7 +146,7 @@ namespace Lucent
             at = new Vector3(Brook.CenterX(z), Brook.BedY(z), z);
             Vector3 toLook = at - look, toEye = at - eye.position;
             toLook.y = toEye.y = 0f;
-            return toLook.magnitude < 1.5f && toEye.magnitude < 1.9f;
+            return toLook.magnitude < 1.7f && toEye.magnitude < 2.3f;
         }
 
         public string Hint()
@@ -322,7 +322,7 @@ namespace Lucent
             time = MoveSeconds;
         }
 
-        private const float DipHeight = 0.130f; // tâm bình cách đáy suối
+        private const float DipHeight = 0.120f; // tâm bình cách đáy suối
 
         // Nhấc lên rồi mới đưa sang, để bình không quệt vào cây hay thành thùng.
         private void Fly(Vector3 from, Quaternion turnFrom, Vector3 to, Quaternion turnTo, float t, float lift)

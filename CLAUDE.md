@@ -119,6 +119,9 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
 5. Dòng suối qua sân (menu M5.9, build_brook.py, Brook.cs, YardBrook.cs, LucentBrook.hlsl): đã dựng, chờ duyệt.
    - Người dùng chọn đường A: bên phải sân, không cắt lối đi, là nhánh tràn ra từ suối trong rừng nên đi ngược dòng là vào rừng.
    - Hiện ra sau một đêm mưa lớn khi người chơi đã gặp suối trong rừng (driftSeen), lúc không ai nhìn; rồi ở lại luôn. F6 là phím thử, bỏ khi xuất bản.
+   - Người dùng chê bản đầu: suối như rãnh thoát nước, đá tròn đều như bong bóng. Suối phải rộng, hai bờ lệch nhau, có vũng sâu gờ nông; đá đủ cỡ, đủ dáng, vùi một phần.
+     Ảnh sỏi và mặt đá: build_gravel.py. Đá tảng trong Brook.Boulders chép từ kết quả in ra của build_brook.py. Đi qua suối là lội nước.
+   - Nền phẳng phải khoét cả khi tính bóng (ShadowCaster), nếu không sẽ che nắng cả lòng suối.
    - Mực nước, tốc độ, độ đục tính theo lượng mưa (công thức Manning). Hình lòng suối viết ở ba chỗ, phải khớp nhau: Brook.cs, LucentBrook.hlsl, build_brook.py.
 6. Các bước sau, làm lần lượt: đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,

@@ -40,8 +40,10 @@ namespace Lucent.EditorTools
             bool ok = true;
             Transform parts = M5ChapterOneSetup.Child(root, "LongSuoi", Vector3.zero, 0f);
             brook.parts = parts.gameObject;
-            Transform bed = Add(parts, "Long", "brook_bed", ref ok);
-            Add(parts, "Da", "brook_stones", ref ok);
+            Transform bed = Add(parts, "Long", "brook_bed", ref ok, true);
+            Transform rocks = Add(parts, "DaTang", "brook_rocks", ref ok, true);
+            Transform pebbles = Add(parts, "DaCuoi", "brook_pebbles", ref ok);
+            AssetDatabase.DeleteAsset(Folder + "brook_stones.asset"); // đá của bản trước
             Add(parts, "CayVenBo", "brook_plants", ref ok);
             Add(parts, "DauChan", "brook_tracks", ref ok);
             brook.water = Add(root, "MatNuoc", "brook_water", ref ok);
@@ -55,7 +57,18 @@ namespace Lucent.EditorTools
                 // Lòng suối dùng đúng vật liệu của mặt cỏ, nên bờ và sân liền nhau không thấy đường ranh.
                 Material soil = Copy(meadow, "M_BrookBed");
                 soil.SetFloat("_BrookBed", 1f);
+                ok &= SurfaceTextures.Assign(soil, "T_Gravel", "_GravelTex", "_GravelNormal");
                 bed.GetComponent<MeshRenderer>().sharedMaterial = soil;
+                // Đá suối có ảnh riêng: hạt khoáng li ti, mặt mài nhẵn, không có vết nứt như đá trên rừng.
+                Material stone = Copy(rocks.GetComponent<MeshRenderer>().sharedMaterial, "M_RiverStone");
+                ok &= SurfaceTextures.Assign(stone, "T_RiverStone");
+                stone.SetFloat("_Triplanar", 1f);
+                stone.SetFloat("_Tiling", 2.6f);
+                stone.SetFloat("_NormalStrength", 0.8f);
+                stone.SetFloat("_Smoothness", 0.20f);
+                stone.SetFloat("_InBrook", 1f);
+                rocks.GetComponent<MeshRenderer>().sharedMaterial = stone;
+                pebbles.GetComponent<MeshRenderer>().sharedMaterial = stone;
                 MeshRenderer surface = brook.water.GetComponent<MeshRenderer>();
                 Material water = Copy(surface.sharedMaterial, "M_BrookWater");
                 water.SetFloat("_Brook", 1f);
@@ -87,9 +100,9 @@ namespace Lucent.EditorTools
             else Warn("Thiếu file của phần dòng suối. Hãy giải nén lại gói rồi xem Console để biết file nào.");
         }
 
-        private static Transform Add(Transform root, string name, string file, ref bool ok)
+        private static Transform Add(Transform root, string name, string file, ref bool ok, bool shadow = false)
         {
-            Transform t = M4HouseSetup.AddModel(root, name, file, false);
+            Transform t = M4HouseSetup.AddModel(root, name, file, shadow);
             ok &= t != null;
             return t;
         }

@@ -898,7 +898,7 @@ def forest_floor():
 def on_brook(x, z):
     """Goc bui nam trong long suoi cua san (build_brook.py)."""
     import build_brook as brook
-    return brook.TO + 0.6 < z < brook.FROM - 0.6 and abs(float(brook.across(x, z))) < 0.75
+    return brook.TO - 0.3 < z < brook.FROM + 0.3 and abs(float(brook.across(x, z))) < float(brook.bank(z, 1 if brook.across(x, z) > 0 else -1)) + 0.15
 
 
 def undergrowth():

@@ -109,7 +109,7 @@ namespace Lucent
         public float BrookFlow { get { return Brook.BaseFlow + State.storm; } }
 
         /// <summary>Nước đục chừng nào: chỉ khi nước đang lớn mới cuốn theo bùn.</summary>
-        public float BrookMurk { get { return Clamp01((State.storm - 0.6f) / 5f); } }
+        public float BrookMurk { get { return Clamp01((State.storm - 4f) / 28f); } }
 
         public bool IsHeavyRain { get { return State.rain > 0.75f; } }
 

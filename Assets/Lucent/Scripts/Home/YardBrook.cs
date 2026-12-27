@@ -18,6 +18,12 @@ namespace Lucent
         public Transform water;
         public AudioSource sound;
 
+        private static readonly int StepsId = Shader.PropertyToID("_LucentSteps");
+        private const float Stride = 0.62f;
+        private readonly Vector4[] steps = new Vector4[4];
+        private Vector3 lastStep;
+        private int nextStep;
+
         private float depth, travel, waited, looked, lookedBank;
 
         private StoryState State { get { return game.story.State; } }
@@ -76,8 +82,33 @@ namespace Lucent
             travel += Brook.SpeedFor(flow) * 1.25f * dt;
             water.localPosition = new Vector3(0f, depth, 0f);
             Apply();
+            Wade(eye, dt);
             UpdateSound(eye.position, flow, dt);
             Tell(eye, dt);
+        }
+
+        // Lội qua suối: mỗi bước để lại một vòng sóng và ít nước văng.
+        private void Wade(Transform eye, float dt)
+        {
+            for (int i = 0; i < steps.Length; i++) steps[i].z += dt;
+            Vector3 e = eye.position;
+            float surface = Brook.MeanBedY(e.z) + depth;
+            Vector3 moved = e - lastStep;
+            moved.y = 0f;
+            if (!game.player.IsSeated && moved.magnitude > Stride && Brook.Along(e.z))
+            {
+                lastStep = e;
+                float side = nextStep % 2 == 0 ? 0.09f : -0.09f;
+                Vector3 foot = e + Quaternion.Euler(0f, eye.eulerAngles.y, 0f) * new Vector3(side, 0f, 0.12f);
+                if (Brook.HeightAt(foot.x, foot.z) < surface - 0.015f)
+                {
+                    float strength = Mathf.Lerp(0.55f, 1f, Mathf.InverseLerp(1f, 3f, game.player.Speed));
+                    steps[nextStep % steps.Length] = new Vector4(foot.x, foot.z, 0f, strength);
+                    if (game.rain != null) game.rain.Step(foot.x, surface, foot.z, strength);
+                }
+                nextStep = (nextStep + 1) % 1000;
+            }
+            Shader.SetGlobalVectorArray(StepsId, steps);
         }
 
         private void WaitForStorm(Transform eye, float dt)
@@ -125,7 +156,7 @@ namespace Lucent
             Vector3 place = new Vector3(Brook.CenterX(at), 0f, at);
             float k = 1f - Mathf.Exp(-dt / 0.5f);
             sound.transform.position = sound.isPlaying ? Vector3.Lerp(sound.transform.position, place, k) : place;
-            sound.volume = Mathf.Lerp(sound.volume, Mathf.Lerp(0.16f, 0.50f, Mathf.InverseLerp(2f, 10f, flow)), k);
+            sound.volume = Mathf.Lerp(sound.volume, Mathf.Lerp(0.16f, 0.50f, Mathf.InverseLerp(12f, 60f, flow)), k);
             sound.pitch = 1.18f; // suối nhỏ nghe trong hơn suối rừng
             if (!sound.isPlaying) sound.Play();
         }
@@ -137,7 +168,7 @@ namespace Lucent
             if (!State.toldBrook)
             {
                 Vector3 spot = e + f * (e.y / Mathf.Max(0.12f, -f.y));
-                bool sees = !game.day.IsNight && f.y < -0.12f && Brook.Along(spot.z) && Mathf.Abs(Brook.Across(spot.x, spot.z)) < 0.9f && (spot - e).magnitude < 7f;
+                bool sees = !game.day.IsNight && f.y < -0.12f && Brook.Along(spot.z) && Mathf.Abs(Brook.Across(spot.x, spot.z)) < 1.3f && (spot - e).magnitude < 8f;
                 looked = sees ? looked + dt : 0f;
                 if (looked < 0.7f) return;
                 State.toldBrook = true;
