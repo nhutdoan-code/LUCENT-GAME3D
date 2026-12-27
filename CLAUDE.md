@@ -123,6 +123,8 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
      Ảnh sỏi và mặt đá: build_gravel.py. Đá tảng trong Brook.Boulders chép từ kết quả in ra của build_brook.py. Đi qua suối là lội nước.
    - Mưa rơi xuống mặt nước (RainOnWater trong LucentRain.hlsl, LucentRainSplash.shader, RainOnWater.cs): số giọt theo Marshall - Palmer, vòng sóng theo hệ thức sóng
      mặt nước, rồi vành nước, cột nước, giọt văng, bong bóng. Dùng chung cho suối, thùng, vũng nước, suối rừng. Tính trên card đồ họa, không tốn CPU.
+   - Nước chảy vòng qua đá: build_flow.py giải dòng chảy trên đúng lòng suối và từng hòn đá, ghi T_BrookFlow và T_BrookWake cho hai mực nước (8,5 và 13,5 cm).
+     Đổi đá, bờ hay đáy suối thì phải chạy lại: python3 build_brook.py -- <thư mục lmesh> <thư mục ảnh>.
    - Nền phẳng phải khoét cả khi tính bóng (ShadowCaster), nếu không sẽ che nắng cả lòng suối.
    - Mực nước, tốc độ, độ đục tính theo lượng mưa (công thức Manning). Hình lòng suối viết ở ba chỗ, phải khớp nhau: Brook.cs, LucentBrook.hlsl, build_brook.py.
 6. Các bước sau, làm lần lượt: đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;

@@ -103,26 +103,24 @@ def channel():
     return b
 
 
-BASE_DEPTH = .10  # muc nuoc luc kho rao, chi de dat bot quanh da
+def ways(zs):
+    """Quang duong doc theo tim suoi, tinh tu dau ha nguon."""
+    fine = np.arange(TO, FROM + .004, .004)
+    w = np.concatenate([[0], np.cumsum(np.sqrt(1 + slope(fine[:-1] + .002) ** 2) * .004)])
+    return np.interp(zs, fine, w)
 
 
 def water():
+    """Mat nuoc. uv.x la toa do doc dong (cong them phan lech cua hang ngang de khung vuong goc), uv.y la ngang dong.
+    Mau: luc la do doc cua tim suoi, xanh duong la do cao long suoi."""
     b = Builder()
     zs, s = np.linspace(TO + .001, FROM - .001, 620), np.linspace(-1.45, 1.45, 47)
     Z, S = np.meshgrid(zs, s, indexing="ij")
     X = place(S, Z)
     Y = mean_bed(Z)
     raised = np.clip((height(X, Z) - Y + .06) / .5, 0, 1)
-    foam = np.zeros_like(X)
-    for x, z, r, top in ROCKS:
-        if r < .07 or top < mean_bed(z) + BASE_DEPTH + .01:
-            continue  # chim duoi nuoc thi mat nuoc khong vo ra
-        dx, dz = (X - x) - (Z - z) * slope(z), (z - Z) * math.sqrt(1 + float(slope(z)) ** 2)  # nuoc chay ve phia z nho
-        for side in (-1, 1):  # hai vet nuoc xoe ra phia sau hon da
-            foam = np.maximum(foam, .55 * np.exp(-((dx - side * (r * .75 + dz * .22)) / .035) ** 2) * np.exp(-((dz - r * .8) / (r * 2.2)) ** 2) * (dz > -r))
-    way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(zs), np.diff(center(zs))))])
-    C = np.stack([foam, 0 * X, raised, 0 * X + 1], -1) * 255
-    sheet(b, np.stack([X, Y, Z], -1), C, np.stack([np.broadcast_to(way[:, None], X.shape), S], -1), "Water")
+    C = np.stack([0 * X, np.clip((slope(Z) + 2.5) / 5, 0, 1), raised, 0 * X + 1], -1) * 255
+    sheet(b, np.stack([X, Y, Z], -1), C, np.stack([ways(Z) + S * slope(Z), S], -1), "Water")
     return b
 
 
@@ -175,6 +173,7 @@ def river_stone(b, rng, at, size, level, kind, yaw, tilt, moss=0.0):
         c = c + (np.array([70, 88, 38]) * rng.uniform(.85, 1.15) - c) * m[:, None]
     low = (p[:, 1] - p[:, 1].min()) / max(1e-6, np.ptp(p[:, 1]))
     P = p + np.asarray(at, float)
+    SHAPES.append(P)
     b.add(P, n, np.concatenate([np.clip(c, 0, 255), (120 + 135 * glade.smooth(0, .55, low))[:, None]], 1), tri, P[:, [0, 2]], "Stone")
     return float(P[:, 1].max())
 
@@ -233,7 +232,7 @@ def stones():
         tall = {"tron": rng.uniform(.55, .82), "det": rng.uniform(.26, .42), "goc": rng.uniform(.50, .85)}[kind]
         size = (r, r * tall, r * rng.uniform(.58, .95))
         lean = 16 if r < .1 else 9
-        level = 4 if r > .19 else 3 if r > .12 else 2 if r > .045 else 1
+        level = 4 if r > .19 else 3 if r > .075 else 2 if r > .045 else 1
         sunk = rng.uniform(.05, .45) if r < .19 else rng.uniform(.26, .42)  # hon nao cung lun mot phan trong soi
         if abs(s) > .72 * float(bank(z, 1 if s > 0 else -1)):
             sunk = max(sunk, rng.uniform(.36, .55))  # tren bo thi vui sau trong dat, khong nam choi voi tren co
@@ -287,7 +286,7 @@ def plants():
     return b
 
 
-LAID, ROCKS = [], []
+LAID, ROCKS, SHAPES = [], [], []
 
 
 def tracks():
@@ -329,6 +328,9 @@ def main():
     save(solids.clear(plants(), ("Foliage", "Plant")), "brook_plants")
     save(tracks(), "brook_tracks")
     print("BOULDERS", ", ".join("new[] { %.2ff, %.2ff, %.2ff }" % (x, z, r * .85) for x, z, r, _ in ROCKS if r > .19))
+    if len(sys.argv) > sys.argv.index("--") + 2:
+        import build_flow
+        build_flow.bake(sys.modules[__name__], sys.argv[sys.argv.index("--") + 2])
     print("LUCENT_BROOK_OK")
 
 

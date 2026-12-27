@@ -9,6 +9,7 @@ namespace Lucent
     public class YardBrook : MonoBehaviour
     {
         private static readonly int BrookId = Shader.PropertyToID("_LucentBrook");
+        private const float SurfaceFaster = 1.25f; // mặt nước chảy nhanh hơn trung bình cả dòng chừng một phần tư
         private const float DuskFrom = 0.60f, DuskTo = 0.72f; // mây kéo tới lúc xế chiều, mưa đổ khi trời tối
         private const float StormSeconds = 58f;               // mưa hết đêm, gần sáng mới ngớt
 
@@ -19,11 +20,13 @@ namespace Lucent
         public AudioSource sound;
 
         private static readonly int StepsId = Shader.PropertyToID("_LucentSteps");
+        private static readonly int FlowId = Shader.PropertyToID("_LucentFlow");
         private const float Stride = 0.62f;
         private readonly Vector4[] steps = new Vector4[4];
         private Vector3 lastStep;
         private int nextStep;
 
+        private float length, clock;
         private float depth, travel, waited, looked, lookedBank;
 
         private StoryState State { get { return game.story.State; } }
@@ -32,6 +35,7 @@ namespace Lucent
         public void Restore()
         {
             depth = Brook.DepthFor(game.Weather.BrookFlow);
+            length = Brook.WayAt(Brook.From);
             waited = looked = lookedBank = 0f;
             Show();
         }
@@ -55,6 +59,7 @@ namespace Lucent
 
         private void Apply()
         {
+            Shader.SetGlobalVector(FlowId, new Vector4(Brook.SpeedFor(game.Weather.BrookFlow) * SurfaceFaster, clock, length, 0f));
             Shader.SetGlobalVector(BrookId, new Vector4(State.brook ? 1f : 0f, depth, game.Weather.BrookMurk, travel));
         }
 
@@ -78,8 +83,8 @@ namespace Lucent
 
             float flow = game.Weather.BrookFlow;
             depth = Mathf.Lerp(depth, Brook.DepthFor(flow), 1f - Mathf.Exp(-dt / 1.5f));
-            // Mặt nước giữa dòng chảy nhanh hơn trung bình chừng một phần tư.
-            travel += Brook.SpeedFor(flow) * 1.25f * dt;
+            travel += Brook.SpeedFor(flow) * SurfaceFaster * dt;
+            clock = Mathf.Repeat(clock + dt, 1150f); // bội số của chu kỳ hoa văn trong shader
             water.localPosition = new Vector3(0f, depth, 0f);
             Apply();
             Wade(eye, dt);

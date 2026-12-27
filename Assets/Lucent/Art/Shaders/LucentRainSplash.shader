@@ -63,7 +63,10 @@ Shader "Lucent/RainSplash"
             {
                 if (_Frame < 0.5)
                 {
-                    float z = WayToZ(q.x - _LucentBrook.w), s = q.y;
+                    // uv.x của mặt nước cộng thêm phần lệch của hàng ngang, nên phải dò ngược vài bước.
+                    float way = q.x - _LucentBrook.w, s = q.y, z = WayToZ(way);
+                    for (int n = 0; n < 3; n++)
+                        z = lerp(z, WayToZ(way - s * (0.170 * cos(z * 0.50 + 1.1) + 0.117 * cos(z * 1.17) + 0.12 * max(z - 9.0, 0.0) - 0.21 * max(-z, 0.0))), 0.7);
                     float up = max(z - 9.0, 0.0), down = max(-z, 0.0);
                     float center = 4.12 + 0.34 * sin(z * 0.50 + 1.1) + 0.10 * sin(z * 1.17) + 0.060 * up * up + 0.105 * down * down;
                     float k = 0.170 * cos(z * 0.50 + 1.1) + 0.117 * cos(z * 1.17) + 0.12 * up - 0.21 * down;

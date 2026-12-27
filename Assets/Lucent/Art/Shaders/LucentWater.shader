@@ -8,6 +8,8 @@ Shader "Lucent/Water"
         _FlowSpeed ("Toc do chay (m/s)", Float) = 0.45
         _Wave ("Do gon", Range(0, 2)) = 1
         [Toggle] _Brook ("La suoi trong san", Float) = 0
+        _FlowTex ("Dong chay quanh da", 2D) = "gray" {}
+        _WakeTex ("Nuoc quan sau da", 2D) = "black" {}
     }
 
     SubShader
@@ -38,8 +40,32 @@ Shader "Lucent/Water"
             CBUFFER_END
             #include "LucentBrook.hlsl"
 
-            // Quãng nước đã trôi. Suối trong sân lúc nhanh lúc chậm nên phải cộng dồn từ ngoài.
-            float Travel() { return _Brook > 0.5 ? _LucentBrook.w : _Time.y * _FlowSpeed; }
+            TEXTURE2D(_FlowTex);
+            SAMPLER(sampler_FlowTex);
+            TEXTURE2D(_WakeTex);
+            float4 _LucentFlow; // x: tốc độ trung bình của mặt nước (m/s), y: đồng hồ, z: suối dài bao nhiêu mét
+
+            // Quãng nước đã trôi. Suối trong sân chảy theo ảnh dòng chảy nên không trôi đều một lèo.
+            float Travel() { return _Brook > 0.5 ? 0.0 : _Time.y * _FlowSpeed; }
+
+            // Ảnh dòng chảy có hai nửa: dưới là lúc khô ráo, trên là lúc nước lớn. Xem build_flow.py.
+            float2 FlowPlace(float2 uv, float upper)
+            {
+                float across = clamp((uv.y / 1.45 + 1.0) * 0.5, 0.004, 0.996);
+                return float2(uv.x / _LucentFlow.z, (across + upper) * 0.5);
+            }
+
+            float4 FlowAt(float2 uv)
+            {
+                return lerp(SAMPLE_TEXTURE2D_LOD(_FlowTex, sampler_FlowTex, FlowPlace(uv, 0.0), 0),
+                            SAMPLE_TEXTURE2D_LOD(_FlowTex, sampler_FlowTex, FlowPlace(uv, 1.0), 0), saturate((_LucentBrook.y - 0.085) / 0.05));
+            }
+
+            float2 WakeAt(float2 uv)
+            {
+                return lerp(SAMPLE_TEXTURE2D_LOD(_WakeTex, sampler_FlowTex, FlowPlace(uv, 0.0), 0).rg,
+                            SAMPLE_TEXTURE2D_LOD(_WakeTex, sampler_FlowTex, FlowPlace(uv, 1.0), 0).rg, saturate((_LucentBrook.y - 0.085) / 0.05));
+            }
 
             struct Varyings
             {
@@ -47,6 +73,7 @@ Shader "Lucent/Water"
                 float3 positionWS : TEXCOORD0;
                 float4 uvData : TEXCOORD1;
                 float bank : TEXCOORD3;
+                float bend : TEXCOORD4; // tim suối lệch bao nhiêu so với trục z
                 float fogFactor : TEXCOORD2;
             };
 
@@ -170,12 +197,65 @@ Shader "Lucent/Water"
                 return d * _Wave;
             }
 
+            // Mặt nước suối trong sân: gợn trôi theo đúng dòng chảy, tách ra hai bên từng hòn đá.
+            // Trả về độ dốc (dọc dòng, ngang dòng). crisp: riêng phần sóng quanh đá, để tô sáng tối cho rõ.
+            float2 Streamed(float2 uv, float away, out float2 crisp, out float swirl, out float fleck, out float rim)
+            {
+                const float cycle = 1.15, e = 0.017;
+                float4 f = FlowAt(uv);
+                float2 vel = (f.rg - 0.5) * 5.0 * _LucentFlow.x; // m/s
+                float2 wake = WakeAt(uv);
+                float fast = length(vel);
+                swirl = wake.x;
+
+                // Hai lượt hoa văn nối nhau: lượt này trôi hết quãng thì mờ đi, lượt kia thay vào.
+                float t = _LucentFlow.y / cycle + Noise(uv * 1.7) * 1.3, a = frac(t), b = frac(t + 0.5), w = abs(1.0 - 2.0 * a);
+                float2 jump = float2(floor(t) * 0.37, floor(t) * 0.11), jump2 = float2(floor(t + 0.5) * 0.41 + 5.0, floor(t + 0.5) * 0.17);
+                float2 d = Ripples(uv - vel * (a - 0.5) * cycle + jump, away) * (1.0 - w) + Ripples(uv - vel * (b - 0.5) * cycle + jump2, away) * w;
+                d *= rsqrt(w * w + (1.0 - w) * (1.0 - w)) * (0.30 + 1.9 * fast);
+                float2 plain = d;
+
+                // Mặt nước dâng ở mặt trước đá, hạ xuống ở hai bên, và hai vệt sóng xiên phía sau: độ cao tính theo Bernoulli.
+                float4 fx0 = FlowAt(uv - float2(e, 0)), fx1 = FlowAt(uv + float2(e, 0)), fy0 = FlowAt(uv - float2(0, e)), fy1 = FlowAt(uv + float2(0, e));
+                float head = 5.0 * _LucentFlow.x * _LucentFlow.x / 19.62;
+                float near = saturate(1.6 - away / 7.0);
+                d += float2(fx1.b - fx0.b, fy1.b - fy0.b) * head / (2.0 * e) * lerp(3.6, 1.9, saturate((_LucentFlow.x - 0.22) / 0.10)) * near; // nước chậm thì gờ chỉ cao hai ba milimét, vẽ rõ hơn thật một chút
+
+                // Sóng đứng ngay trước đá: chỉ có khi nước chảy nhanh hơn 0,23 m/s, là tốc độ chậm nhất của sóng mặt nước.
+                float2 out2 = float2(fx1.a - fx0.a, fy1.a - fy0.a);
+                out2 /= max(length(out2), 0.02);
+                float gap = f.a * 0.30, meets = saturate(-dot(out2, vel) / max(fast, 0.02));
+                float u = max(_LucentFlow.x * 1.15, fast), u2 = u * u, root = u2 * u2 - 4.0 * 9.81 * 7.28e-5;
+                if (root > 0.0 && gap < 0.16)
+                {
+                    float k = min((u2 + sqrt(root)) / (2.0 * 7.28e-5), 900.0);
+                    d += out2 * cos(k * gap) * exp(-gap / 0.045) * meets * meets * 0.30 * smoothstep(0.19, 0.28, u) * near * smoothstep(1.6, 0.6, k * away * 0.0011);
+                }
+
+                // Nước quẩn sau đá: xoáy nhỏ, lăn tăn, không trôi thẳng.
+                float2 q = uv - vel * (a - 0.5) * cycle * 0.5;
+                float s = _LucentFlow.y;
+                d += (float2(Noise(q * 26.0 + s * float2(1.1, 0.7)), Noise(q * 26.0 + 40.0 - s * float2(0.8, 1.3))) - 0.5) * swirl * 0.42 * smoothstep(0.05, 0.30, _LucentFlow.x) * near;
+
+                // Bọt li ti chỉ có ở chỗ nước xiết và xoáy, bị cuốn theo dòng.
+                float2 p = uv - vel * (a - 0.5) * cycle, p2 = uv - vel * (b - 0.5) * cycle;
+                float grains = lerp(Foam(p * 70.0 + jump * 9.0, s * 0.25), Foam(p2 * 70.0 + jump2 * 9.0, s * 0.25), w);
+                float strands = lerp(Noise(p * float2(7.0, 24.0) + jump), Noise(p2 * float2(7.0, 24.0) + jump2), w);
+                fleck = grains * smoothstep(0.50, 0.75, strands + 0.25 * swirl) * swirl * smoothstep(0.20, 0.42, _LucentFlow.x * (0.75 + 0.5 * swirl)) * 0.75 * near;
+
+                // Mép nước bám vào đá: một đường sáng mảnh.
+                crisp = d - plain * 0.72;
+                rim = smoothstep(0.012, 0.002, gap) * (1.0 - wake.y) * 0.45 * saturate(1.5 - away / 3.5);
+                return d;
+            }
+
             Varyings Vert(float4 positionOS : POSITION, float2 uv : TEXCOORD0, half4 color : COLOR)
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.uvData = float4(uv, color.r, color.g);
+                o.bend = color.g * 5.0 - 2.5;
                 o.bank = color.b * 0.5 - 0.06; // lòng suối ở đây cao hơn đáy giữa dòng bao nhiêu mét
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
@@ -188,24 +268,33 @@ Shader "Lucent/Water"
                 float away = length(toEye);
                 float3 v = toEye / max(away, 0.001);
 
-                float2 d = Ripples(uv, away);
+                float2 d = 0.0, streamed = 0.0;
+                float swirl = 0.0, fleck = 0.0, rim = 0.0;
+                if (_Brook > 0.5) d = Streamed(uv, away, streamed, swirl, fleck, rim);
+                else d = Ripples(uv, away);
                 half froth = 0.0;
-                if (_Brook > 0.5) d += StepWaves(i.positionWS.xz).yx * 0.30;
+                float2 world = 0.0; // độ dốc đã tính sẵn theo trục x, z
+                if (_Brook > 0.5) world = StepWaves(i.positionWS.xz) * 0.30;
                 bool pool = distance(i.positionWS.xz, _LucentPool.xy) < _LucentPool.z + 0.03;
                 float pixel = away * 0.0011 / max(v.y, 0.12), matte = 0.0, lit = 0.0;
                 if (_LucentRain.x > 0.02)
                 {
                     float open = 1.0 - Sheltered(i.positionWS);
                     // Trong thùng nước đứng yên; ở suối thì vòng sóng bị dòng nước cuốn theo.
-                    float2 rings = (pool ? RainOnWater(i.positionWS.xz, pixel).yx : RainOnWater(uv + float2(Travel(), 0.0), pixel)) * 0.40 * open;
+                    float2 rings = (pool ? RainOnWater(i.positionWS.xz, pixel).yx : RainOnWater(uv + float2(_Brook > 0.5 ? _LucentBrook.w : Travel(), 0.0), pixel)) * 0.40 * open;
                     d += rings;
                     // Sườn sóng ngửa ra xa hứng nhiều ánh trời, sườn quay về phía mắt thì thấy lòng nước tối.
-                    lit = clamp(dot(rings, v.zx) * -2.9, -0.45, 1.0);
+                    streamed += rings;
                     // Nhìn xa không còn thấy từng vòng, chỉ thấy mặt nước lăn tăn mờ đi, mất bóng phản chiếu.
                     matte = open * saturate(_LucentRain.x * 1.3) * smoothstep(0.0015, 0.010, pixel);
                 }
                 if (pool && _LucentImpact.z > 0.002) d += PoolWaves(i.positionWS.xz, froth).yx;
-                float3 n = normalize(float3(-d.y, 1.0, -d.x));
+                // d.x là độ dốc dọc dòng, d.y là ngang dòng; suối uốn thì phải xoay theo suối.
+                float2 turn = _Brook > 0.5 ? float2(1.0, i.bend) / sqrt(1.0 + i.bend * i.bend) : float2(1.0, 0.0);
+                float2 slope = world + float2(d.x * turn.y + d.y * turn.x, d.x * turn.x - d.y * turn.y);
+                float3 n = normalize(float3(-slope.x, 1.0, -slope.y));
+                float2 sharp = world + float2(streamed.x * turn.y + streamed.y * turn.x, streamed.x * turn.x - streamed.y * turn.y);
+                if (_Brook > 0.5 || pool || _LucentRain.x > 0.02) lit = clamp(dot(sharp, v.xz) * -2.9 + rim, -0.45, 1.0);
 
                 half fresnel = 0.03 + 0.97 * pow(1.0 - saturate(dot(n, v)), 5.0);
                 float3 r = reflect(-v, n);
@@ -223,6 +312,14 @@ Shader "Lucent/Water"
                 float3 halfway = sun.direction + v;
                 halfway /= max(length(halfway), 0.001);
                 half glint = pow(saturate(dot(n, halfway)), 420.0) * 1.3 * sun.shadowAttenuation;
+                if (_Brook > 0.5)
+                {
+                    // Nắng trên nước chảy vỡ thành hàng trăm đốm nhỏ, vì trên mỗi gợn lớn còn vô số gợn li ti.
+                    float2 g = (uv + float2(_LucentBrook.w, 0.0)) * 55.0;
+                    float2 fine = float2(Noise(g + _LucentFlow.y * 2.1), Noise(g * 1.1 + 30.0 - _LucentFlow.y * 1.7)) - 0.5;
+                    float3 m = normalize(n + float3(fine.x, 0.0, fine.y) * 0.16);
+                    glint = pow(saturate(dot(m, halfway)), 2600.0) * 1.5 * sun.shadowAttenuation;
+                }
 
                 half depth = i.uvData.w;
                 half murk = 0.0;
@@ -246,6 +343,7 @@ Shader "Lucent/Water"
                 float grain = _Brook > 0.5 ? 2.6 : 1.0;
                 half foam = i.uvData.z * (_Brook > 0.5 ? 0.45 + 0.30 * _LucentBrook.z : 1.0) * smoothstep(0.46, 0.70, Noise(float2(uv.x + Travel(), uv.y) * float2(14.0, 20.0) * grain) * 0.6 + Noise(float2(uv.x + Travel() * 0.7, uv.y) * float2(5.0, 9.0) * grain) * 0.5);
                 half3 foamLight = skyLight * 0.8 + sun.color * sun.shadowAttenuation * 0.6;
+                foam = max(foam, fleck);
                 color = lerp(color, foamLight, foam * 0.75);
                 alpha = saturate(max(alpha, foam * 0.8 * smoothstep(0.0, 0.10, depth)) + glint);
 

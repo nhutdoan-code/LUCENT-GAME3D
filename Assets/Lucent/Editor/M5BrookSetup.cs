@@ -73,6 +73,7 @@ namespace Lucent.EditorTools
                 Material water = Copy(surface.sharedMaterial, "M_BrookWater");
                 water.SetFloat("_Brook", 1f);
                 water.SetFloat("_Wave", 1.3f);
+                ok &= FlowMap(water, "T_BrookFlow", "_FlowTex") & FlowMap(water, "T_BrookWake", "_WakeTex");
                 surface.sharedMaterial = water;
 
                 AudioSource sound = M5ChapterOneSetup.Child(root, "TiengSuoiNho", new Vector3(4f, 0f, 0f), 0f).gameObject.AddComponent<AudioSource>();
@@ -105,6 +106,29 @@ namespace Lucent.EditorTools
             Transform t = M4HouseSetup.AddModel(root, name, file, shadow);
             ok &= t != null;
             return t;
+        }
+
+        // Ảnh dòng chảy là số liệu chứ không phải màu: không nén, không đổi cỡ, không chỉnh gamma.
+        private static bool FlowMap(Material material, string name, string slot)
+        {
+            string path = "Assets/Lucent/Art/Textures/" + name + ".png";
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) { Debug.LogError("Lucent: thiếu ảnh " + path); return false; }
+            if (importer.sRGBTexture || importer.npotScale != TextureImporterNPOTScale.None || importer.mipmapEnabled)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = false;
+                importer.alphaSource = TextureImporterAlphaSource.FromInput;
+                importer.alphaIsTransparency = false;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.mipmapEnabled = false;
+                importer.maxTextureSize = 4096;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+            }
+            material.SetTexture(slot, AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+            return true;
         }
 
         private static Material Copy(Material source, string name)
