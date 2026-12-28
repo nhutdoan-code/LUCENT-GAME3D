@@ -12,7 +12,7 @@ namespace Lucent
     public class Hands : MonoBehaviour
     {
         // Số đo in ra từ build_hands.py: gốc ở cổ tay, z dọc ngón, y phía mu, x phía ngón cái.
-        private static readonly Vector3 BarAt = new Vector3(0f, -0.0280f, 0.0904f);
+        private static readonly Vector3 BarAt = new Vector3(0f, -0.0248f, 0.0942f);
         private static readonly Vector3 BarWay = new Vector3(0.9806f, 0f, 0.1961f);
         private static readonly Vector3 PalmRest = new Vector3(0f, -0.0312f, 0.0770f);
         private static readonly Vector3 TouchTip = new Vector3(0.0296f, -0.0474f, 0.1472f);
@@ -25,6 +25,16 @@ namespace Lucent
         private const float Comfort = 0.485f; // vai tới cổ tay khi khuỷu gập chừng 65 độ: tầm với thoải mái
 
         private static readonly int CloseId = Shader.PropertyToID("_Close");
+        private static readonly int ForceId = Shader.PropertyToID("_Force");
+        private static readonly int HasRodId = Shader.PropertyToID("_HasRod");
+        private static readonly int[] RodIds = Rods();
+
+        private static int[] Rods()
+        {
+            int[] ids = new int[32];
+            for (int i = 0; i < ids.Length; i++) ids[i] = Shader.PropertyToID("_Rod" + i);
+            return ids;
+        }
         private static readonly int TurnId = Shader.PropertyToID("_WristTurn");
         private static readonly int JointId = Shader.PropertyToID("_Joint");
         private static readonly int ShoulderId = Shader.PropertyToID("_Shoulder");
@@ -37,7 +47,7 @@ namespace Lucent
         {
             public Transform rig, hand, touch, sleeve;
             [NonSerialized] public bool right;
-            [NonSerialized] public float near, close, swivel, squeeze, pull, give;
+            [NonSerialized] public float near, close, swivel, squeeze, pull, give, force, tuck;
             [NonSerialized] public Quaternion turn = Quaternion.identity; // hướng bàn tay tại chỗ làm việc
             [NonSerialized] public Quaternion aim = Quaternion.identity; // dáng đang nhắm tới; tay chuyển êm về đó
             [NonSerialized] public float aimSwivel;
@@ -60,7 +70,7 @@ namespace Lucent
 
             public void Hide()
             {
-                near = close = 0f;
+                near = close = force = 0f;
                 fresh = true;
                 Show(false, false);
             }
@@ -90,6 +100,8 @@ namespace Lucent
         // Đặt món đồ xuống hoặc nhặt lên: 0 là trên tay, 1 là ở chỗ đặt.
         private Vector3 layAt;
         private Quaternion layTurn = Quaternion.identity;
+        private const float FingerDrop = 0.043f; // lòng bàn tay úp cách mặt đất chừng này thì đầu ngón vừa chạm đất
+        private float layHigh = FingerDrop;
         private float lay;
         private int laying; // 1 đang đặt xuống, -1 đang đưa lên, 2 đang với tới để nhặt
 
@@ -129,7 +141,7 @@ namespace Lucent
         }
 
         /// <summary>Tay đã nắm chắc quai chưa.</summary>
-        public bool HasCan { get { return job == Job.Can && right.close >= 1f; } }
+        public bool HasCan { get { return job == Job.Can && right.close >= 1f && right.force > 0.5f; /* siết chặt rồi mới nhấc */ } }
 
         private bool HoldsItem { get { return game.home != null && game.home.HeldItem != null; } }
 
@@ -147,28 +159,32 @@ namespace Lucent
             return true;
         }
 
-        /// <summary>Đặt món đồ đang cầm xuống một chỗ rồi mới gọi done.</summary>
-        public void Lay(Vector3 at, Quaternion turn, Action done)
+        /// <summary>Đặt món đồ đang cầm xuống một chỗ rồi mới gọi done. Không với tới thì giữ nguyên trên tay và gọi missed.</summary>
+        public void Lay(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null)
         {
             if (IsLaying) return;
             layAt = at;
             layTurn = turn;
+            layHigh = Mathf.Max(tall + 0.003f, FingerDrop);
             laying = 1;
             lay = 0f;
             wait = 0f;
             then = done;
+            orElse = missed;
         }
 
-        /// <summary>Với tay tới món đồ, gọi done lúc cầm được, rồi đưa lên.</summary>
-        public void Fetch(Vector3 at, Quaternion turn, Action done)
+        /// <summary>Với tay tới món đồ, chỉ gọi done khi các ngón đã khép quanh nó, rồi đưa lên. Không với tới thì gọi missed.</summary>
+        public void Fetch(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null)
         {
             if (IsLaying) return;
             layAt = at;
             layTurn = turn;
+            layHigh = Mathf.Max(tall + 0.003f, FingerDrop);
             laying = 2;
             lay = 1f;
             wait = 0f;
             then = done;
+            orElse = missed;
         }
 
         // ---------------------------------------------------------------- Mỗi khung hình
@@ -188,8 +204,8 @@ namespace Lucent
                 if (job == Job.None || right.near <= 0f) { job = next; right.fresh = true; right.close = 0f; }
                 else if (job != Job.Away) job = Job.Away;
             }
-            // Đang nhặt hay đặt mà tay phải chuyển sang cầm bình thì việc kia coi như xong.
-            if (IsLaying && next == Job.Can) { laying = 0; lay = 0f; Finish(); }
+            // Đang nhặt hay đặt mà tay phải chuyển sang cầm bình thì bỏ việc kia, món đồ ở đâu vẫn ở đó.
+            if (IsLaying && next == Job.Can) { laying = 0; lay = 0f; Miss(); }
             TurnBody(eye, dt);
             left.Show(false, false);
             if (reading) { right.Hide(); job = Job.None; return; }
@@ -295,7 +311,7 @@ namespace Lucent
             {
                 Vector3 back = game.player.BaseEye - ahead;
                 back.y = 0f;
-                Lean(ahead + Vector3.up * 0.07f + back.normalized * 0.05f, can.IsInBarrel ? 0.05f : can.IsAtWaterLevel ? 0.08f : 0.40f, can.IsAtWaterLevel ? 0.70f : can.IsInBarrel ? 0.50f : 0.44f, can.IsInBarrel ? RainSpots.BarrelRim + 0.25f : 0.42f);
+                Lean(ahead + Vector3.up * 0.07f + back.normalized * (can.IsInBarrel ? -0.14f : 0.05f), can.IsInBarrel ? 0.02f : can.IsAtWaterLevel ? 0.08f : 0.40f, can.IsAtWaterLevel ? 0.70f : can.IsInBarrel ? 0.74f : 0.44f, can.IsInBarrel ? RainSpots.BarrelRim + 0.38f : 0.42f);
             }
             if (can.IsBusy) game.player.Look.Glance(Vector3.Lerp(bar, can.WorkPoint + Vector3.up * 0.15f, can.IsPouring ? 0.45f : 0f), 15f);
             Vector3 at = Point(right, eye.position, bar);
@@ -305,14 +321,21 @@ namespace Lucent
             else right.give = Mathf.Clamp(right.give * Mathf.Exp(-0.5f * dt) + Mathf.Clamp(off * 7f, -110f, 110f) * dt, -24f, 24f);
             right.hold = new ArmSolver.Hold { localPoint = BarAt, localAxis = Quaternion.AngleAxis(right.give, Vector3.up) * BarWay, point = at, axis = Way(right, way).normalized };
             bool reach = (at - Shoulder(eye.position - game.player.BaseEye, at)).magnitude < ArmSolver.Upper + ArmSolver.Fore + (right.close >= 1f ? 0.16f : 0.10f);
-            Grab(right, can.NeedsHand && reach, dt);
+            Grab(right, can.NeedsHand && (reach || right.close >= 1f), dt); // đã nắm thì không buông giữa chừng, dù với hơi quá tầm
             if (right.near <= 0f && !can.NeedsHand) return false;
             // Bình đầy nặng gần 3 kg: nắm chặt, bắp tay căng. Lúc trượt tay dọc quai thì nới các ngón ra một chút.
             float load = can.Load * (right.close >= 1f ? 1f : 0f);
             right.squeeze = Mathf.MoveTowards(right.squeeze, 0.25f + 0.75f * load, dt * 3f);
             right.pull = Mathf.MoveTowards(right.pull, load, dt * 3f);
             Pose(eye, right, new Vector3(0f, 0.045f, -0.020f) * (1f - right.close), dt, 1f);
+            // Đã nắm thì bình nằm trong tay: tay với tới đâu, bình ở đó.
+            if (right.near >= 1f && right.close >= 1f && right.pose.gap > 0.0002f)
+            {
+                can.Follow(right.rig.TransformPoint(right.hand.localPosition + right.hand.localRotation * BarAt) - bar);
+                can.Pipe(right.rig, right.hand, right.skin, RodIds);
+            }
             right.skin.SetFloat(CloseId, right.close * (1f - 0.16f * can.Slipping));
+            Squeeze(right, right.close >= 1f ? Mathf.Max(0.62f, 0.45f + 0.55f * load) * (1f - can.Slipping) : 0f, dt);
             right.Show(true, false);
             return true;
         }
@@ -334,6 +357,13 @@ namespace Lucent
             }
         }
 
+        // Lực siết lên nhanh, buông ra chậm hơn một chút, như gân thật.
+        private static void Squeeze(Arm arm, float wanted, float dt)
+        {
+            arm.force += (wanted - arm.force) * (1f - Mathf.Exp(-dt * (wanted > arm.force ? 11f : 7f)));
+            arm.skin.SetFloat(ForceId, arm.force);
+        }
+
         // Buông tay rồi hạ về bên hông.
         private bool Retreat(Transform eye, float dt)
         {
@@ -343,6 +373,7 @@ namespace Lucent
             if (right.near <= 0f) { job = Job.None; right.Hide(); return false; }
             Pose(eye, right, new Vector3(0f, 0.045f, -0.020f) * (1f - right.close), dt, 1f);
             right.skin.SetFloat(CloseId, right.close);
+            Squeeze(right, 0f, dt);
             bool touching = right.touch.gameObject.activeSelf;
             right.Show(true, touching);
             return true;
@@ -369,9 +400,18 @@ namespace Lucent
             right.squeeze = right.pull = 0f;
             if (touchTime > TouchReach + 0.10f) Finish();
             if (touchTime > TouchReach + TouchHold) touchTime = -1f;
-            Pose(eye, right, Vector3.zero, dt, 1f);
+            Pose(eye, right, Vector3.zero, dt, 1f, true);
             right.Show(true, true);
             return true;
+        }
+
+        private Action orElse;
+
+        private void Miss()
+        {
+            Action now = orElse;
+            then = orElse = null;
+            if (now != null) now();
         }
 
         private void Finish()
@@ -387,16 +427,18 @@ namespace Lucent
         private bool HoldItem(Transform eye, float dt)
         {
             HomeSigns home = game.home;
-            // Món đồ ở xa thì bước lại gần. Quá ba giây vẫn chưa với tới thì cứ làm xong việc, không để người chơi bị kẹt.
+            // Món đồ ở xa thì bước lại gần. Quá ba giây vẫn chưa với tới thì thôi, món đồ nằm yên chỗ cũ chứ không tự bay vào tay.
             if (laying > 0)
             {
                 wait += dt;
                 game.player.StepCloser(layAt, 0.58f);
             }
             bool late = wait > 3f;
-            if (laying == 1 && (right.pose.gap < 0.004f || late)) lay = Mathf.MoveTowards(lay, 1f, dt / CarryItemSeconds);
+            if (late && laying == 2) { laying = 0; lay = 0f; job = Job.Away; Miss(); return Retreat(eye, dt); }
+            if (late && laying == 1 && lay < 1f) { laying = -1; Miss(); }
+            if (laying == 1 && right.pose.gap < 0.004f) lay = Mathf.MoveTowards(lay, 1f, dt / CarryItemSeconds);
             if (laying == -1) { lay = Mathf.MoveTowards(lay, 0f, dt / CarryItemSeconds); if (lay <= 0f) laying = 0; }
-            if (laying == 2 && (late || right.near >= 1f && right.close >= 1f)) { Finish(); laying = -1; }
+            if (laying == 2 && right.near >= 1f && right.close >= 1f && right.pose.gap < 0.006f) { Finish(); laying = -1; }
             if (laying == 1 && lay >= 1f)
             {
                 right.close = 0.5f;
@@ -413,7 +455,8 @@ namespace Lucent
             float t = Mathf.SmoothStep(0f, 1f, lay);
             Vector3 shown = follow * new Vector3(-0.15f, -0.165f, 0.42f), palm = follow * new Vector3(0.10f, 0.88f, -0.46f);
             // Ở chỗ đặt, bàn tay úp xuống, món đồ nằm giữa các ngón.
-            Vector3 ground = Point(right, eye.position, layAt + Vector3.up * 0.028f), over = new Vector3(0.35f, -0.94f, 0f);
+            Vector3 over = new Vector3(0.35f, -0.94f, 0f).normalized;
+            Vector3 ground = Point(right, eye.position, layAt) - over * layHigh;
             Vector3 at = Vector3.Lerp(shown, ground, t), up = Vector3.Slerp(palm.normalized, over, Mathf.SmoothStep(0f, 1f, lay * 1.25f)).normalized;
             at += Vector3.up * (0.10f * 4f * t * (1f - t));
             if (lay > 0f) Lean(Vector3.Lerp(eye.position + Out(right, shown), layAt + Vector3.up * 0.10f, Mathf.Clamp01(lay * 1.6f)), 0.28f);
@@ -424,7 +467,7 @@ namespace Lucent
             if (right.near >= 1f || laying != 2) right.close = Mathf.MoveTowards(right.close, 1f, dt / CloseSeconds);
             right.squeeze = Mathf.MoveTowards(right.squeeze, 0.15f, dt);
             right.pull = Mathf.MoveTowards(right.pull, 0.10f, dt);
-            Pose(eye, right, Vector3.zero, dt, size);
+            Pose(eye, right, laying == 2 ? new Vector3(0f, 0.100f, 0f) * (1f - right.close) : Vector3.zero, dt, size, true); // tay còn mở thì ở trên cao, vừa khép vừa hạ xuống
             right.skin.SetFloat(CloseId, Mathf.Lerp(home.Curl, 0.42f, t) * right.close);
             right.Show(true, false);
 
@@ -434,8 +477,10 @@ namespace Lucent
                 Vector3 centre = right.pose.wrist + hand * PalmRest;
                 Vector3 worldUp = Out(right, hand * Vector3.down), ahead = Out(right, hand * new Vector3(0.45f, 0f, 0.89f));
                 Quaternion turn = Quaternion.LookRotation(ahead, worldUp);
-                turn = Quaternion.Slerp(turn, layTurn, Mathf.SmoothStep(0f, 1f, lay * 2.5f - 1.5f));
-                home.PlaceHeld(eye.position + Out(right, centre) * size, turn, size);
+                // Lúc úp tay, món đồ đứng dưới đầu các ngón đúng chỗ nó nằm; ngửa tay lên thì nó lăn dần vào lòng bàn tay.
+                float pinch = Mathf.SmoothStep(0f, 1f, lay * 2.5f - 1.5f);
+                turn = Quaternion.Slerp(turn, layTurn, pinch);
+                home.PlaceHeld(eye.position + Out(right, centre + hand * Vector3.down * (layHigh * pinch)) * size, turn, size);
             }
             return true;
         }
@@ -443,7 +488,7 @@ namespace Lucent
         // ---------------------------------------------------------------- Đặt tay và ống tay áo
         private static readonly Quaternion HangTurn = Quaternion.LookRotation(new Vector3(0f, -1f, 0.12f), Vector3.left);
 
-        private void Pose(Transform eye, Arm arm, Vector3 back, float dt, float size)
+        private void Pose(Transform eye, Arm arm, Vector3 back, float dt, float size, bool item = false)
         {
             Vector3 lean = eye.position - game.player.BaseEye;
             Vector3 shoulder = Shoulder(lean, arm.hold.point);
@@ -468,14 +513,66 @@ namespace Lucent
             float t = Mathf.SmoothStep(0f, 1f, arm.near);
             if (t < 1f)
             {
-                Vector3 hang = shoulder + new Vector3(-0.06f, -0.52f, 0.06f);
-                Vector3 path = Vector3.Lerp(hang, wrist, t);
-                path.z += 0.10f * 4f * t * (1f - t); // tay đưa vòng ra trước, không quét qua người
+                float floor = WalkMap.HeightAt(game.player.BaseEye.x, game.player.BaseEye.z) - eye.position.y + 0.14f; // khuỵu xuống thì tay buông không chìm vào đất
+                Vector3 hang = shoulder + new Vector3(-0.06f, -0.52f, 0.06f), path;
+                if (item)
+                {
+                    hang.y = Mathf.Max(hang.y, floor);
+                    path = Vector3.Lerp(hang, wrist, t);
+                    path.z += 0.10f * 4f * t * (1f - t); // tay đưa vòng ra trước, không quét qua người
+                }
+                else
+                {
+                    // Tới lấy bình: tay co lên cao rồi hạ xuống quai theo hướng lòng bàn tay, không quét ngang thân bình.
+                    hang = shoulder + new Vector3(-0.06f, -0.34f, 0.10f);
+                    hang.y = Mathf.Max(hang.y, floor);
+                    Vector3 over = wrist + hand * new Vector3(0f, 0.16f, -0.05f) + Vector3.up * 0.10f;
+                    path = Vector3.Lerp(Vector3.Lerp(hang, over, t), Vector3.Lerp(over, wrist, t), t);
+                }
                 wrist = path;
                 hand = Quaternion.Slerp(HangTurn, hand, Mathf.Clamp01(t * 1.3f));
             }
-            arm.pose = ArmSolver.Build(shoulder, wrist, hand, arm.swivel * t);
+            // Thò tay vào thùng thì khép khuỷu lại, cánh tay không cọ vào thành thùng.
+            float wanted = 0f;
+            if (!item && game.can != null && game.can.IsInBarrel)
+            {
+                float best = float.MaxValue;
+                for (float k = -90f; k <= 90f; k += 6f)
+                {
+                    float b = Crowding(ArmSolver.Build(shoulder, wrist, hand, arm.swivel * t + k), eye.position) + Mathf.Abs(k) * 0.0004f;
+                    if (b < best) { best = b; wanted = k; }
+                }
+            }
+            arm.tuck += (wanted - arm.tuck) * (1f - Mathf.Exp(-14f * dt));
+            arm.pose = ArmSolver.Build(shoulder, wrist, hand, arm.swivel * t + arm.tuck);
+            if (t < 1f && !arm.touch.gameObject.activeSelf)
+            {
+                // Giữa đường thì bàn tay xuôi theo cẳng tay, gần tới nơi mới xoay vào thế nắm. Cổ tay không bẻ quá biên độ.
+                Quaternion straight = Quaternion.FromToRotation(hand * Vector3.forward, arm.pose.fore) * hand;
+                hand = Quaternion.Slerp(straight, hand, Mathf.SmoothStep(0f, 1f, (t - 0.55f) / 0.45f));
+                arm.pose = ArmSolver.Build(shoulder, wrist, hand, arm.swivel * t + arm.tuck);
+            }
             Apply(arm, eye.position, size);
+            // Quai bình cứng, thịt mềm: chỗ nào chạm quai thì ép theo mặt quai.
+            bool rod = game.can != null && !item;
+            if (rod) game.can.Pipe(arm.rig, arm.hand, arm.skin, RodIds);
+            arm.skin.SetFloat(HasRodId, rod ? 1f : 0f);
+        }
+
+        // Cánh tay lấn vào thành thùng bao nhiêu mét, cộng dồn ở vài điểm từ giữa bắp tay tới cổ tay.
+        private float Crowding(ArmPose p, Vector3 eye)
+        {
+            Vector3 elbow = p.shoulder + p.upper * Vector3.forward * ArmSolver.Upper;
+            float sum = 0f;
+            for (int i = 0; i < 9; i++)
+            {
+                float t = i / 8f * 1.6f - 0.6f;
+                Vector3 at = eye + Out(right, t < 0f ? Vector3.Lerp(elbow, p.shoulder, -t) : Vector3.Lerp(elbow, p.wrist, t));
+                if (at.y > RainSpots.BarrelRim + 0.05f) continue;
+                float r = new Vector2(at.x - RainSpots.BarrelX, at.z - RainSpots.BarrelZ).magnitude;
+                sum += Mathf.Max(0f, r - 0.215f);
+            }
+            return sum;
         }
 
         private void Apply(Arm arm, Vector3 eye, float size)

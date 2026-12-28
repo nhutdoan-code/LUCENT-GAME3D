@@ -215,6 +215,11 @@ namespace Lucent
         /// <summary>Các ngón tay khép lại chừng nào thì vừa ôm món đang cầm.</summary>
         public float Curl { get { return State.held > 0 ? Curls[Mathf.Min(State.held, Curls.Length) - 1] : 0.25f; } }
 
+        // Món đồ cao bao nhiêu mét, đo trên mesh keep_*: lòng bàn tay phải ở trên đỉnh nó.
+        private static readonly float[] Talls = { 0.008f, 0.021f, 0.032f, 0.044f, 0.030f, 0.004f, 0.016f, 0.026f, 0.008f, 0.018f, 0.018f, 0.072f, 0.014f, 0.004f, 0.026f, 0.056f };
+
+        private static float Tall(int thing) { return thing > 0 ? Talls[Mathf.Min(thing, Talls.Length) - 1] : 0.03f; }
+
         /// <summary>Hands đặt món đồ vào đúng lòng bàn tay.</summary>
         public void PlaceHeld(Vector3 at, Quaternion turn, float size)
         {
@@ -262,13 +267,36 @@ namespace Lucent
         private void Lay(Vector3 at, Quaternion turn, Step step)
         {
             if (game.hands == null || HeldItem == null) Change(step);
-            else game.hands.Lay(at, turn, delegate { Change(step); });
+            else game.hands.Lay(at, turn, Tall(State.held), delegate { Change(step); }, TooFar);
         }
 
-        private void Fetch(Vector3 at, Quaternion turn, Step step)
+        private void Fetch(Vector3 at, Quaternion turn, int thing, Step step)
         {
-            if (game.hands == null || State.held > 0 || game.can != null && game.can.NeedsHand) Change(step);
-            else game.hands.Fetch(at, turn, delegate { Change(step); });
+            if (game.hands == null) Change(step);
+            else game.hands.Fetch(at, turn, Tall(thing), delegate { Change(step); }, TooFar);
+        }
+
+        private void TooFar() { game.Say("Chỗ này không với tới. Thử đứng gần hơn một chút."); }
+
+        // Tay bận thì không nhặt được gì thêm.
+        private bool HandFull()
+        {
+            if (game.can != null && game.can.NeedsHand) { game.Say("Tay đang xách bình tưới."); return true; }
+            if (State.held > 0) { game.Say("Tay đang cầm " + NameOf(State.held) + ". Nhấn G để đặt xuống trước."); return true; }
+            return false;
+        }
+
+        // Hái ở cây hoặc nhặt dưới đất: tay phải với tới nơi rồi món đồ mới nằm trong tay.
+        private void Gather(Transform eye, int item)
+        {
+            Vector3 ground;
+            bool near = FindGround(eye, out ground);
+            Quaternion turn = Quaternion.Euler(0f, eye.eulerAngles.y + 40f, 0f);
+            Step take = delegate { State.held = item; };
+            if (targetOnGround) { if (near) Fetch(ground, turn, item, take); else TooFar(); return; }
+            if (game.hands == null) { Change(take); return; }
+            // Cây mọc ở chỗ không bước vào được thì nhặt ngay dưới chân mình.
+            game.hands.Fetch(targetAt, turn, Tall(item), delegate { Change(take); }, delegate { if (near) Fetch(ground, turn, item, take); else TooFar(); });
         }
 
         /// <summary>Phím G: đặt món đang cầm xuống đất. Nó nằm lại đó tới khi được nhặt lên.</summary>
@@ -278,7 +306,7 @@ namespace Lucent
             Vector3 at;
             if (!FindGround(eye, out at)) { game.Say("Chỗ này không đặt đồ xuống được. Thử bước sang bên một chút."); return; }
             float yaw = Mathf.Repeat(eye.eulerAngles.y + 40f, 360f);
-            Lay(at, Quaternion.Euler(0f, yaw, 0f), delegate
+            Lay(at + Vector3.up * 0.004f, Quaternion.Euler(0f, yaw, 0f), delegate
             {
                 if (State.held == 0) return;
                 State.laid.Add(new LaidThing { thing = State.held, x = at.x, z = at.z, yaw = yaw });
@@ -323,7 +351,7 @@ namespace Lucent
 
         private void Use(Transform eye)
         {
-            if (HomeRules.IsGift(State.held) && NearLedge(eye))
+            if (HomeRules.IsGift(State.held) && NearLedge(eye) && !(game.can != null && game.can.NeedsHand))
             {
                 Transform spot = onLedge[HomeRules.IndexOf(State.held)];
                 Lay(spot.position, spot.rotation, delegate { HomeRules.PutOnLedge(State); });
@@ -332,21 +360,22 @@ namespace Lucent
             if (NearStool(eye) && State.hasNotebook)
             {
                 Transform top = onStool[0].parent;
+                if (game.can != null && game.can.NeedsHand && (State.held > 0 || State.onStool > 0)) { game.Say("Tay đang xách bình tưới."); return; }
                 if (State.held == 0 && State.onStool > 0)
-                    Fetch(top.position, top.rotation, delegate { State.held = State.onStool; State.onStool = 0; State.stoolDue = false; });
+                    Fetch(top.position, top.rotation, State.onStool, delegate { State.held = State.onStool; State.onStool = 0; State.stoolDue = false; });
                 else if (State.held > 0 && State.onStool == 0 && !HomeRules.IsGift(State.held))
                     Lay(top.position, top.rotation, delegate { State.onStool = State.held; State.held = 0; });
                 return;
             }
             if (laidTarget >= 0)
             {
-                if (State.held > 0) { game.Say("Tay đang cầm " + NameOf(State.held) + ". Nhấn G để đặt xuống trước."); return; }
+                if (HandFull()) return;
                 LaidThing t = State.laid[laidTarget];
-                Fetch(LaidPlace(t), Quaternion.Euler(0f, t.yaw, 0f), delegate { if (State.laid.Remove(t)) State.held = t.thing; });
+                Fetch(LaidPlace(t) + Vector3.up * 0.004f, Quaternion.Euler(0f, t.yaw, 0f), t.thing, delegate { if (State.laid.Remove(t)) State.held = t.thing; });
                 return;
             }
             // Đang cầm thứ được trả lại thì phải bày nó lên đã, để không lỡ tay làm mất.
-            if (target > 0 && !HomeRules.IsGift(State.held)) Change(delegate { State.held = target; });
+            if (target > 0 && !HomeRules.IsGift(State.held) && !HandFull()) Gather(eye, target);
         }
 
         private int FindTarget(Transform eye)
@@ -367,6 +396,7 @@ namespace Lucent
             if (game.player.IsSeated || game.player.IsNearPlant || !State.gateOpen || !State.hasNotebook) return Point(0);
             bool lookingDown = eye.forward.y < -0.55f;
             int found = 0;
+            targetOnGround = true;
             float best = 14f;
             foreach (ChapterOne.SpeciesSpot spot in game.story.Places)
             {
@@ -379,11 +409,11 @@ namespace Lucent
                 if (tree)
                 {
                     // Quả và lá của cây lớn thì nhặt dưới gốc.
-                    if (lookingDown && best > 13f) { best = 13f; found = item; }
+                    if (lookingDown && best > 13f) { best = 13f; found = item; targetOnGround = true; }
                     continue;
                 }
                 float angle = Vector3.Angle(eye.forward, spot.position - e);
-                if (angle < best) { best = angle; found = item; }
+                if (angle < best) { best = angle; found = item; targetOnGround = false; targetAt = spot.position + Vector3.up * 0.05f; }
             }
             if (found == 0 && lookingDown && State.tracksSeen && Creek.StreamDistance(e.x, e.z) < Creek.HalfWidth(e.z) + 1.4f) found = Pebble;
             return Point(found);
@@ -397,6 +427,8 @@ namespace Lucent
         }
 
         private int lastPointed;
+        private Vector3 targetAt; // chỗ cây đang nhìn
+        private bool targetOnGround; // không có cây thấp để hái thì nhặt dưới đất trước mặt
 
         /// <summary>Lời nhắc phím, null nếu không có gì.</summary>
         public string Hint()

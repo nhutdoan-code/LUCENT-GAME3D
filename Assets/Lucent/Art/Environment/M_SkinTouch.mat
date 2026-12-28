@@ -35,9 +35,43 @@ Material:
     m_Ints: []
     m_Floats:
     - _Close: 0
+    - _Force: 0
+    - _HasRod: 0
     - _Morph: 0
     - _NormalStrength: 0.6
     - _Tiling: 38
     m_Colors:
+    - _Rod0: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod1: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod10: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod11: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod12: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod13: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod14: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod15: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod16: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod17: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod18: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod19: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod2: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod20: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod21: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod22: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod23: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod24: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod25: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod26: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod27: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod28: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod29: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod3: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod30: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod31: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod4: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod5: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod6: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod7: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod8: {r: 0, g: 0, b: 0, a: 0}
+    - _Rod9: {r: 0, g: 0, b: 0, a: 0}
     - _WristTurn: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []

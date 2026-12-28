@@ -140,6 +140,10 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Cách cầm bình: xách thì nắm đỉnh quai, tay buông thẳng; tưới thì tay trượt ra đoạn quai phía sau, vòi chỉ từ vai phải ra trước. Mọi việc với bình dùng tay phải, món đang cầm cất vào túi.
    - Bình chỉ rời chỗ khi tay đã nắm quai. Người tự bước lại gần, khom xuống rồi mới với tay; lúc bận tay thì không đi được, vẫn nhìn quanh được.
    - Bàn tay và ống tay áo dựng từ lưới gốc MakeHuman (CC0). Bắp tay, cơ cẳng tay phồng theo sức nặng của bình, tính trong LucentWool.shader. Đổi quai trong build_rain.py thì chạy lại build_hands.py và chép số in ra vào Hands.cs, WaterCan.cs.
+   - LUẬT CƠ BẢN (người dùng nhắc 2026-12-28): tay không xuyên vật, và vật không được nhúc nhích khi tay chưa nắm chặt nó. Đã nắm thì vật đi theo tay (WaterCan.Follow).
+     Không với tới thì vật nằm yên và báo một câu, không bao giờ tự bay vào tay. Việc mới phải đo cả hai điều này trên từng khung hình, không chỉ nhìn ảnh.
+   - Nắm phải có lực mà không làm tay to ra: bốn ngón cuộn khít quanh vật, ngón cái đè lên đầu ngón trỏ, đốt ngón và gân nổi theo sức nặng (tư thế hand_clench, _Force).
+     Thịt ép theo mặt quai thật ngay trong LucentSkin.shader (_Rod, chép từ handle()).
    - Phím G đặt món đang cầm xuống đất (StoryState.laid, tối đa 6 món), phím H mở bảng tất cả các phím (GameHud.Keys). Thêm phím mới thì ghi vào bảng đó.
    - Tay áo len dày kiểu Bắc Âu, hoa văn tự vẽ (hàm chart), ướt mưa thì sẫm lại. Cánh tay chưa đổ bóng vì chưa có thân người.
 7. Các bước sau, làm lần lượt: luống trồng 4 loại cây với 4 cách nhân giống;

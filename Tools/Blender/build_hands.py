@@ -151,8 +151,9 @@ def owned(W, names, finger, joint=None):
     return W[:, keys].sum(1) > .5
 
 
+PRESS = .0030  # luc siet: thit ngon tay lun vao chung nay, build xong thi ep phang theo mat quai
 BAR = .0107 / 1.07    # ban kinh quai binh, tinh theo co ban tay goc (ban tay trong game to hon 1,07 lan)
-BAR_AT = np.array([0, -.0262, .0845])  # mot diem tren tim quai, trong khung ban tay
+BAR_AT = np.array([0, -.0232, .0880])  # mot diem tren tim quai, trong khung ban tay
 BAR_WAY = np.array([1, 0, .20]) / math.hypot(1, .20)  # quai nam ngang long ban tay, chech theo goc cac ngon
 
 
@@ -175,62 +176,109 @@ def grip(V, F, W, names, bones):
     N = normals(base, F)
     from scipy.spatial import cKDTree
     tree = cKDTree(base[palm])
-    for n, spread in zip(FINGERS, (-5, 0, 5, 11)):
+    for n, spread in ((3, 0), (4, 5), (5, 11), (2, -5)):
         mine = owned(W, names, n)
         ends = owned(W, names, n, 2) | owned(W, names, n, 3)
         best = None
-        for a in range(8, 66, 6):
-            for b in range(50, 113, 4):
-                for c in (18, 30, 42, 54, 66):
+        root, middle = owned(W, names, n, 1), owned(W, names, n, 2)
+        tip = owned(W, names, n, 3)
+        for a in range(20, 88, 6):
+            for b in range(62, 113, 5):
+                for c in (30, 42, 54, 64, 74):
                     P, _ = pose(V, W, names, bones, {**bends, **flex(bones, n, (a, b, c), spread)})
-                    q = P[mine]
-                    away, around = to_bar(q)
-                    if away.min() < BAR - .0008:  # thit dau ngon lun nhe
+                    away, around = to_bar(P[mine])
+                    if away.min() < BAR - PRESS:  # thit ngon bi quai ep lun xuong
                         continue
                     d, i = tree.query(P[ends])
                     into = ((P[ends] - base[palm][i]) * N[palm][i]).sum(1)
-                    if len(into) and (into[d < .012] < .0005).any():
+                    if len(into) and (into[d < .012] < -.0012).any():
                         continue
-                    touch = np.exp(-((away - BAR) / .003) ** 2).sum()
-                    round_ = np.unique(np.floor((around[away < BAR + .004] + np.pi) * 3)).size
-                    score = touch + 6 * round_
+                    # Nam chat: ca ba dot cung ap vao quai, dau ngon quap lai ve phia long ban tay
+                    hug = [np.exp(-np.clip(to_bar(P[m])[0].min() - BAR + .0004, 0, None) / .0022) for m in (root, middle, tip)]
+                    round_ = np.unique(np.floor((around[away < BAR + .003] + np.pi) * 3)).size
+                    gap = np.linalg.norm(P[tip].mean(0) - base[palm], axis=1).min()
+                    score = 34 * hug[0] + 34 * hug[1] + 20 * hug[2] + 3 * round_ - 2200 * max(0, gap - .009) - .25 * abs(c - 58) - .12 * abs(a - (58, 62, 66, 66)[n - 2])
                     if best is None or score > best[0]:
-                        best = (score, (a, b, c))
+                        best = (score, (a, b, c), np.round(hug, 2), round_)
         print("ngon", n, best)
-        bends.update(flex(bones, n, best[1], spread))
-    # Ngon cai vong qua ben kia quai, ap len dot giua ngon tro va ngon giua: kieu nam chat
+        # Siet tay thi cac ngon khit vao nhau: dua ngon nay sat ngon ben canh, khong ho, khong lan vao nhau
+        if n != 3:
+            beside = owned(W, names, 4 if n == 5 else 3)
+            whole, _ = pose(V, W, names, bones, bends)
+            M = normals(whole, F)[beside]
+            by = cKDTree(whole[beside])
+            fit = None
+            for sp in range(-26, 31, 2):
+                for ro in range(-16, 17, 4):
+                    P, _ = pose(V, W, names, bones, {**bends, **flex(bones, n, best[1], sp, ro)})
+                    d, i = by.query(P[ends])
+                    inside = ((P[ends] - whole[beside][i]) * M[i]).sum(1)[d < .012]
+                    bar = max(0, BAR - PRESS - .0008 - to_bar(P[mine])[0].min())
+                    e = 1.0 * np.sort(d)[:len(d) // 4].mean() + 4 * max(0, -.0010 - (inside.min() if len(inside) else 0)) + 6 * bar + .00004 * (abs(sp - spread) + abs(ro))
+                    if fit is None or e < fit[0]:
+                        fit = (e, sp, ro)
+            print("  khit", n, fit)
+            bends.update(flex(bones, n, best[1], fit[1], fit[2]))
+        else:
+            bends.update(flex(bones, n, best[1], spread))
+    # Ngon cai vong qua ben kia quai, de len mat ngoai dau ngon tro va ngon giua nhu mot cai khoa
+    from scipy.optimize import differential_evolution
     base, _ = pose(V, W, names, bones, bends)
     N = normals(base, F)
-    thumb = owned(W, names, 1)
-    tip = owned(W, names, 1, 3)
-    outer = (owned(W, names, 1, 2) | tip)[thumb]
-    others = np.flatnonzero(~thumb & (V[:, 2] > .055))
+    keys = [i for i, k in enumerate(names) if k.startswith("finger1")]
+    thumb, last = owned(W, names, 1), W[:, names.index("finger1-3.L")] > .5
+    ends = last | (W[:, names.index("finger1-2.L")] > .5)
+    others = np.flatnonzero((W[:, keys].sum(1) < .05) & (V[:, 2] > .05))
     tree = cKDTree(base[others])
-    rng = np.random.default_rng(4)
-    best = None
-    lo, hi = np.array([-62, 0, -10, -50, -65]), np.array([5, 62, 45, 0, 0])
-    q, spread = None, None
-    for step in range(5000):
-        q = rng.uniform(lo, hi) if step < 3000 else np.clip(best[1] + rng.normal(0, 3.5, 5), lo, hi)
-        T = {"finger1-1.L": turn([0, 1, 0], q[0]) @ turn([0, 0, 1], q[1]) @ turn([1, 0, 0], q[2]), "finger1-2.L": turn([.35, .75, .15], q[3]), "finger1-3.L": turn([.35, .75, .15], q[4])}
-        P, _ = pose(V, W, names, bones, {**bends, **T})
-        m = P[thumb]
-        away, _ = to_bar(m)
-        d, i = tree.query(m)
-        inside = np.where((d < .015) & outer, ((m - base[others][i]) * N[others][i]).sum(1), 1)
-        deep = np.clip(BAR - .0006 - away, 0, None).max() + np.clip(.0002 - inside[inside < 1], 0, None).max(initial=0)
-        e = P[tip]
-        de, ie = tree.query(e)
-        on = np.exp(-(de / .004) ** 2).sum() + np.exp(-((to_bar(m)[0] - BAR) / .004) ** 2).sum() * .7
-        # Dau ngon cai phai sang toi mat ngoai cac ngon kia
-        goal = pose(V, W, names, bones, bends)[0][owned(W, names, 2, 2)].mean(0)
-        far = np.linalg.norm(e.mean(0) - goal)
-        score = on - 9000 * deep - 260 * far - .004 * (q[3] ** 2 + q[4] ** 2) ** .5
-        if best is None or score > best[0]:
-            best = (score, q, deep, far, T)
-    print("ngon cai", best[1].round(0), "lun %.4f" % best[2], "cach %.3f" % best[3])
-    bends.update(best[4])
+    tips = owned(W, names, 2, 3) | owned(W, names, 3, 3)
+    nail = base[owned(W, names, 2, 3)].mean(0) * .5 + base[owned(W, names, 3, 3)].mean(0) * .5
+    out = nail - BAR_AT - ((nail - BAR_AT) @ BAR_WAY) * BAR_WAY
+    goal = nail + out / np.linalg.norm(out) * .0115
+
+    def joints(q):
+        return {"finger1-1.L": turn([0, 1, 0], q[0]) @ turn([0, 0, 1], q[1]) @ turn([1, 0, 0], q[2]),
+                "finger1-2.L": turn([.35, .75, .15], q[3]), "finger1-3.L": turn([.35, .75, .15], q[4])}
+
+    def cost(q):
+        P, _ = pose(V, W, names, bones, {**bends, **joints(q)})
+        bar = max(0, BAR - PRESS - to_bar(P[thumb])[0].min())
+        d, i = tree.query(P[ends])
+        inside = ((P[ends] - base[others][i]) * N[others][i]).sum(1)[d < .018]
+        hit = max(0, -.0012 - inside.min()) if len(inside) else 0
+        near = cKDTree(P[last]).query(base[tips])[0].min()
+        rest = np.abs(q - np.array([-25, 20, 25, -30, -35])).sum()
+        return 9 * (bar + hit) + 1.2 * np.linalg.norm(P[last].mean(0) - goal) + 1.5 * max(0, near - .001) + .00006 * rest
+
+    r = differential_evolution(cost, [(-75, 15), (-30, 75), (-30, 70), (-60, 5), (-80, 10)], maxiter=60, popsize=14, seed=2)
+    print("ngon cai", r.x.round(0), "%.4f" % r.fun)
+    bends.update(joints(r.x))
     return bends
+
+
+def tighten(bends, bones):
+    """Siet manh hon tu the nam: moi ngon co them vai do, xuong ban tay ut khum vao, ngon cai de xuong."""
+    b = dict(bends)
+    for n, a in zip(FINGERS, ((4, 4, 0), (4, 9, 7), (5, 9, 7), (7, 10, 10))):
+        for j, more in zip((1, 2, 3), a):
+            head, tail, _ = bones["finger%d-%d.L" % (n, j)]
+            k = "finger%d-%d.L" % (n, j)
+            b[k] = b[k] @ turn(np.cross((tail - head) / np.linalg.norm(tail - head), [0, -1.0, 0]), more)
+    b["metacarpal4.L"] = turn([1, 0, 0], 10) @ turn([0, 0, 1], -6)
+    b["metacarpal3.L"] = turn([1, 0, 0], 6)
+    b["finger1-3.L"] = b["finger1-3.L"] @ turn([.35, .75, .15], -5)
+    return b
+
+
+def flatten(P, skin):
+    """Thit cham quai thi bet ra theo mat quai va phinh nhe o hai mep, khong chui vao trong kim loai."""
+    away, _ = to_bar(P)
+    q = P - BAR_AT
+    along = q @ BAR_WAY
+    out = (q - np.outer(along, BAR_WAY)) / np.maximum(away, 1e-5)[:, None]
+    deep = np.clip(BAR + .0002 - away, 0, None)
+    edge = np.exp(-((away - BAR - .0022) / .0014) ** 2) * .0005
+    ok = (np.abs(along) < .06)
+    return P + out * ((deep + edge * (deep <= 0)) * ok)[:, None], smooth(BAR + .0035, BAR + .0004, away) * ok
 
 
 def open_palm(bones):
@@ -276,7 +324,7 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def detail(P, N, rest, RN, W, names, bones, bends):
+def detail(P, N, rest, RN, W, names, bones, bends, power=0.0, contact=None):
     """Nep khop, gan, mach mau, chi tay, mong tay. Tinh tren ban tay duoi thang roi chuyen sang tu the da uon."""
     lift, tint = np.zeros(len(P)), np.tile(SKIN, (len(P), 1))
     gloss = np.full(len(P), .30)
@@ -337,13 +385,32 @@ def detail(P, N, rest, RN, W, names, bones, bends):
     dorsum = back * smooth(.112, .085, rest[:, 2]) * smooth(-.09, -.03, rest[:, 2])
     for n in FINGERS:  # gan duoi ngon
         r, t = near_line(rest, [(-.002 + .15 * k[n][0], .004), (k[n][0] * .62, .05), (k[n][0], k[n][2] - .004)])
-        lift += np.exp(-(r / .0024) ** 2) * dorsum * .00055 * smooth(0, .3, t)
+        lift += np.exp(-(r / .0024) ** 2) * dorsum * (.00055 + .00090 * power) * smooth(0, .3, t)
     for path in ([(-.012, -.05), (-.020, .010), (-.026, .040), (-.022, .066), (-.028, .084)], [(-.022, .066), (-.012, .080), (-.010, .090)],
                  [(.010, -.04), (.012, .012), (.002, .040), (.010, .062), (.014, .084)], [(.002, .040), (-.026, .050)], [(.012, .012), (.027, .030), (.034, .044)]):
         r, t = near_line(rest, path)
         v = np.exp(-(r / .0019) ** 2) * dorsum * (.65 + .35 * np.sin(t * 9 + 1))
-        lift += v * .00042
+        lift += v * (.00042 + .00012 * power)
         tint += v[:, None] * np.array([-7, -2, 1.])
+    if power > 0:
+        g = lambda x, z, sx, sz, lean=0.0: np.exp(-(((rest[:, 0] - x) * math.cos(lean) - (rest[:, 2] - z) * math.sin(lean)) / sx) ** 2 - (((rest[:, 2] - z) * math.cos(lean) + (rest[:, 0] - x) * math.sin(lean)) / sz) ** 2)
+        for n in FINGERS:  # dot ban tay nho len, giua hai dot trung xuong; da cang nen nhat mau
+            x, _, z = k[n]
+            bone = g(x, z - .001, .0062, .0080) * smooth(.0, .4, RN[:, 1])
+            lift += bone * .0019 * power
+            tint += (bone * power)[:, None] * np.array([16, 20, 14.])
+            if n < 5:
+                x2, _, z2 = k[n + 1]
+                valley = g((x + x2) / 2, (z + z2) / 2 + .002, .0036, .0100) * smooth(.0, .4, RN[:, 1])
+                lift -= valley * .0014 * power
+                tint -= (valley * power)[:, None] * np.array([10, 13, 12.])
+            head = bones["finger%d-2.L" % n][0]  # khop giua ngon: xuong day len duoi da
+            bone = np.exp(-(np.linalg.norm((rest - head) * [1, .35, 1], axis=1) / .0065) ** 2) * back
+            lift += bone * .0008 * power
+            tint += (bone * power)[:, None] * np.array([13, 17, 12.])
+        # Co giua ngon cai va ngon tro phong len; mo ngon cai va mo ngon ut cung lai
+        lift += g(.034, .062, .0100, .0190, -.25) * smooth(-.2, .5, RN[:, 1]) * .0034 * power
+        lift += g(.026, .036, .0130, .0200, -.4) * palm * .0022 * power + g(-.030, .034, .0100, .0220) * palm * .0018 * power
     inner = palm * smooth(.108, .096, rest[:, 2]) * smooth(.004, .014, rest[:, 2])
     for path, deep in (([(.032, .068), (.020, .060), (.008, .044), (.004, .024), (.006, .012)], 1.0), ([(.031, .072), (.012, .068), (-.012, .058), (-.030, .044)], .9),
                        ([(-.040, .070), (-.020, .076), (0, .084), (.012, .094)], .9), ([(-.004, .030), (-.004, .056), (-.006, .078)], .4)):
@@ -355,6 +422,11 @@ def detail(P, N, rest, RN, W, names, bones, bends):
     lift -= r * palm * .0004
     groove += r * palm * .3
     tint = tint * (1 - .30 * np.clip(groove, 0, 1.2))[:, None] + np.clip(groove, 0, 1)[:, None] * np.array([4, -4, -6.])
+    if contact is not None:  # cho ti vao quai: mau bi ep di nen tai, vong quanh hong len
+        c = contact[:, None] * power
+        tint += c * np.array([12, 22, 18.]) + (4 * c * (1 - c)) * np.array([5, -9, -7.])
+        for n in (1, 2, 3, 4, 5):
+            tint += (owned(W, names, n, 3) * (1 - contact) * power)[:, None] * np.array([5, -9, -7.])
     # Tay lam vuon: chut dat bam o ke ngon va quanh mong
     tint -= (np.clip(groove - .5, 0, 1) * 34)[:, None] * np.array([.7, .8, .9])
     return P + N * lift[:, None], np.clip(tint, 0, 255), gloss
@@ -506,10 +578,17 @@ def sleeve(folder):
     return b
 
 
+GRIPS = {}
+
+
 def hand(kind, V, F, W, names, bones):
-    bends = grip(V, F, W, names, bones) if kind in ("grip", "half") else open_palm(bones) if kind == "palm" else touch(bones)
+    if kind in ("grip", "half", "clench") and not GRIPS:
+        GRIPS.update(grip(V, F, W, names, bones))
+    bends = dict(GRIPS) if kind in ("grip", "half", "clench") else open_palm(bones) if kind == "palm" else touch(bones)
     if kind == "half":
         bends = halfway(open_palm(bones), bends)
+    if kind == "clench":
+        bends = tighten(bends, bones)
     bent, _ = pose(V, W, names, bones, bends)
     keep = (V[F][:, :, 2].min(1) > -.085)
     F = F[keep]
@@ -521,7 +600,12 @@ def hand(kind, V, F, W, names, bones):
     for _ in range(3):
         Q, F = subdivide(Q, F)
     P, rest, w = Q[:, :3], Q[:, 3:6], Q[:, 6:]
-    P, tint, gloss = detail(P, normals(P, F), rest, normals(rest, F), w, names, bones, bends)
+    contact = None
+    if kind in ("grip", "clench"):
+        P, contact = flatten(P, w)
+    P, tint, gloss = detail(P, normals(P, F), rest, normals(rest, F), w, names, bones, bends, 1.0 if kind == "clench" else 0.0, contact)
+    if contact is not None:
+        P, _ = flatten(P, w)
     N = normals(P, F)
     P = P * HAND
     b = env.Builder()
@@ -619,7 +703,7 @@ def wool_texture(folder, w=1024, h=2048):
 def main():
     source, out, tex = sys.argv[sys.argv.index("--") + 1:][:3]
     V, F, W, names, bones = load(source)
-    for kind in ("grip", "half", "palm", "touch"):
+    for kind in ("grip", "clench", "half", "palm", "touch"):
         b, P, N = hand(kind, V, F, W, names, bones)
         b.write(os.path.join(out, "hand_%s.lmesh" % kind))
         if kind == "palm":

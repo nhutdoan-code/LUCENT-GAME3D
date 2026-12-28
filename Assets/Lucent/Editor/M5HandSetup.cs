@@ -99,9 +99,9 @@ namespace Lucent.EditorTools
         private static Mesh ReachMesh()
         {
             Mesh open = LMeshImporter.Import(Source + "hand_palm.lmesh", Folder + "hand_reach.asset");
-            Mesh half = Import("hand_half"), grip = Import("hand_grip");
-            if (open == null || half == null || grip == null) return null;
-            if (half.vertexCount != open.vertexCount || grip.vertexCount != open.vertexCount)
+            Mesh half = Import("hand_half"), grip = Import("hand_grip"), clench = Import("hand_clench");
+            if (open == null || half == null || grip == null || clench == null) return null;
+            if (half.vertexCount != open.vertexCount || grip.vertexCount != open.vertexCount || clench.vertexCount != open.vertexCount)
             {
                 Debug.LogError("Lucent: ba tư thế bàn tay không khớp số đỉnh.");
                 return null;
@@ -110,10 +110,16 @@ namespace Lucent.EditorTools
             open.SetUVs(2, new List<Vector3>(half.normals));
             open.SetUVs(3, new List<Vector3>(grip.vertices));
             open.SetUVs(4, new List<Vector3>(grip.normals));
+            open.SetUVs(5, new List<Vector3>(clench.vertices));
+            open.SetUVs(6, new List<Vector3>(clench.normals));
+            List<Vector3> strained = new List<Vector3>(clench.vertexCount);
+            foreach (Color c in clench.colors) strained.Add(new Vector3(c.r, c.g, c.b));
+            open.SetUVs(7, strained);
             EditorUtility.SetDirty(open);
             // Hai mesh phụ đã chép xong, giữ lại chỉ tốn chỗ.
             AssetDatabase.DeleteAsset(Folder + "hand_half.asset");
             AssetDatabase.DeleteAsset(Folder + "hand_grip.asset");
+            AssetDatabase.DeleteAsset(Folder + "hand_clench.asset");
             return open;
         }
 

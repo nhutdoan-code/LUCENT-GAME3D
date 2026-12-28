@@ -129,6 +129,44 @@ namespace Lucent
             thumb = can.TransformDirection(way.normalized);
         }
 
+        /// <summary>Bình đi theo bàn tay đang nắm nó.</summary>
+        public void Follow(Vector3 by) { can.position += by; }
+
+        /// <summary>Tim quai quanh chỗ nắm, tính trong khung của bàn tay. Shader da dựa vào đây để thịt ép quanh quai, không bao giờ xuyên qua.</summary>
+        public void Pipe(Transform rig, Transform hand, Material skin, int[] ids)
+        {
+            float s = Mathf.Lerp(1f, 5.6f, slide), nearest = 9f;
+            Vector3 grip = Along(s);
+            int mid = 0;
+            for (int i = 0; i < Rod.Length / 2; i++)
+            {
+                float d = (Rod[2 * i] - grip.y) * (Rod[2 * i] - grip.y) + (Rod[2 * i + 1] - grip.z) * (Rod[2 * i + 1] - grip.z);
+                if (d < nearest) { nearest = d; mid = i; }
+            }
+            int first = Mathf.Max(0, Mathf.Min(mid - ids.Length / 2, Rod.Length / 2 - ids.Length));
+            Quaternion away = Quaternion.Inverse(hand.localRotation); // rig soi gương cho tay phải, nên đi qua rig trước
+            for (int i = 0; i < ids.Length; i++)
+            {
+                Vector3 p = rig.InverseTransformPoint(can.TransformPoint(new Vector3(0f, Rod[2 * (first + i)], Rod[2 * (first + i) + 1])));
+                p = away * (p - hand.localPosition);
+                skin.SetVector(ids[i], new Vector4(p.x, p.y, p.z, RodRadius));
+            }
+        }
+
+        // Tim quai từ gần miệng trước, lên đỉnh, xuống lưng bình: y, z. Chép từ handle() trong build_rain.py, cách nhau 8 mm.
+        private const float RodRadius = 0.0105f;
+        private static readonly float[] Rod =
+        {
+            0.2150f, 0.0521f, 0.2225f, 0.0494f, 0.2294f, 0.0454f, 0.2354f, 0.0401f, 0.2407f, 0.0341f, 0.2456f, 0.0278f,
+            0.2503f, 0.0213f, 0.2548f, 0.0147f, 0.2588f, 0.0078f, 0.2619f, 0.0004f, 0.2638f, -0.0073f, 0.2646f, -0.0153f,
+            0.2648f, -0.0233f, 0.2646f, -0.0313f, 0.2643f, -0.0393f, 0.2639f, -0.0472f, 0.2632f, -0.0552f, 0.2622f, -0.0631f,
+            0.2606f, -0.0710f, 0.2584f, -0.0787f, 0.2556f, -0.0861f, 0.2524f, -0.0935f, 0.2490f, -0.1007f, 0.2455f, -0.1079f,
+            0.2419f, -0.1151f, 0.2380f, -0.1220f, 0.2334f, -0.1286f, 0.2277f, -0.1341f, 0.2207f, -0.1378f, 0.2129f, -0.1394f,
+            0.2049f, -0.1399f, 0.1969f, -0.1400f, 0.1889f, -0.1398f, 0.1809f, -0.1394f, 0.1730f, -0.1382f, 0.1652f, -0.1363f,
+            0.1577f, -0.1336f, 0.1504f, -0.1304f, 0.1431f, -0.1270f, 0.1359f, -0.1235f, 0.1288f, -0.1200f, 0.1217f, -0.1163f,
+            0.1148f, -0.1122f, 0.1081f, -0.1079f, 0.1016f, -0.1031f, 0.0954f, -0.0981f
+        };
+
         private static Vector3 Along(float s)
         {
             s = Mathf.Clamp(s, 0f, Grip.Length - 1.001f);
@@ -215,7 +253,7 @@ namespace Lucent
         /// <returns>false nếu chưa tưới được.</returns>
         public bool Pour()
         {
-            if (IsBusy) return false;
+            if (IsBusy || game.hands != null && game.hands.IsLaying) return false;
             if (doing == Doing.Resting && !IsNearSpot(1.75f))
             {
                 game.Say("Bình tưới nằm bên phải chỗ ngồi. Lại gần nó rồi nhấn Q.");
@@ -238,6 +276,8 @@ namespace Lucent
             given = false;
             fromPosition = can.position;
             fromRotation = can.rotation;
+            Quaternion held;
+            offHand = next == Doing.PuttingDown || next == Doing.Filling ? can.position - Hand(out held) : Vector3.zero;
             waited = 0f;
             fromCarry = !resting && next == Doing.Pouring;
             waiting = game.hands != null && (next == Doing.Pouring || next == Doing.Filling || next == Doing.Carried && resting);
@@ -258,6 +298,7 @@ namespace Lucent
             }
         }
 
+        private Vector3 offHand; // bình đang lệch chỗ xách bao nhiêu lúc bắt đầu, để chuyển tiếp không giật
         private bool fromCarry;
         private float tryAgain;
 
@@ -328,6 +369,9 @@ namespace Lucent
 
         public string Hint()
         {
+            // Bình còn ở cạnh cây thì phải lại đó xách nó, bình không tự tới tay.
+            if (Weather != null && doing == Doing.Resting && Weather.State.can < WeatherSim.CanSize && (IsAtBarrel ? Weather.CanFill : IsAtBrook && Weather.CanFillAtBrook))
+                return Weather.State.can > 0 ? "Bình tưới để cạnh cây, trong bình vẫn còn nước." : "Bình tưới để cạnh cây. Lại đó xách nó ra đây.";
             if (Weather != null && !IsBusy && !IsAtBarrel && IsAtBrook)
                 return Weather.CanFillAtBrook ? "Nhấn E để múc nước suối." : null;
             if (Weather == null || IsBusy || !IsAtBarrel) return null;
@@ -344,17 +388,11 @@ namespace Lucent
             if (waiting) Wait(dt);
             if (IsBusy) game.player.Hold();
             if (!game.story.notebook.IsOpen && Input.GetKeyDown(KeyCode.E) && !IsBusy
-                && (IsAtBarrel ? Weather.CanFill : IsAtBrook && Weather.CanFillAtBrook))
+                && doing == Doing.Carried && (IsAtBarrel ? Weather.CanFill : IsAtBrook && Weather.CanFillAtBrook))
             {
                 Vector3 ahead = new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ) - game.player.BaseEye;
                 dipYaw = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg - 85f;
                 atBrook = !IsAtBarrel && FindDip(Camera.main.transform, out dip);
-                if (doing == Doing.Resting)
-                {
-                    Quaternion turn;
-                    Vector3 hand = Hand(out turn);
-                    can.SetPositionAndRotation(hand, turn);
-                }
                 Begin(Doing.Filling);
             }
 
@@ -362,14 +400,14 @@ namespace Lucent
             {
                 case Doing.Resting:
                     // Đứng dậy với chiếc bình cạn thì xách nó theo.
-                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && game.player.IsSettled && Time.unscaledTime > tryAgain && IsNearSpot(1.0f)) Begin(Doing.Carried);
+                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && game.player.IsSettled && Time.unscaledTime > tryAgain && !(game.hands != null && game.hands.IsLaying) && IsNearSpot(1.0f)) Begin(Doing.Carried);
                     break;
                 case Doing.Pouring: Pouring(); break;
                 case Doing.Filling: if (atBrook) Dipping(); else Filling(); break;
                 case Doing.Carried: Carry(); break;
                 case Doing.PuttingDown:
                     game.player.StepCloser(BehindCan, 0.20f);
-                    fromPosition = Hand(out fromRotation); // bình đi theo người trong lúc bước tới
+                    fromPosition = Hand(out fromRotation) + offHand * (1f - Smooth(time / 0.35f)); // bình đi theo người trong lúc bước tới
                     Fly(fromPosition, fromRotation, RestPosition, RestRotation, time / (moveSeconds + 0.35f), 0.02f);
                     if (time >= moveSeconds + 0.45f) Rest();
                     break;
@@ -483,7 +521,7 @@ namespace Lucent
             Vector3 center = new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ) - turn * Vector3.forward * 0.09f;
             Vector3 above = center + Vector3.up * (RainSpots.BarrelRim + 0.05f), dipped = center + Vector3.up * Mathf.Max(0.18f, water - 0.17f);
             const float a = DipFrom, b = DipAt, c = DipEnd;
-            if (time < a) fromPosition = Hand(out fromRotation);
+            if (time < a) fromPosition = Hand(out fromRotation) + offHand * (1f - Smooth(time / 0.35f));
             if (time < a) Fly(fromPosition, fromRotation, above, turn, time / a, 0.10f);
             else if (time < b) can.SetPositionAndRotation(Vector3.Lerp(above, dipped, Smooth((time - a) / (b - a))), turn);
             else if (time < c)
@@ -512,7 +550,7 @@ namespace Lucent
             if (Vector3.Dot(lying * Vector3.up, upstream) < 0f) lying = Quaternion.AngleAxis(-74f, side) * level;
             Vector3 low = dip + Vector3.up * DipHeight - lying * Vector3.up * 0.10f, high = low + Vector3.up * 0.27f;
             const float a = DipFrom, b = DipAt, c = DipEnd;
-            if (time < a) fromPosition = Hand(out fromRotation);
+            if (time < a) fromPosition = Hand(out fromRotation) + offHand * (1f - Smooth(time / 0.35f));
             if (time < a)
             {
                 Fly(fromPosition, fromRotation, high, level, time / a, 0.05f);
