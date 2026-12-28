@@ -39,6 +39,8 @@ namespace Lucent
             [NonSerialized] public bool right;
             [NonSerialized] public float near, close, swivel, squeeze, pull, give;
             [NonSerialized] public Quaternion turn = Quaternion.identity; // hướng bàn tay tại chỗ làm việc
+            [NonSerialized] public Quaternion aim = Quaternion.identity; // dáng đang nhắm tới; tay chuyển êm về đó
+            [NonSerialized] public float aimSwivel;
             [NonSerialized] public bool fresh = true;
             [NonSerialized] public int again;
             [NonSerialized] public ArmSolver.Hold hold;
@@ -165,6 +167,7 @@ namespace Lucent
             layTurn = turn;
             laying = 2;
             lay = 1f;
+            wait = 0f;
             then = done;
         }
 
@@ -185,6 +188,8 @@ namespace Lucent
                 if (job == Job.None || right.near <= 0f) { job = next; right.fresh = true; right.close = 0f; }
                 else if (job != Job.Away) job = Job.Away;
             }
+            // Đang nhặt hay đặt mà tay phải chuyển sang cầm bình thì việc kia coi như xong.
+            if (IsLaying && next == Job.Can) { laying = 0; lay = 0f; Finish(); }
             TurnBody(eye, dt);
             left.Show(false, false);
             if (reading) { right.Hide(); job = Job.None; return; }
@@ -297,7 +302,7 @@ namespace Lucent
             // Nắm tay không phải cái kẹp: quai được lệch trong lòng bàn tay chừng hai chục độ trước khi cổ tay phải vặn.
             float radial = right.pose.radial, off = radial < -27f ? radial + 27f : radial > 17f ? radial - 17f : 0f;
             if (right.near < 0.5f) right.give = 0f;
-            else right.give = Mathf.MoveTowards(right.give, off == 0f ? right.give * 0.9f : Mathf.Clamp(right.give + off * 0.5f, -24f, 24f), 110f * dt);
+            else right.give = Mathf.Clamp(right.give * Mathf.Exp(-0.5f * dt) + Mathf.Clamp(off * 7f, -110f, 110f) * dt, -24f, 24f);
             right.hold = new ArmSolver.Hold { localPoint = BarAt, localAxis = Quaternion.AngleAxis(right.give, Vector3.up) * BarWay, point = at, axis = Way(right, way).normalized };
             bool reach = (at - Shoulder(eye.position - game.player.BaseEye, at)).magnitude < ArmSolver.Upper + ArmSolver.Fore + (right.close >= 1f ? 0.16f : 0.10f);
             Grab(right, can.NeedsHand && reach, dt);
@@ -382,9 +387,16 @@ namespace Lucent
         private bool HoldItem(Transform eye, float dt)
         {
             HomeSigns home = game.home;
-            if (laying == 1 && (right.pose.gap < 0.004f || (wait += dt) > 2.5f)) lay = Mathf.MoveTowards(lay, 1f, dt / CarryItemSeconds);
+            // Món đồ ở xa thì bước lại gần. Quá ba giây vẫn chưa với tới thì cứ làm xong việc, không để người chơi bị kẹt.
+            if (laying > 0)
+            {
+                wait += dt;
+                game.player.StepCloser(layAt, 0.58f);
+            }
+            bool late = wait > 3f;
+            if (laying == 1 && (right.pose.gap < 0.004f || late)) lay = Mathf.MoveTowards(lay, 1f, dt / CarryItemSeconds);
             if (laying == -1) { lay = Mathf.MoveTowards(lay, 0f, dt / CarryItemSeconds); if (lay <= 0f) laying = 0; }
-            if (laying == 2 && right.near >= 1f && right.close >= 1f) { Finish(); laying = -1; }
+            if (laying == 2 && (late || right.near >= 1f && right.close >= 1f)) { Finish(); laying = -1; }
             if (laying == 1 && lay >= 1f)
             {
                 right.close = 0.5f;
@@ -435,24 +447,22 @@ namespace Lucent
         {
             Vector3 lean = eye.position - game.player.BaseEye;
             Vector3 shoulder = Shoulder(lean, arm.hold.point);
-            Quaternion hand = arm.turn;
-            float swivel = arm.swivel;
-            float cost = ArmSolver.Search(ref arm.hold, shoulder, ref hand, ref swivel, arm.fresh);
-            // Lâu lâu dò lại từ đầu: nếu có dáng thoải mái hơn hẳn thì chuyển dần sang.
+            float cost = ArmSolver.Search(ref arm.hold, shoulder, ref arm.aim, ref arm.aimSwivel, arm.fresh);
+            // Lâu lâu dò lại từ đầu: có dáng thoải mái hơn hẳn thì nhắm sang dáng đó luôn, không lưỡng lự giữa hai dáng.
             if (!arm.fresh && --arm.again <= 0)
             {
-                Quaternion h = arm.turn;
-                float s = arm.swivel;
-                if (ArmSolver.Search(ref arm.hold, shoulder, ref h, ref s, true) < cost - 0.8f) { hand = h; swivel = s; }
+                Quaternion h = arm.aim;
+                float s = arm.aimSwivel;
+                if (ArmSolver.Search(ref arm.hold, shoulder, ref h, ref s, true) < cost - 1.0f) { arm.aim = h; arm.aimSwivel = s; }
                 arm.again = 6;
             }
             // Khớp người có quán tính: góc xoay đổi êm chứ không nhảy. Điểm nắm thì lúc nào cũng đúng chỗ.
             float ease = arm.fresh ? 1f : 1f - Mathf.Exp(-11f * dt);
-            arm.turn = arm.hold.Keep(Quaternion.Slerp(arm.hold.Keep(arm.turn), hand, ease));
-            arm.swivel += (swivel - arm.swivel) * ease;
+            arm.turn = arm.hold.Keep(Quaternion.Slerp(arm.hold.Keep(arm.turn), arm.aim, ease));
+            arm.swivel += (arm.aimSwivel - arm.swivel) * ease;
             if (arm.fresh) arm.again = 6;
             arm.fresh = false;
-            hand = arm.turn;
+            Quaternion hand = arm.turn;
 
             Vector3 wrist = arm.hold.point - hand * arm.hold.localPoint + hand * back;
             float t = Mathf.SmoothStep(0f, 1f, arm.near);

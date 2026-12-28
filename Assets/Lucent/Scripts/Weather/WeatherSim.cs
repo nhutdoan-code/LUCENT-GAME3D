@@ -154,6 +154,9 @@ namespace Lucent
             return true;
         }
 
+        /// <summary>Chưa tưới được giọt nào thì nước vẫn còn trong bình.</summary>
+        public void KeepWater() { State.can++; }
+
         private float Range(float min, float max) { return min + (float)random.NextDouble() * (max - min); }
         private static float Toward(float from, float to, float step) { return from < to ? Math.Min(to, from + step) : Math.Max(to, from - step); }
         private static float Clamp01(float v) { return v < 0f ? 0f : v > 1f ? 1f : v; }

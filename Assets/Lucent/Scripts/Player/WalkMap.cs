@@ -124,6 +124,38 @@ namespace Lucent
             }
         }
 
+        /// <summary>Có ụ đất, bình hay thùng nước chắn giữa đường thì đổi đích sang điểm vòng cạnh nó. Trả về false nếu đi thẳng được.</summary>
+        public bool Around(float x, float z, ref float tx, ref float tz)
+        {
+            float vx = tx - x, vz = tz - z, d = (float)Math.Sqrt(vx * vx + vz * vz);
+            if (d < 0.05f) return false;
+            vx /= d;
+            vz /= d;
+            float first = float.MaxValue, bx = 0f, bz = 0f;
+            foreach (IEnumerable<float[]> group in new IEnumerable<float[]>[] { Obstacles, trunks })
+                foreach (float[] o in group)
+                {
+                    float ox = o[0] - x, oz = o[1] - z, r = o[2] + BodyRadius;
+                    float along = ox * vx + oz * vz, side = ox * vz - oz * vx; // side > 0: vật ở bên phải đường đi
+                    if (along <= 0f || along >= d || along >= first || Math.Abs(side) >= r) continue;
+                    float ex = o[0] - tx, ez = o[1] - tz;
+                    if (ex * ex + ez * ez < r * r) continue; // đích nằm sát ngay vật đó: cứ đi thẳng tới
+                    first = along;
+                    float turn = side >= 0f ? -1f : 1f;
+                    bx = o[0] + vz * turn * (r + 0.08f);
+                    bz = o[1] - vx * turn * (r + 0.08f);
+                    if (!CanStand(bx, bz)) // bên này kẹt giữa hai vật thì vòng bên kia
+                    {
+                        bx = o[0] - vz * turn * (r + 0.08f);
+                        bz = o[1] + vx * turn * (r + 0.08f);
+                    }
+                }
+            if (first == float.MaxValue) return false;
+            tx = bx;
+            tz = bz;
+            return true;
+        }
+
         /// <summary>Độ cao mặt đất, bậc thang hoặc sàn hiên dưới chân.</summary>
         public static float HeightAt(float x, float z)
         {

@@ -259,15 +259,26 @@ namespace Lucent
         }
 
         private bool fromCarry;
+        private float tryAgain;
 
         // Bước tới, khom xuống, nắm lấy quai rồi bình mới rời chỗ.
         private void Wait(float dt)
         {
             bool near = true;
             if (doing == Doing.Pouring) near = fromCarry || game.player.StepCloser(BehindCan, 0.10f);
+            else if (doing == Doing.Carried) near = game.player.StepCloser(RestPosition, 0.62f); // cách xa quá tầm tay thì bước thêm một bước
             else if (doing == Doing.Filling) near = game.player.StepCloser(atBrook ? dip : new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ), atBrook ? 0.80f : 0.76f);
             waited += dt;
-            if (near && game.hands.HasCan || waited > (doing == Doing.Carried ? 1.6f : LongestWait)) { waiting = false; time = 0f; AimPour(); return; }
+            if (waited > LongestWait && !game.hands.HasCan && doing != Doing.Filling && !fromCarry)
+            {
+                // Tay không với tới: để yên bình ở đó, bình không tự bay lên.
+                waiting = false;
+                if (doing == Doing.Pouring) { Weather.KeepWater(); game.Say("Chỗ này không với tới bình tưới. Bước lại gần nó rồi nhấn Q."); }
+                tryAgain = Time.unscaledTime + 3f;
+                Rest();
+                return;
+            }
+            if (near && game.hands.HasCan || waited > LongestWait) { waiting = false; time = 0f; AimPour(); return; }
             time = 0f;
             if (doing == Doing.Filling || fromCarry) // bình đang ở trên tay: đi theo người
             {
@@ -351,7 +362,7 @@ namespace Lucent
             {
                 case Doing.Resting:
                     // Đứng dậy với chiếc bình cạn thì xách nó theo.
-                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && game.player.IsSettled && IsNearSpot(1.45f)) Begin(Doing.Carried);
+                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && game.player.IsSettled && Time.unscaledTime > tryAgain && IsNearSpot(1.0f)) Begin(Doing.Carried);
                     break;
                 case Doing.Pouring: Pouring(); break;
                 case Doing.Filling: if (atBrook) Dipping(); else Filling(); break;
@@ -433,7 +444,8 @@ namespace Lucent
                 can.rotation = now;
             }
             // Đứng tưới thì lùi hoặc tiến cho vừa tầm, bình ở giữa người và cây.
-            if (time < end) game.player.StepRing(new Vector3(PlantBed.CenterX, 0f, PlantBed.CenterZ), 1.06f, 1.24f);
+            // Đang bước lại lấy bình thì chưa chỉnh khoảng cách với cây: hai lệnh bước cùng lúc sẽ giằng nhau.
+            if (time < end && (!waiting || fromCarry)) game.player.StepRing(new Vector3(PlantBed.CenterX, 0f, PlantBed.CenterZ), 1.06f, 1.24f);
             else if (time > end + Upright) game.player.StepCloser(BehindCan, 0.25f);
 
             stream.transform.SetPositionAndRotation(rose, tilted);

@@ -61,26 +61,48 @@ namespace Lucent
         public void Hold() { heldFrame = Time.frameCount; }
 
         /// <summary>Bước lại gần một điểm. Gọi mỗi khung hình.</summary>
-        /// <returns>true khi đã đủ gần.</returns>
+        /// <returns>true khi đã đủ gần, hoặc bị chặn không tới gần hơn được nữa.</returns>
         public bool StepCloser(Vector3 point, float within)
         {
             if (IsSeated) return moving >= 1f;
-            Vector3 to = new Vector3(point.x - x, 0f, point.z - z);
-            if (moving >= 1f && to.magnitude <= within) return true;
-            stepTo = to.normalized;
-            stepFrame = Time.frameCount;
-            return false;
+            if (moving < 1f) return false;
+            return StepUntil(point, 0f, within);
         }
 
         /// <summary>Bước tới hoặc lùi ra để cách một điểm trong khoảng vừa tầm tay. Gọi mỗi khung hình.</summary>
         public void StepRing(Vector3 point, float from, float to)
         {
-            if (IsSeated || moving < 1f) return;
-            Vector3 v = new Vector3(point.x - x, 0f, point.z - z);
-            float d = v.magnitude;
-            if (d >= from && d <= to || d < 0.05f) return;
-            stepTo = v / d * (d > to ? 0.7f : -0.7f);
+            if (!IsSeated && moving >= 1f) StepUntil(point, from, to);
+        }
+
+        private Vector3 goal = Vector3.one * 999f, stepSpeed;
+        private float closest, closestAt;
+        private bool arrived;
+
+        // Bước tự động: chậm dần khi gần tới. Tới rồi, hoặc bị vật cản chặn, thì đứng yên hẳn chứ không nhích qua nhích lại.
+        private bool StepUntil(Vector3 point, float from, float to)
+        {
+            Vector3 v = new Vector3(point.x - x, 0f, point.z - z), moved = point - goal;
+            moved.y = 0f;
+            float d = v.magnitude, off = d > to ? d - to : d < from ? from - d : 0f;
+            if (moved.magnitude > 0.25f) { goal = point; closest = float.MaxValue; arrived = false; }
+            if (arrived && off < 0.20f) return true;
+            if (arrived) closest = float.MaxValue;
+            // Có vật chắn giữa đường thì đi vòng qua nó.
+            float wayX = point.x, wayZ = point.z;
+            if (d > to && Map.Around(x, z, ref wayX, ref wayZ))
+            {
+                v = new Vector3(wayX - x, 0f, wayZ - z);
+                d = v.magnitude;
+                off = d + Mathf.Max(0f, new Vector2(point.x - wayX, point.z - wayZ).magnitude - to);
+                to = 0f;
+            }
+            if (off < closest - 0.015f) { closest = off; closestAt = Time.unscaledTime; }
+            arrived = off <= 0f || Time.unscaledTime - closestAt > 0.35f;
+            if (arrived) return true;
+            stepTo = v / Mathf.Max(d, 0.01f) * (d > to ? 1f : -1f) * Mathf.Clamp(off * 4f + 0.12f, 0f, 1.25f);
             stepFrame = Time.frameCount;
+            return false;
         }
 
         /// <summary>Đủ gần để tưới, thả hạt hoặc ngồi xuống.</summary>
@@ -153,7 +175,9 @@ namespace Lucent
 
             float oldX = x, oldZ = z;
             bool stepping = Time.frameCount - stepFrame <= 1;
-            Map.Move(ref x, ref z, (motion.VelocityX + (stepping ? stepTo.x * 1.25f : 0f)) * dt, (motion.VelocityZ + (stepping ? stepTo.z * 1.25f : 0f)) * dt);
+            stepSpeed = Vector3.Lerp(stepSpeed, stepping ? stepTo : Vector3.zero, 1f - Mathf.Exp(-9f * dt)); // nhấc chân và dừng chân đều từ từ
+            if (!stepping && stepSpeed.sqrMagnitude < 0.0004f) stepSpeed = Vector3.zero;
+            Map.Move(ref x, ref z, (motion.VelocityX + stepSpeed.x) * dt, (motion.VelocityZ + stepSpeed.z) * dt);
             float moved = Mathf.Sqrt((x - oldX) * (x - oldX) + (z - oldZ) * (z - oldZ));
             motion.Advance(dt, moved);
             if (dt > 0f) Speed = Mathf.Lerp(Speed, moved / dt, 0.25f);
