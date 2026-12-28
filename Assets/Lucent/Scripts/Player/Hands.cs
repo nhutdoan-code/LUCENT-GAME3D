@@ -216,7 +216,8 @@ namespace Lucent
             to.y = 0f;
             if (to.sqrMagnitude < 0.04f) return;
             float facing = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + (IsTouching || IsLaying ? 0f : game.can.SideOn);
-            float want = facing + Mathf.Clamp(Mathf.DeltaAngle(facing, yaw), -25f, 25f);
+            float turn = game.can != null && game.can.NeedsHand && game.can.SideOn != 0f ? 0f : 25f; // đã quỳ nghiêng thì người giữ yên, chỉ mắt nhìn theo
+            float want = facing + Mathf.Clamp(Mathf.DeltaAngle(facing, yaw), -turn, turn);
             bodyYaw += Mathf.DeltaAngle(bodyYaw, want) * (1f - Mathf.Exp(-6f * dt));
         }
 
@@ -241,19 +242,27 @@ namespace Lucent
             return Body * v;
         }
 
+        // Đã cúi cả lưng thì thôi, vì lúc đó vai cũng đưa tới rồi.
+        // Cúi đầu nhìn xuống thì đầu đưa ra trước vai, nhờ vậy người thật nhìn thấy tay mình chứ không bị vai che.
+        private static float NeckForward
+        {
+            get { return 0.13f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 55f, Mathf.DeltaAngle(0f, Camera.main.transform.eulerAngles.x))); }
+        }
+
         // Vai thấp hơn mắt 21 cm, lùi sau mắt 9 cm. Cúi người thì vai xoay theo lưng; với xa thì vai đưa tới vài phân.
         private Vector3 Shoulder(Vector3 lean, Vector3 target)
         {
             float pitch = Mathf.Clamp(new Vector3(lean.x, 0f, lean.z).magnitude / 0.75f, 0f, 0.8f) * 0.55f;
             float s = Mathf.Sin(pitch), c = Mathf.Cos(pitch);
             stoop = pitch * Mathf.Rad2Deg;
-            Vector3 at = new Vector3(-0.19f, -0.21f * c + 0.09f * s, -0.09f * c - 0.21f * s);
+            Vector3 at = new Vector3(-0.19f, -0.21f * c + 0.09f * s, -0.09f * c - 0.21f * s - NeckForward * (1f - Mathf.Clamp01(lean.magnitude / 0.25f)));
+            if (game.can != null && job == Job.Can && game.can.IsAtWaterLevel) at.z -= 0.05f; // chồm ra mặt nước: đầu ở trước vai hẳn
             Vector3 to = target - at;
             return at + to.normalized * Mathf.Clamp((to.magnitude - 0.50f) * 0.5f, 0f, 0.05f);
         }
 
         // Với không tới thì nghiêng lưng trước, còn thiếu thì khuỵu gối.
-        private void Lean(Vector3 wrist, float over, float most = 0.44f)
+        private void Lean(Vector3 wrist, float over, float most = 0.44f, float lowest = 0.42f)
         {
             if (Zoomed) return;
             bool seated = game.player.IsSeated;
@@ -263,7 +272,9 @@ namespace Lucent
             float lean = Mathf.Clamp(across - over, 0f, most);
             float rest = Mathf.Max(0f, across - lean);
             float tall = Mathf.Sqrt(Mathf.Max(0.01f, Comfort * Comfort - rest * rest));
-            float drop = Mathf.Clamp(-v.y - tall, 0f, seated ? 0.17f : 1.0f);
+            // Đầu không chúi vào thành thùng hay xuống nước.
+            float ground = WalkMap.HeightAt(game.player.BaseEye.x, game.player.BaseEye.z);
+            float drop = Mathf.Clamp(-v.y - tall, 0f, seated ? 0.17f : Mathf.Max(0f, game.player.BaseEye.y - ground - lowest));
             game.player.LeanTo((across > 0.01f ? flat / across * lean : Vector3.zero) + Vector3.down * drop);
         }
 
@@ -279,15 +290,16 @@ namespace Lucent
             {
                 Vector3 back = game.player.BaseEye - ahead;
                 back.y = 0f;
-                Lean(ahead + Vector3.up * 0.07f + back.normalized * 0.05f, can.IsInBarrel ? 0.05f : can.IsAtWaterLevel ? 0.15f : 0.40f, can.IsAtWaterLevel ? 0.75f : 0.44f);
+                Lean(ahead + Vector3.up * 0.07f + back.normalized * 0.05f, can.IsInBarrel ? 0.05f : can.IsAtWaterLevel ? 0.08f : 0.40f, can.IsAtWaterLevel ? 0.70f : can.IsInBarrel ? 0.50f : 0.44f, can.IsInBarrel ? RainSpots.BarrelRim + 0.25f : 0.42f);
             }
+            if (can.IsBusy) game.player.Look.Glance(Vector3.Lerp(bar, can.WorkPoint + Vector3.up * 0.15f, can.IsPouring ? 0.45f : 0f), 15f);
             Vector3 at = Point(right, eye.position, bar);
             // Nắm tay không phải cái kẹp: quai được lệch trong lòng bàn tay chừng hai chục độ trước khi cổ tay phải vặn.
             float radial = right.pose.radial, off = radial < -27f ? radial + 27f : radial > 17f ? radial - 17f : 0f;
             if (right.near < 0.5f) right.give = 0f;
             else right.give = Mathf.MoveTowards(right.give, off == 0f ? right.give * 0.9f : Mathf.Clamp(right.give + off * 0.5f, -24f, 24f), 110f * dt);
             right.hold = new ArmSolver.Hold { localPoint = BarAt, localAxis = Quaternion.AngleAxis(right.give, Vector3.up) * BarWay, point = at, axis = Way(right, way).normalized };
-            bool reach = (at - Shoulder(eye.position - game.player.BaseEye, at)).magnitude < ArmSolver.Upper + ArmSolver.Fore + 0.10f;
+            bool reach = (at - Shoulder(eye.position - game.player.BaseEye, at)).magnitude < ArmSolver.Upper + ArmSolver.Fore + (right.close >= 1f ? 0.16f : 0.10f);
             Grab(right, can.NeedsHand && reach, dt);
             if (right.near <= 0f && !can.NeedsHand) return false;
             // Bình đầy nặng gần 3 kg: nắm chặt, bắp tay căng. Lúc trượt tay dọc quai thì nới các ngón ra một chút.

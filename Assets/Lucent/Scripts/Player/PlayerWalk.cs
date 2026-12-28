@@ -28,6 +28,7 @@ namespace Lucent
         private int claimFrame = -9;
 
         public WalkMap Map { get; private set; }
+        public FreeLookCamera Look { get { return look; } }
         public bool IsSeated { get; private set; }
         public bool HasStoodUp { get; private set; }
 

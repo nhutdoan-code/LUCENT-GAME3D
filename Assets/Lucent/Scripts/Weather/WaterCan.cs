@@ -78,10 +78,10 @@ namespace Lucent
                 case Doing.PuttingDown: at = RestPosition + Vector3.up * 0.26f; return true;
                 case Doing.Filling:
                     if (waiting || time > DipEnd) return false;
-                    if (atBrook) { at = dip + Vector3.up * (time > DipFrom * 0.55f && time < DipAt + 0.15f ? 0.24f : 0.62f); return true; }
+                    if (atBrook) { at = dip + Vector3.up * (time > DipFrom * 0.9f && time < DipAt + 0.15f ? 0.12f : 0.46f); return true; }
                     // Đưa bình qua miệng thùng trước, rồi mới cúi xuống theo mực nước.
                     bool deep = time > DipFrom * 0.85f && time < DipAt + 0.1f;
-                    float low = Mathf.Max(0.12f, RainSpots.WaterHeight(Weather.State.barrel) - 0.17f);
+                    float low = Mathf.Max(0.18f, RainSpots.WaterHeight(Weather.State.barrel) - 0.17f);
                     at = new Vector3(RainSpots.BarrelX, (deep ? low : RainSpots.BarrelRim + 0.05f) + 0.26f, RainSpots.BarrelZ);
                     return true;
                 default: return time < moveSeconds * 0.3f;
@@ -91,7 +91,9 @@ namespace Lucent
         private Vector3 pourGrip;
 
         /// <summary>Người quay nghiêng so với chỗ làm việc bao nhiêu độ. Ở suối thì quỳ nghiêng, tay phải thò xuống nước.</summary>
-        public float SideOn { get { return IsAtWaterLevel && !waiting ? -65f : 0f; } }
+        public float SideOn { get { return IsAtWaterLevel && !waiting ? -5f : 0f; } }
+
+        public bool IsPouring { get { return doing == Doing.Pouring; } }
 
         /// <summary>Đang múc ở suối: quỳ xuống, người gần nước hơn.</summary>
         public bool IsAtWaterLevel { get { return doing == Doing.Filling && atBrook; } }
@@ -386,11 +388,13 @@ namespace Lucent
             Transform eye = Camera.main.transform;
             Quaternion body = Quaternion.Euler(0f, eye.eulerAngles.y, 0f);
             turn = body * Quaternion.Euler(0f, -6f, 0f);
-            Vector3 stand = game.player.BaseEye, at = stand + body * new Vector3(0.265f, 0f, 0.01f);
+            // Cúi nhìn cái bình thì tay đưa nó ra trước và nhấc lên một chút, như người ta vẫn làm khi xem trong bình còn nước không.
+            float peek = Smooth(Mathf.InverseLerp(20f, 52f, Mathf.DeltaAngle(0f, eye.eulerAngles.x)));
+            Vector3 stand = game.player.BaseEye, at = stand + body * new Vector3(0.265f, 0f, 0.01f + 0.17f * peek);
             // Khom xuống thì bình hạ theo, nhưng không chìm vào đất.
             Vector3 lean = game.player.Leaning;
             at += new Vector3(lean.x, 0f, lean.z);
-            at.y = Mathf.Max(stand.y - 1.62f + CarryHeight + lean.y, WalkMap.HeightAt(at.x, at.z) + 0.03f);
+            at.y = Mathf.Max(stand.y - 1.62f + CarryHeight + 0.10f * peek + lean.y, WalkMap.HeightAt(at.x, at.z) + 0.03f);
             return at;
         }
 
@@ -465,7 +469,7 @@ namespace Lucent
             Quaternion turn = Quaternion.Euler(0f, dipYaw, 0f);
             // Bình dài hơn thân: lùi lại một chút để cả vòi lẫn quai lọt lòng thùng.
             Vector3 center = new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ) - turn * Vector3.forward * 0.09f;
-            Vector3 above = center + Vector3.up * (RainSpots.BarrelRim + 0.05f), dipped = center + Vector3.up * Mathf.Max(0.12f, water - 0.17f);
+            Vector3 above = center + Vector3.up * (RainSpots.BarrelRim + 0.05f), dipped = center + Vector3.up * Mathf.Max(0.18f, water - 0.17f);
             const float a = DipFrom, b = DipAt, c = DipEnd;
             if (time < a) fromPosition = Hand(out fromRotation);
             if (time < a) Fly(fromPosition, fromRotation, above, turn, time / a, 0.10f);
@@ -494,10 +498,14 @@ namespace Lucent
             if (Vector3.Dot(side, dip - game.player.BaseEye) > 0f) side = -side; // người quỳ nghiêng bên bờ, vòi hướng về phía mình
             Quaternion level = Quaternion.LookRotation(side), lying = Quaternion.AngleAxis(74f, side) * level;
             if (Vector3.Dot(lying * Vector3.up, upstream) < 0f) lying = Quaternion.AngleAxis(-74f, side) * level;
-            Vector3 low = dip + Vector3.up * DipHeight - lying * Vector3.up * 0.10f, high = low + Vector3.up * 0.42f;
+            Vector3 low = dip + Vector3.up * DipHeight - lying * Vector3.up * 0.10f, high = low + Vector3.up * 0.27f;
             const float a = DipFrom, b = DipAt, c = DipEnd;
             if (time < a) fromPosition = Hand(out fromRotation);
-            if (time < a) Fly(fromPosition, fromRotation, high, level, time / a, 0.05f);
+            if (time < a)
+            {
+                Fly(fromPosition, fromRotation, high, level, time / a, 0.05f);
+                can.rotation = TurnInward(fromRotation, level, Smooth(time / a));
+            }
             else if (time < b) can.SetPositionAndRotation(Vector3.Lerp(high, low, Smooth((time - a) / (b - a))), Quaternion.Slerp(level, lying, Smooth((time - a) / (b - a))));
             else if (time < c)
             {
@@ -510,10 +518,19 @@ namespace Lucent
                 Quaternion held;
                 Vector3 hand = Hand(out held);
                 Fly(high, level, hand, held, (time - c) / (FillSeconds - c), 0.05f);
+                can.rotation = TurnInward(held, level, 1f - Smooth((time - c) / (FillSeconds - c)));
             }
             if (time < FillSeconds) return;
             Begin(Doing.Carried);
             time = moveSeconds;
+        }
+
+        // Vòi quay vào phía trong người (ngược chiều kim đồng hồ), là chiều cổ tay phải xoay được.
+        private static Quaternion TurnInward(Quaternion from, Quaternion to, float t)
+        {
+            float a = from.eulerAngles.y, d = Mathf.DeltaAngle(a, to.eulerAngles.y);
+            if (d > 30f) d -= 360f;
+            return Quaternion.Euler(0f, a + d * t, 0f);
         }
 
         private const float DipHeight = 0.120f; // tâm bình cách đáy suối

@@ -32,6 +32,7 @@ namespace Lucent
         private float targetYaw, targetPitch, targetFov;
         private float yaw, pitch;
         private bool focused, freeLook;
+        private float movedAt = -9f;
 
         public float Yaw { get { return yaw; } }
         public Quaternion Rotation { get { return Quaternion.Euler(pitch, yaw, 0f); } }
@@ -57,6 +58,7 @@ namespace Lucent
             {
                 // Khi đang phóng to thì xoay chậm lại cho dễ ngắm.
                 float zoomFactor = cam.fieldOfView / normalFov * (freeLook ? walkSensitivity / sensitivity : 1f);
+                if (Mathf.Abs(Input.GetAxisRaw("Mouse X")) + Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > 0.02f) movedAt = Time.unscaledTime;
                 targetYaw += Input.GetAxisRaw("Mouse X") * sensitivity * zoomFactor;
                 targetPitch -= Input.GetAxisRaw("Mouse Y") * sensitivity * zoomFactor;
                 targetPitch = Mathf.Clamp(targetPitch, minPitch, maxPitch);
@@ -70,6 +72,21 @@ namespace Lucent
             pitch = Mathf.Lerp(pitch, targetPitch, t);
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, t);
             transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+        }
+
+        /// <summary>Mắt tự liếc theo việc tay đang làm, chỉ vừa đủ để thấy nó. Người chơi rê chuột thì thôi ngay.</summary>
+        public void Glance(Vector3 point, float within)
+        {
+            if (focused || cam.fieldOfView < 45f || Time.unscaledTime - movedAt < 0.6f) return;
+            Vector3 to = point - transform.position;
+            float away = Vector3.Angle(transform.forward, to);
+            if (away <= within || to.sqrMagnitude < 0.01f) return;
+            float step = (1f - within / away) * (1f - Mathf.Exp(-3.5f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)));
+            Vector3 angles = Quaternion.LookRotation(to).eulerAngles;
+            // Vật ở ngay dưới chân thì chỉ cúi xuống, không xoay ngang, kẻo hình quay vòng.
+            float flat = new Vector2(to.x, to.z).magnitude;
+            targetYaw += Mathf.DeltaAngle(targetYaw, angles.y) * step * Mathf.Clamp01(flat * 2.5f - 0.5f);
+            targetPitch = Mathf.Clamp(targetPitch + Mathf.DeltaAngle(targetPitch, Mathf.DeltaAngle(0f, angles.x)) * step, minPitch, maxPitch);
         }
 
         /// <summary>Quay ngay sang một hướng, giữ độ ngẩng cúi.</summary>

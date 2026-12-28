@@ -135,6 +135,8 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Bản đầu bị chê: tay nhỏ, không có khuỷu, cầm bình ngang ngược. Người dùng yêu cầu cánh tay, cơ, cách cầm nắm phải đúng người thật và đúng biên độ khớp.
    - ArmSolver.cs: xương dài cố định (29 và 25 cm), khuỷu 0-145, úp 80, ngửa 85, cổ tay ngửa và gập 65, nghiêng phía ngón cái 20, phía ngón út 32 (độ).
      Chọn dáng đỡ gò bó nhất; với không tới thì cúi lưng rồi khuỵu gối, không kéo dài tay. Việc mới phải kiểm tra lại các góc này.
+   - Bàn tay luôn phải nhìn thấy từ mắt người chơi (bản 2 bị chê áo che hết tay). Cúi nhìn thì đầu đưa ra trước vai, bình đưa ra trước; đang làm việc thì mắt tự liếc theo tay
+     (FreeLookCamera.Glance), rê chuột là thôi. Sửa tay thì phải dựng ảnh từ mắt người chơi ở nhiều độ cúi, không chỉ nhìn từ ngoài.
    - Cách cầm bình: xách thì nắm đỉnh quai, tay buông thẳng; tưới thì tay trượt ra đoạn quai phía sau, vòi chỉ từ vai phải ra trước. Mọi việc với bình dùng tay phải, món đang cầm cất vào túi.
    - Bình chỉ rời chỗ khi tay đã nắm quai. Người tự bước lại gần, khom xuống rồi mới với tay; lúc bận tay thì không đi được, vẫn nhìn quanh được.
    - Bàn tay và ống tay áo dựng từ lưới gốc MakeHuman (CC0). Bắp tay, cơ cẳng tay phồng theo sức nặng của bình, tính trong LucentWool.shader. Đổi quai trong build_rain.py thì chạy lại build_hands.py và chép số in ra vào Hands.cs, WaterCan.cs.
