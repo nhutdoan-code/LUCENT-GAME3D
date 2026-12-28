@@ -24,6 +24,7 @@ namespace Lucent
         public RainSky rain;
         public WaterCan can;
         public YardBrook brook;
+        public Hands hands;
 
         private float saveTimer, messageUntil;
         private Vector3 mouseDownPosition;
@@ -103,7 +104,7 @@ namespace Lucent
 
         public void WaterPlant()
         {
-            if (!IsPlantInReach()) return;
+            if (!IsPlantInReach() || hands != null && hands.IsTouching) return;
             if (Plant.State.water > 90f)
             {
                 Say("Đất còn ẩm, chưa cần tưới thêm.");
@@ -121,7 +122,8 @@ namespace Lucent
                 Say(Plant.IsFading ? "Hạt đã bay hết rồi." : "Cây chưa có hạt để thả.");
                 return;
             }
-            if (seedFlight.IsFlying) return;
+            if (seedFlight.IsFlying || hands != null && hands.IsTouching) return;
+            if (can != null && can.IsBusy) return;
             if (Weather.IsDamp)
             {
                 Say(Weather.IsRaining ? "Mưa làm chùm lông của hạt khép lại, chưa bay được." : "Hạt còn ướt, chùm lông chưa xòe ra.");
@@ -135,6 +137,14 @@ namespace Lucent
             }
 
             SetFastForward(false);
+            // Đưa tay chạm vào cầu hạt rồi hạt mới rời ra. Tay không với tới thì gió tự cuốn đi.
+            if (hands == null || !hands.Touch(plantView.HeadPosition, LetSeedsGo)) LetSeedsGo();
+        }
+
+        private void LetSeedsGo()
+        {
+            if (!Plant.ReadyToRelease || seedFlight.IsFlying) return;
+            bool first = story != null && story.IsFirstRelease;
             // Hạt nào rơi vào chỗ hợp thì nảy mầm. Kết quả lưu ngay để thoát game lúc hạt đang bay cũng không mất.
             int rooted = 0;
             seedFlight.Launch(plantView, Wind.Yaw, delegate(float x, float z, float seconds)
@@ -232,6 +242,7 @@ namespace Lucent
             if (guests != null && story != null) guests.Restore();
             if (home != null && story != null) home.Restore();
             if (can != null) can.Restore();
+            if (hands != null) hands.Restore();
             if (brook != null && story != null) brook.Restore();
         }
 

@@ -116,7 +116,7 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
      nước văng, bọt, sóng. Công thức nằm trong RainWater.cs và SplashSim.cs, không chỉnh hình bằng cảm tính. Thùng 203 lít, bình 2 lít, dồn thời gian 12 lần.
    - Trời ẩm thì chùm lông hạt bồ công anh khép lại, không thả hạt được (có thật: Seale và cộng sự, eLife 2022). Chim, ong, bướm đi trú.
    - Chỗ dưới mái nhà khô: RainSpots.Sheltered phải khớp LucentRain.hlsl.
-5. Dòng suối qua sân (menu M5.9, build_brook.py, Brook.cs, YardBrook.cs, LucentBrook.hlsl): đã dựng, chờ duyệt.
+5. Dòng suối qua sân (menu M5.9, build_brook.py, Brook.cs, YardBrook.cs, LucentBrook.hlsl): đã duyệt 2026-12-27.
    - Người dùng chọn đường A: bên phải sân, không cắt lối đi, là nhánh tràn ra từ suối trong rừng nên đi ngược dòng là vào rừng.
    - Hiện ra sau một đêm mưa lớn khi người chơi đã gặp suối trong rừng (driftSeen), lúc không ai nhìn; rồi ở lại luôn. F6 là phím thử, bỏ khi xuất bản.
    - Người dùng chê bản đầu: suối như rãnh thoát nước, đá tròn đều như bong bóng. Suối phải rộng, hai bờ lệch nhau, có vũng sâu gờ nông; đá đủ cỡ, đủ dáng, vùi một phần.
@@ -129,7 +129,13 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
      để đứng nhìn xuống vẫn thấy. Độ nhám lòng suối 0,030 (sỏi sạch).
    - Nền phẳng phải khoét cả khi tính bóng (ShadowCaster), nếu không sẽ che nắng cả lòng suối.
    - Mực nước, tốc độ, độ đục tính theo lượng mưa (công thức Manning). Hình lòng suối viết ở ba chỗ, phải khớp nhau: Brook.cs, LucentBrook.hlsl, build_brook.py.
-6. Các bước sau, làm lần lượt: đôi tay; luống trồng 4 loại cây với 4 cách nhân giống;
+6. Đôi tay (menu M5.10, build_hands.py, Hands.cs, LucentSkin.shader, LucentWool.shader): đã dựng, chờ duyệt.
+   - Người dùng chọn cách A: tay chỉ hiện khi đang làm việc. Làm bản gọn trước, sau này thêm việc (trồng trọt...) thì thêm tư thế.
+   - Có bốn việc: cầm bình tưới, múc nước, cầm món đồ trên lòng bàn tay, chạm vào cầu hạt trước khi hạt bay. Chưa có tay cầm sổ, đặt đồ, mở cổng.
+   - Bình chỉ rời chỗ khi tay đã nắm quai. Người tự bước lại gần, khom xuống rồi mới với tay; lúc bận tay thì không đi được, vẫn nhìn quanh được.
+   - Bàn tay lấy từ lưới gốc MakeHuman (CC0), nắm vừa đúng quai bình. Đổi quai trong build_rain.py thì chạy lại build_hands.py và chép số in ra vào Hands.cs.
+   - Tay áo len dày kiểu Bắc Âu, hoa văn tự vẽ (hàm chart), ướt mưa thì sẫm lại. Cánh tay chưa đổ bóng vì chưa có thân người.
+7. Các bước sau, làm lần lượt: luống trồng 4 loại cây với 4 cách nhân giống;
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
    đổi theo sự kiện và mùa. Rồi tới chương 4.
 
@@ -181,6 +187,7 @@ Hai loại nền gặp nhau phải tan dần vào nhau theo mảng loang, không
   chú thích có đường nối. Dựng từ chính model (render_details.py, render_notebook_plants.py, build_notebook.py).
   Font: Square Peg và Alegreya SC, đều theo giấy phép SIL OFL 1.1.
 - Dựng theo ảnh thật. Ghi nguồn, tác giả và giấy phép của ảnh tham khảo.
+- Lưới người gốc trong SourceArt/MakeHuman: MakeHuman, Data Collection AB, Joel Palmius, Jonas Hauquier, giấy phép CC0. Dùng cho tay, sau này cho thân và chân.
 
 ### Bông hoa đã duyệt
 - Tên file: Dandelion_Cluster_v8_FullFlower_Rev1.blend

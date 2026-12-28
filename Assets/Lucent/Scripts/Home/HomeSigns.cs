@@ -14,7 +14,7 @@ namespace Lucent
         private static readonly Vector3 StoolHome = new Vector3(0.75f, 0.515f, -9.0f);
         private static readonly Vector3 StoolAway = new Vector3(0.30f, 0f, 3.95f); // bên kia ụ hoa, đối diện chỗ ngồi
         // Món đồ được đưa sát mắt và thu nhỏ tương ứng: trông y như cũ mà không thò xuyên qua thân cây hay vách nhà.
-        private const float HandScale = 0.4f;
+        public const float HandScale = 0.4f;
         private static readonly Vector3 HandPlace = new Vector3(0.17f, -0.15f, 0.42f) * HandScale;
 
         // Cùng thứ tự với things: lấy ở cây nào, gọi là gì.
@@ -196,11 +196,24 @@ namespace Lucent
             game.SaveNow();
         }
 
-        private void FollowHand(Transform eye, bool hide)
+        /// <summary>Món đồ đang hiện trong tay, null nếu tay không.</summary>
+        public Transform HeldItem
+        {
+            get { return State.held > 0 && inHand[0].parent.gameObject.activeSelf ? inHand[0].parent : null; }
+        }
+
+        /// <summary>Đưa món đồ theo mắt. Hands gọi lại sau khi camera đã đứng yên chỗ.</summary>
+        public void FollowEye(Transform eye)
         {
             Transform hand = inHand[0].parent;
             hand.position = eye.TransformPoint(HandPlace);
             hand.rotation = eye.rotation * Quaternion.Euler(-38f, 24f, 6f);
+        }
+
+        private void FollowHand(Transform eye, bool hide)
+        {
+            Transform hand = inHand[0].parent;
+            FollowEye(eye);
             bool show = !hide && !game.player.IsSeated;
             if (hand.gameObject.activeSelf != show) hand.gameObject.SetActive(show);
         }

@@ -22,6 +22,9 @@ namespace Lucent
         private Vector3 moveFrom;
         private float moving = 1f; // 0..1 khi đang ngồi xuống hoặc đứng lên
         private bool reading;
+        private Vector3 lean, leanTo, leanSpeed; // người nghiêng tới hoặc khom xuống khi tay với một vật
+        private int leanFrame = -9, heldFrame = -9, stepFrame = -9;
+        private Vector3 stepTo;
 
         public WalkMap Map { get; private set; }
         public bool IsSeated { get; private set; }
@@ -33,6 +36,33 @@ namespace Lucent
         public bool IsAtMist { get { return !IsSeated && WalkMap.IsAtMist(x, z); } }
 
         public bool IsAtGladeEnd { get { return !IsSeated && WalkMap.IsAtGladeEnd(x, z); } }
+
+        /// <summary>Mắt ở đâu nếu người không nghiêng, không khom.</summary>
+        public Vector3 BaseEye { get { return transform.position - lean; } }
+
+        /// <summary>Đã đứng hẳn dậy hoặc ngồi hẳn xuống.</summary>
+        public bool IsSettled { get { return moving >= 1f; } }
+
+        /// <summary>Đang bận tay nên đứng yên tại chỗ, vẫn nhìn quanh được.</summary>
+        public bool IsHeld { get { return Time.frameCount - heldFrame <= 1; } }
+
+        /// <summary>Gọi mỗi khung hình khi tay đang với một vật. Thôi gọi thì người tự thẳng lại.</summary>
+        public void LeanTo(Vector3 offset) { leanTo = offset; leanFrame = Time.frameCount; }
+
+        /// <summary>Gọi mỗi khung hình trong lúc bận tay.</summary>
+        public void Hold() { heldFrame = Time.frameCount; }
+
+        /// <summary>Bước lại gần một điểm. Gọi mỗi khung hình.</summary>
+        /// <returns>true khi đã đủ gần.</returns>
+        public bool StepCloser(Vector3 point, float within)
+        {
+            if (IsSeated) return moving >= 1f;
+            Vector3 to = new Vector3(point.x - x, 0f, point.z - z);
+            if (moving >= 1f && to.magnitude <= within) return true;
+            stepTo = to.normalized;
+            stepFrame = Time.frameCount;
+            return false;
+        }
 
         /// <summary>Đủ gần để tưới, thả hạt hoặc ngồi xuống.</summary>
         public bool IsNearPlant
@@ -59,7 +89,7 @@ namespace Lucent
         private void Update()
         {
             if (reading) return;
-            if (Input.GetKeyDown(KeyCode.E) && moving >= 1f)
+            if (Input.GetKeyDown(KeyCode.E) && moving >= 1f && !IsHeld)
             {
                 if (IsSeated) StandUp();
                 else if (IsNearPlant) SitDown();
@@ -75,6 +105,7 @@ namespace Lucent
         {
             // Tua nhanh thời gian không làm người chơi đi nhanh hơn. Chặn khung hình quá dài để không nhảy xa.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            if (dt > 0f) lean = Vector3.SmoothDamp(lean, Time.frameCount - leanFrame <= 1 ? leanTo : Vector3.zero, ref leanSpeed, 0.24f, 1.6f, dt);
 
             if (moving < 1f)
             {
@@ -85,7 +116,7 @@ namespace Lucent
                 Vector3 p = Vector3.Lerp(moveFrom, to, t);
                 // Người hơi chúi tới lúc đứng lên hoặc ngồi xuống.
                 p.y -= 0.035f * Mathf.Sin(Mathf.PI * t);
-                transform.position = p;
+                transform.position = p + lean;
                 return;
             }
 
@@ -93,16 +124,17 @@ namespace Lucent
             {
                 Speed = 0f;
                 motion.Advance(dt, 0f);
-                transform.position = seat + Vector3.up * motion.OffsetY;
+                transform.position = seat + Vector3.up * motion.OffsetY + lean;
                 return;
             }
 
-            bool active = Cursor.lockState == CursorLockMode.Locked;
+            bool active = Cursor.lockState == CursorLockMode.Locked && !IsHeld;
             motion.Steer(dt, active ? Axis(KeyCode.W, KeyCode.S) : 0f, active ? Axis(KeyCode.D, KeyCode.A) : 0f, look.Yaw,
                 Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
 
             float oldX = x, oldZ = z;
-            Map.Move(ref x, ref z, motion.VelocityX * dt, motion.VelocityZ * dt);
+            bool stepping = Time.frameCount - stepFrame <= 1;
+            Map.Move(ref x, ref z, (motion.VelocityX + (stepping ? stepTo.x * 1.25f : 0f)) * dt, (motion.VelocityZ + (stepping ? stepTo.z * 1.25f : 0f)) * dt);
             float moved = Mathf.Sqrt((x - oldX) * (x - oldX) + (z - oldZ) * (z - oldZ));
             motion.Advance(dt, moved);
             if (dt > 0f) Speed = Mathf.Lerp(Speed, moved / dt, 0.25f);
@@ -111,7 +143,7 @@ namespace Lucent
             ground = Mathf.Lerp(ground, WalkMap.HeightAt(x, z), 1f - Mathf.Exp(-dt / 0.09f));
 
             Vector3 right = Quaternion.Euler(0f, look.Yaw, 0f) * Vector3.right;
-            transform.position = new Vector3(x, ground + StandingEye + motion.OffsetY, z) + right * motion.OffsetSide;
+            transform.position = new Vector3(x, ground + StandingEye + motion.OffsetY, z) + right * motion.OffsetSide + lean;
             transform.rotation = look.Rotation * Quaternion.Euler(motion.Pitch, 0f, motion.Roll);
         }
 

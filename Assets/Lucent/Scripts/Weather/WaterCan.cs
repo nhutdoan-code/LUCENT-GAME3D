@@ -35,12 +35,30 @@ namespace Lucent
         private bool given;
         private float beat, hits;
         private bool atBrook;
+        private float dipYaw; // vòi bình hướng ra xa người khi múc ở thùng
         private Vector3 fromPosition, dip;
         private Quaternion fromRotation;
         private Material streamMaterial;
         private AudioSource sound;
 
         private WeatherSim Weather { get { return game.Weather; } }
+
+        /// <summary>Bình đang được cầm: tay phải ở trên quai.</summary>
+        public bool NeedsHand { get { return doing == Doing.Pouring ? time < SetDownAt : doing != Doing.Resting; } }
+
+        private const float SetDownAt = MoveSeconds + PourSeconds + MoveSeconds;
+        private const float LongestWait = 2.4f; // đợi người bước tới và tay nắm quai; quá lâu thì thôi, khỏi kẹt
+
+        private static readonly Vector3 PourStand = new Vector3(0.59f, 0f, 1.00f); // giữa chỗ đặt bình và chỗ tưới
+
+        /// <summary>Đang nghiêng bình: khuỷu tay phải nâng lên để đáy bình không chạm vào tay áo.</summary>
+        public bool IsTipping { get { return doing == Doing.Pouring && !waiting; } }
+
+        /// <summary>Đang thò bình vào thùng: người phải đứng sát, tay thả thẳng xuống.</summary>
+        public bool IsInBarrel { get { return doing == Doing.Filling && !atBrook && !waiting && time > 0.3f && time < 1.6f; } }
+
+        private bool waiting;
+        private float waited;
 
         public bool IsBusy { get { return doing == Doing.Pouring || doing == Doing.Filling; } }
 
@@ -102,12 +120,35 @@ namespace Lucent
 
         private void Begin(Doing next)
         {
+            bool resting = doing == Doing.Resting;
             doing = next;
             time = 0f;
             given = false;
             fromPosition = can.position;
             fromRotation = can.rotation;
+            waited = 0f;
+            waiting = game.hands != null && (next == Doing.Pouring || next == Doing.Filling || next == Doing.Carried && resting);
+            if (game.hands != null) game.hands.TakeCan(next != Doing.Pouring || !resting);
             if (next != Doing.Pouring) game.player.Map.SetCan(false);
+        }
+
+        // Bước tới, khom xuống, nắm lấy quai rồi bình mới rời chỗ.
+        private void Wait(float dt)
+        {
+            bool near = true;
+            if (doing != Doing.Carried)
+            {
+                Vector3 at = doing == Doing.Pouring ? PourStand : atBrook ? dip : new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ);
+                near = game.player.StepCloser(at, doing == Doing.Pouring ? 0.62f : atBrook ? 1.10f : 0.76f);
+            }
+            waited += dt;
+            if (near && game.hands.HasCan || waited > (doing == Doing.Carried ? 1.3f : LongestWait)) { waiting = false; time = 0f; return; }
+            time = 0f;
+            if (doing == Doing.Filling) // bình đang ở trên tay: đi theo người
+            {
+                can.SetPositionAndRotation(Hand(out fromRotation), fromRotation);
+                fromPosition = can.position;
+            }
         }
 
         public bool IsAtBarrel
@@ -164,9 +205,13 @@ namespace Lucent
             if (game == null || Weather == null) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             time += dt;
+            if (waiting) Wait(dt);
+            if (IsBusy) game.player.Hold();
             if (!game.story.notebook.IsOpen && Input.GetKeyDown(KeyCode.E) && !IsBusy
                 && (IsAtBarrel ? Weather.CanFill : IsAtBrook && Weather.CanFillAtBrook))
             {
+                Vector3 ahead = new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ) - game.player.BaseEye;
+                dipYaw = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg - 15f;
                 atBrook = !IsAtBarrel && FindDip(Camera.main.transform, out dip);
                 if (doing == Doing.Resting)
                 {
@@ -181,7 +226,7 @@ namespace Lucent
             {
                 case Doing.Resting:
                     // Đứng dậy với chiếc bình cạn thì xách nó theo.
-                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && !IsNearSpot(1.6f) && IsNearSpot(3f)) Begin(Doing.Carried);
+                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && game.player.IsSettled && IsNearSpot(1.45f)) Begin(Doing.Carried);
                     break;
                 case Doing.Pouring: Pouring(); break;
                 case Doing.Filling: if (atBrook) Dipping(); else Filling(); break;
@@ -195,7 +240,7 @@ namespace Lucent
 
         private bool IsNearSpot(float distance)
         {
-            Vector3 to = Camera.main.transform.position - RestPosition;
+            Vector3 to = game.player.BaseEye - RestPosition;
             to.y = 0f;
             return to.magnitude < distance;
         }
@@ -204,7 +249,7 @@ namespace Lucent
         {
             if (game.player.IsOutsideGate) { Rest(); return; } // ra khỏi cổng thì để bình lại chỗ cây
             bool full = Weather.State.can > 0;
-            if (full && (game.player.IsSeated || IsNearSpot(1.5f))) { Begin(Doing.PuttingDown); return; }
+            if (full && (game.player.IsSeated || IsNearSpot(1.25f))) { Begin(Doing.PuttingDown); return; }
             Quaternion turn;
             Vector3 at = Hand(out turn);
             Fly(fromPosition, fromRotation, at, turn, time / MoveSeconds, 0.12f);
@@ -216,8 +261,8 @@ namespace Lucent
             Transform eye = Camera.main.transform;
             Quaternion body = Quaternion.Euler(0f, eye.eulerAngles.y, 0f);
             turn = body * Quaternion.Euler(0f, -20f, 0f);
-            Vector3 at = eye.position + body * new Vector3(-0.24f, 0f, 0.05f);
-            at.y = eye.position.y - 1.62f + CarryHeight;
+            Vector3 stand = game.player.BaseEye, at = stand + body * new Vector3(-0.24f, 0f, 0.05f);
+            at.y = stand.y - 1.62f + CarryHeight;
             return at;
         }
 
@@ -271,7 +316,7 @@ namespace Lucent
         private void Filling()
         {
             float water = RainSpots.WaterHeight(Weather.State.barrel);
-            Quaternion turn = Quaternion.Euler(0f, 60f, 0f);
+            Quaternion turn = Quaternion.Euler(0f, dipYaw, 0f);
             // Bình dài hơn thân: lùi lại một chút để cả vòi lẫn quai lọt lòng thùng.
             Vector3 center = new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ) - turn * Vector3.forward * 0.09f;
             Vector3 above = center + Vector3.up * (RainSpots.BarrelRim + 0.05f), dipped = center + Vector3.up * Mathf.Max(0.12f, water - 0.17f);
@@ -299,6 +344,7 @@ namespace Lucent
         {
             float slope = Brook.Slope(dip.z);
             Vector3 upstream = new Vector3(slope, 0f, 1f).normalized, side = Vector3.Cross(Vector3.up, upstream);
+            if (Vector3.Dot(side, dip - game.player.BaseEye) < 0f) side = -side; // vòi hướng sang bờ bên kia
             Quaternion level = Quaternion.LookRotation(side), lying = Quaternion.AngleAxis(74f, side) * level;
             if (Vector3.Dot(lying * Vector3.up, upstream) < 0f) lying = Quaternion.AngleAxis(-74f, side) * level;
             Vector3 low = dip + Vector3.up * DipHeight - lying * Vector3.up * 0.10f, high = low + Vector3.up * 0.42f;
