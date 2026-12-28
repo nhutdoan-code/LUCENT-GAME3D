@@ -151,8 +151,8 @@ def owned(W, names, finger, joint=None):
     return W[:, keys].sum(1) > .5
 
 
-BAR = .0066           # ban kinh quai binh cong mot chut
-BAR_AT = np.array([0, -.0235, .0860])  # mot diem tren tim quai, trong khung ban tay
+BAR = .0107 / 1.07    # ban kinh quai binh, tinh theo co ban tay goc (ban tay trong game to hon 1,07 lan)
+BAR_AT = np.array([0, -.0262, .0845])  # mot diem tren tim quai, trong khung ban tay
 BAR_WAY = np.array([1, 0, .20]) / math.hypot(1, .20)  # quai nam ngang long ban tay, chech theo goc cac ngon
 
 
@@ -198,12 +198,38 @@ def grip(V, F, W, names, bones):
                         best = (score, (a, b, c))
         print("ngon", n, best)
         bends.update(flex(bones, n, best[1], spread))
-    # Ngon cai vong qua, ap len ngon tro
-    bends["finger1-1.L"] = turn([0, 1, 0], -18) @ turn([0, 0, 1], 38) @ turn([1, 0, 0], 10)
-    d = bones["finger1-2.L"]
-    e = bones["finger1-3.L"]
-    bends["finger1-2.L"] = turn([.35, .75, .15], -26)
-    bends["finger1-3.L"] = turn([.35, .75, .15], -34)
+    # Ngon cai vong qua ben kia quai, ap len dot giua ngon tro va ngon giua: kieu nam chat
+    base, _ = pose(V, W, names, bones, bends)
+    N = normals(base, F)
+    thumb = owned(W, names, 1)
+    tip = owned(W, names, 1, 3)
+    outer = (owned(W, names, 1, 2) | tip)[thumb]
+    others = np.flatnonzero(~thumb & (V[:, 2] > .055))
+    tree = cKDTree(base[others])
+    rng = np.random.default_rng(4)
+    best = None
+    lo, hi = np.array([-62, 0, -10, -50, -65]), np.array([5, 62, 45, 0, 0])
+    q, spread = None, None
+    for step in range(5000):
+        q = rng.uniform(lo, hi) if step < 3000 else np.clip(best[1] + rng.normal(0, 3.5, 5), lo, hi)
+        T = {"finger1-1.L": turn([0, 1, 0], q[0]) @ turn([0, 0, 1], q[1]) @ turn([1, 0, 0], q[2]), "finger1-2.L": turn([.35, .75, .15], q[3]), "finger1-3.L": turn([.35, .75, .15], q[4])}
+        P, _ = pose(V, W, names, bones, {**bends, **T})
+        m = P[thumb]
+        away, _ = to_bar(m)
+        d, i = tree.query(m)
+        inside = np.where((d < .015) & outer, ((m - base[others][i]) * N[others][i]).sum(1), 1)
+        deep = np.clip(BAR - .0006 - away, 0, None).max() + np.clip(.0002 - inside[inside < 1], 0, None).max(initial=0)
+        e = P[tip]
+        de, ie = tree.query(e)
+        on = np.exp(-(de / .004) ** 2).sum() + np.exp(-((to_bar(m)[0] - BAR) / .004) ** 2).sum() * .7
+        # Dau ngon cai phai sang toi mat ngoai cac ngon kia
+        goal = pose(V, W, names, bones, bends)[0][owned(W, names, 2, 2)].mean(0)
+        far = np.linalg.norm(e.mean(0) - goal)
+        score = on - 9000 * deep - 260 * far - .004 * (q[3] ** 2 + q[4] ** 2) ** .5
+        if best is None or score > best[0]:
+            best = (score, q, deep, far, T)
+    print("ngon cai", best[1].round(0), "lun %.4f" % best[2], "cach %.3f" % best[3])
+    bends.update(best[4])
     return bends
 
 
@@ -347,56 +373,137 @@ def halfway(a, b):
     return out
 
 
-def sleeve():
-    """Ong tay ao len: ong thang, z la quang duong 0..1 tu co tay toi vai. Shader Lucent/Wool uon theo canh tay."""
-    b = env.Builder()
-    n, turnaround = 170, np.linspace(0, 2 * np.pi, 49)
-    s = np.linspace(0, 1, n) ** 1.15
-    m = s * SLEEVE
-    r = np.interp(m, [0, .006, .038, .048, .085, .20, .28, .40, .55, .64], [.0325, .0340, .0345, .0360, .0410, .0455, .0495, .0525, .0580, .0560])
-    A, S = np.meshgrid(turnaround, m)
-    # Nep vai: don lai phia tren co ao va o khuyu
-    fold = np.exp(-((S - .085) / .030) ** 2) * .0015 * np.sin(S * 330 + 2.2 * np.sin(A) + 1.3 * np.sin(2 * A + 1))
-    fold += np.exp(-((S - .27) / .07) ** 2) * .0036 * np.sin(S * 150 + 2.6 * np.cos(A + .6)) * (.5 + .5 * np.cos(A + 1.5))
-    fold += .0014 * np.sin(3 * A + S * 40) * smooth(.06, .12, S)
-    R = r[:, None] + fold
-    inner_m, inner_r = np.array([.045, .020, .003, .0005]), np.array([.0300, .0305, .0315, .0325])
-    M = np.concatenate([np.repeat(inner_m[:, None], 49, 1), S])
-    R = np.concatenate([np.repeat(inner_r[:, None], 49, 1), R])
-    P = np.stack([np.cos(A[0])[None] * R, np.sin(A[0])[None] * R, M], -1)
-    da, ds = np.gradient(P, axis=1), np.gradient(P, axis=0)
-    da[:, 0] = da[:, -1] = P[:, 1] - P[:, -2]
+# ---------------------------------------------------------------- Canh tay va ong tay ao
+UPPER, FORE = .290, .250   # tam vai toi khuyu, khuyu toi co tay: nguoi cao khoang 1,73 m
+HAND = 1.07                # ban tay dai khoang 18,5 cm
+
+
+def spin(P, axis, degrees):
+    """Xoay tung diem mot goc rieng quanh mot truc qua goc toa do."""
+    a = np.asarray(axis, float) / np.linalg.norm(axis)
+    t = np.radians(np.broadcast_to(degrees, len(P)))[:, None]
+    return P * np.cos(t) + np.cross(a, P) * np.sin(t) + np.outer(P @ a, a) * (1 - np.cos(t))
+
+
+def arm(folder):
+    """Canh tay trai duoi thang lay tu than nguoi that. z doc theo tay (0 o khuyu, am ve vai), y phia bap tay, x phia than nguoi.
+    Tra ve luoi tu giac va vi tri."""
+    V, F, group = [], [], None
+    for line in open(os.path.join(folder, "base.obj")):
+        p = line.split()
+        if p and p[0] == "v":
+            V.append([float(q) for q in p[1:4]])
+        elif p and p[0] == "g":
+            group = p[1]
+        elif p and p[0] == "f" and group == "body":
+            F.append([int(q.split("/")[0]) - 1 for q in p[1:5]])
+    V, F = np.array(V) * SCALE * [-1, 1, 1], np.array(F)[:, ::-1]
+    sk = json.load(open(os.path.join(folder, "default.mhskel")))
+    J = {k: V[i].mean(0) for k, i in sk["joints"].items()}
+    head = lambda k: J[sk["bones"][k]["head"]]
+    S, E, H = head("upperarm01.L"), head("lowerarm01.L"), head("wrist.L")
+    w = json.load(open(os.path.join(folder, "default_weights.mhw")))["weights"]
+    mine = np.zeros(len(V))
+    for k in ("upperarm01.L", "upperarm02.L", "lowerarm01.L", "lowerarm02.L", "shoulder01.L", "wrist.L"):
+        for i, q in w[k]:
+            mine[i] += q
+    F = F[(mine[F] > .30).all(1)]
+    u, f = (E - S) / np.linalg.norm(E - S), (H - E) / np.linalg.norm(H - E)
+    n = np.cross(u, f)
+    n /= np.linalg.norm(n)
+    bend = math.degrees(math.acos(u @ f))
+    P = V - E
+    q = (P @ f + P @ u) / 2 / math.cos(math.radians(bend / 2))
+    P = spin(P, n, -bend * smooth(-.035, .035, q))
+    y = np.cross(n, u)            # phia gap khuyu
+    P = np.stack([-(P @ n), P @ y, P @ u], 1)
+    lu, lf = np.linalg.norm(E - S), np.linalg.norm(H - E)
+    z = P[:, 2]
+    # Keo cho dung ti le nguoi lon; be ngang noi theo tung doan
+    fat = np.interp(z, [-lu - .05, -lu * .5, 0, lf * .5, lf], [1.16, 1.18, 1.13, 1.12, HAND])
+    P[:, :2] *= fat[:, None]
+    P[:, 2] = np.where(z > 0, z * FORE / lf, np.maximum(z, -lu) * UPPER / lu + np.minimum(z + lu, 0) * 1.16)
+    F = F[(P[F][:, :, 2] < FORE + .02).all(1) & (P[F][:, :, 2] > -UPPER - .085).all(1)]
+    used = np.unique(F)
+    back = np.full(len(V), -1)
+    back[used] = np.arange(len(used))
+    # Tu the goc cua than so voi canh tay, de shader biet vai lech bao nhieu
+    print("BindUpper (%.4f, %.4f, %.4f) BindFront (%.4f, %.4f, %.4f)" % (*u, *y), "gap goc %.1f" % bend, "dai", lu.round(3), lf.round(3))
+    return P[used], back[F]
+
+
+def sleeve(folder):
+    """Ao len may theo canh tay that: day vai, bap tay, khuyu, thon lai o co tay. Nep gap va co bap do shader Lucent/Wool lam."""
+    P, F = arm(folder)
+    P, F = subdivide(P, F)
+    N = normals(P, F)
+    if (N * (P * [1, 1, 0])).sum() < 0:
+        F = F[:, ::-1]
+    # Lay ban kinh theo goc va chieu dai tu luoi that, roi dung lai thanh ong co hang loi deu cho mui dan thang
+    from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+    from scipy.ndimage import gaussian_filter
+    ring, rows = 73, np.concatenate([np.linspace(FORE - .014, FORE - .05, 14), np.linspace(FORE - .055, .06, 34), np.linspace(.056, -.056, 36), np.linspace(-.060, -UPPER - .040, 58), -UPPER - .040 - .058 * np.sin(np.linspace(.12, np.pi / 2, 12))])
+    zc = np.linspace(-UPPER - .07, FORE + .01, 60)
+    mid = np.stack([[(lambda q: (q.max(0) + q.min(0)) / 2)(P[np.abs(P[:, 2] - c) < .012][:, :2]) for c in zc]])[0]
+    mid[zc < -UPPER + .05] = mid[np.argmin(np.abs(zc + UPPER - .05))]
+    mid = gaussian_filter(mid, (3, 0))
+    cx, cy = np.interp(P[:, 2], zc, mid[:, 0]), np.interp(P[:, 2], zc, mid[:, 1])
+    a, r = np.arctan2(P[:, 1] - cy, P[:, 0] - cx), np.hypot(P[:, 0] - cx, P[:, 1] - cy)
+    A3, Z3, R3 = np.concatenate([a - 2 * np.pi, a, a + 2 * np.pi]), np.tile(P[:, 2], 3), np.tile(r, 3)
+    pts = np.stack([A3 * .045, Z3], 1)
+    A, Z = np.meshgrid(np.linspace(-np.pi, np.pi, ring), rows)
+    R = LinearNDInterpolator(pts, R3)(A * .045, Z)
+    R = np.where(np.isfinite(R), R, NearestNDInterpolator(pts, R3)(A * .045, Z))
+    R[:, :-1] = gaussian_filter(R[:, :-1], (1.2, 1.4), mode=("nearest", "wrap"))
+    R[:, -1] = R[:, 0]
+    # Do rong cua ao: sat co tay, rong hon o bap tay
+    R += np.interp(Z, [-UPPER - .06, -UPPER, -.14, 0, .10, FORE - .055, FORE - .040, FORE - .006], [.010, .012, .013, .011, .011, .0085, .0045, .0038])
+    # Dau tren khum lai thanh cau vai, nhin thang xuong khong thay ong ho
+    round_ = np.clip((-UPPER - .040 - rows) / .0581, 0, 1)
+    R *= np.sqrt(1 - round_ ** 2)[:, None]
+    print("chu vi ao (cm): bap", (R[np.argmin(np.abs(rows + .14))].mean() * 200 * np.pi).round(1), "khuyu", (R[np.argmin(np.abs(rows))].mean() * 200 * np.pi).round(1), "cang", (R[np.argmin(np.abs(rows - .06))].mean() * 200 * np.pi).round(1), "co tay", (R[0].mean() * 200 * np.pi).round(1))
+    # Mep trong cua co tay ao
+    inner = [(FORE - .045, -.0040), (FORE - .026, -.0036), (FORE - .0115, -.0026), (FORE - .0122, -.0008)]
+    Z = np.concatenate([np.repeat([[q] for q, _ in inner], ring, 1), Z])
+    R = np.concatenate([np.stack([R[0 if q > FORE - .03 else 13] + d for q, d in inner]), R])
+    A = np.concatenate([A[:4], A])
+    G = np.stack([np.interp(Z, zc, mid[:, 0]) + np.cos(A) * R, np.interp(Z, zc, mid[:, 1]) + np.sin(A) * R, Z], -1)
+    k = len(Z)
+    da, ds = np.gradient(G, axis=1), np.gradient(G, axis=0)
+    da[:, 0] = da[:, -1] = G[:, 1] - G[:, -2]
     N = np.cross(da, ds)
-    N /= np.linalg.norm(N, axis=-1, keepdims=True)
-    out = np.stack([np.cos(A[0]), np.sin(A[0]), 0 * A[0]], -1)
-    if (N[20] * out).sum() < 0:
+    N /= np.maximum(np.linalg.norm(N, axis=-1, keepdims=True), 1e-9)
+    if (N[40] * np.stack([np.cos(A[40]), np.sin(A[40]), 0 * A[40]], -1)).sum() < 0:
         N = -N
-    P[..., 2] /= SLEEVE
-    k = len(M)
-    shade = np.concatenate([np.array([.25, .45, .8, .95]), np.ones(n)])[:, None] * (1 - np.clip(-np.concatenate([np.zeros((4, 49)), fold]) / .006, 0, .4))
-    C = np.stack([np.full((k, 49), 255.)] * 3 + [shade * 255], -1)
-    # 72 mui quanh ong tay. Qua khuyu thi lap lai doan cham thua, nen anh khong can dai het canh tay.
-    v = np.concatenate([np.repeat(inner_m[:, None], 49, 1), S])
-    jump = int(np.searchsorted(m, .36)) + 4
-    uv = np.stack([np.repeat((A[0] / 2 / np.pi * 1.5)[None], k, 0), v / (ROWS * ROW)], -1)
-    cut = lambda a: np.concatenate([a[:jump + 1], a[jump:]])
-    P, N, C, uv = cut(P), cut(N), cut(C), cut(uv)
-    k += 1
-    uv[jump + 1:, :, 1] -= 72 / ROWS
+    shade = np.ones((k, ring))
+    shade[:4] = np.array([.25, .45, .8, .95])[:, None]
+    C = np.stack([np.full((k, ring), 255.)] * 3 + [shade * 255], -1)
+    m = FORE - .011 - Z                       # quang duong tu co tay ao
+    row = m / ROW
+    uv = np.stack([(A + np.pi) / 2 / np.pi * 1.5, row / ROWS], -1)
+    # Qua khuyu thi lap lai doan cham thua (cu 12 hang mot lan)
+    jump = 4 + int(np.argmax(row[4:, 0] > 124))
+    cut = lambda q: np.concatenate([q[:jump + 1], q[jump:]])
+    G, N, C, uv = cut(G), cut(N), cut(C), cut(uv)
+    uv[jump + 1:, :, 1] -= 84 / ROWS
+    row2 = 4 + int(np.argmax(uv[jump + 1:, 0, 1] * ROWS > 124)) + jump - 3
+    if uv[-1, 0, 1] * ROWS > 134:
+        cut = lambda q: np.concatenate([q[:row2 + 1], q[row2:]])
+        G, N, C, uv = cut(G), cut(N), cut(C), cut(uv)
+        uv[row2 + 1:, :, 1] -= 84 / ROWS
     uv[..., 1] = 1 - uv[..., 1]
-    i = np.arange(k * 49).reshape(k, 49)
+    k = len(G)
+    i = np.arange(k * ring).reshape(k, ring)
     a, c, d, e = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
-    F = np.concatenate([np.stack([a, c, d], 1), np.stack([a, d, e], 1)])
-    p, nn = P.reshape(-1, 3), N.reshape(-1, 3)
-    # Chieu mat tam giac: Unity thay mat co (b-a)x(c-a) cung phia phap tuyen
-    f = F[2000]
+    skip = np.isin(np.arange((k - 1) * (ring - 1)) // (ring - 1), [jump] + ([row2] if k > len(Z) + 1 else []))
+    T = np.concatenate([np.stack([a, c, d], 1)[~skip], np.stack([a, d, e], 1)[~skip]])
+    p, nn = G.reshape(-1, 3), N.reshape(-1, 3)
+    f = T[4000]
     if np.cross(p[f[1]] - p[f[0]], p[f[2]] - p[f[0]]) @ nn[f[0]] < 0:
-        F = F[:, [0, 2, 1]]
-    b.add(p, nn, C.reshape(-1, 4), F, uv.reshape(-1, 2), "Wool")
+        T = T[:, [0, 2, 1]]
+    b = env.Builder()
+    b.add(p, nn, C.reshape(-1, 4), T, uv.reshape(-1, 2), "Wool")
     return b
-
-
-SLEEVE = .64
 
 
 def hand(kind, V, F, W, names, bones):
@@ -416,6 +523,7 @@ def hand(kind, V, F, W, names, bones):
     P, rest, w = Q[:, :3], Q[:, 3:6], Q[:, 6:]
     P, tint, gloss = detail(P, normals(P, F), rest, normals(rest, F), w, names, bones, bends)
     N = normals(P, F)
+    P = P * HAND
     b = env.Builder()
     b.add(P, N, np.concatenate([tint, gloss[:, None] * 255], 1), np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]), rest[:, [0, 2]], "Skin")
     return b, P, N
@@ -515,18 +623,16 @@ def main():
         b, P, N = hand(kind, V, F, W, names, bones)
         b.write(os.path.join(out, "hand_%s.lmesh" % kind))
         if kind == "palm":
-            m = (np.abs(P[:, 0]) < .036) & (P[:, 2] > .042) & (P[:, 2] < .098)
-            print("PalmRest (0, %.4f, .0720)" % (P[m, 1].min() - .0010))
+            m = (np.abs(P[:, 0]) < .036) & (P[:, 2] > .045) & (P[:, 2] < .105)
+            print("PalmRest (0, %.4f, .0770)" % (P[m, 1].min() - .0010))
         if kind == "touch":
             tip = P[P[:, 2] > P[:, 2].max() - .004].mean(0)
             print("TouchTip (%.4f, %.4f, %.4f)" % tuple(tip))
     import build_rain as rain
-    q = rain.curve([(0, rain.CAN_H - .002, .055), (0, .235, .045), (0, .262, -.030), (0, .225, -.115), (0, .130, -.118), (0, .070, -rain.CAN_R + .001)], 30)
-    q = np.asarray(q)
-    k = int(q[:, 1].argmax())
-    d = q[k - 1] - q[k + 1]
-    print("HandleAt", q[k].round(4), "HandleWay", (d / np.linalg.norm(d)).round(4), "BAR_AT", BAR_AT, "BAR_WAY", BAR_WAY.round(4))
-    sleeve().write(os.path.join(out, "hand_sleeve.lmesh"))
+    h = rain.handle()
+    print("Handle:", ", ".join("new Vector3(0f, %.4ff, %.4ff)" % (y, z) for _, y, z in h[12:56:4]))
+    print("BarAt", (BAR_AT * HAND).round(4), "BarWay", BAR_WAY.round(4))
+    sleeve(source).write(os.path.join(out, "hand_sleeve.lmesh"))
     q = V[(V[:, 2] > -.075) & (V[:, 2] < -.015)]
     print("co tay: rong", q[:, 0].min().round(4), q[:, 0].max().round(4), "day", q[:, 1].min().round(4), q[:, 1].max().round(4))
     if "--khong-anh" not in sys.argv:

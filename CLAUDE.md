@@ -132,8 +132,13 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
 6. Đôi tay (menu M5.10, build_hands.py, Hands.cs, LucentSkin.shader, LucentWool.shader): đã dựng, chờ duyệt.
    - Người dùng chọn cách A: tay chỉ hiện khi đang làm việc. Làm bản gọn trước, sau này thêm việc (trồng trọt...) thì thêm tư thế.
    - Có bốn việc: cầm bình tưới, múc nước, cầm món đồ trên lòng bàn tay, chạm vào cầu hạt trước khi hạt bay. Chưa có tay cầm sổ, đặt đồ, mở cổng.
+   - Bản đầu bị chê: tay nhỏ, không có khuỷu, cầm bình ngang ngược. Người dùng yêu cầu cánh tay, cơ, cách cầm nắm phải đúng người thật và đúng biên độ khớp.
+   - ArmSolver.cs: xương dài cố định (29 và 25 cm), khuỷu 0-145, úp 80, ngửa 85, cổ tay ngửa và gập 65, nghiêng phía ngón cái 20, phía ngón út 32 (độ).
+     Chọn dáng đỡ gò bó nhất; với không tới thì cúi lưng rồi khuỵu gối, không kéo dài tay. Việc mới phải kiểm tra lại các góc này.
+   - Cách cầm bình: xách thì nắm đỉnh quai, tay buông thẳng; tưới thì tay trượt ra đoạn quai phía sau, vòi chỉ từ vai phải ra trước. Mọi việc với bình dùng tay phải, món đang cầm cất vào túi.
    - Bình chỉ rời chỗ khi tay đã nắm quai. Người tự bước lại gần, khom xuống rồi mới với tay; lúc bận tay thì không đi được, vẫn nhìn quanh được.
-   - Bàn tay lấy từ lưới gốc MakeHuman (CC0), nắm vừa đúng quai bình. Đổi quai trong build_rain.py thì chạy lại build_hands.py và chép số in ra vào Hands.cs.
+   - Bàn tay và ống tay áo dựng từ lưới gốc MakeHuman (CC0). Bắp tay, cơ cẳng tay phồng theo sức nặng của bình, tính trong LucentWool.shader. Đổi quai trong build_rain.py thì chạy lại build_hands.py và chép số in ra vào Hands.cs, WaterCan.cs.
+   - Phím G đặt món đang cầm xuống đất (StoryState.laid, tối đa 6 món), phím H mở bảng tất cả các phím (GameHud.Keys). Thêm phím mới thì ghi vào bảng đó.
    - Tay áo len dày kiểu Bắc Âu, hoa văn tự vẽ (hàm chart), ướt mưa thì sẫm lại. Cánh tay chưa đổ bóng vì chưa có thân người.
 7. Các bước sau, làm lần lượt: luống trồng 4 loại cây với 4 cách nhân giống;
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,

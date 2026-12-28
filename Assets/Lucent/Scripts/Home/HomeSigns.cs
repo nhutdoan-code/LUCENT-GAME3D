@@ -39,7 +39,13 @@ namespace Lucent
         public Transform fernFlower;
         public Vector3 ledgeFrom, ledgeStep;
 
+        // Các ngón khép lại chừng nào thì vừa ôm món đồ, đo trên từng model bằng build_hands.py.
+        private static readonly float[] Curls = { 0.30f, 0.27f, 0.51f, 0.51f, 0.30f, 0.30f, 0.12f, 0.51f, 0.30f, 0.33f, 0.42f, 0.51f, 0.18f, 0.30f, 0.51f, 0.51f };
+        private const int MostLaid = 6;
+
         private Transform[] onStool, inHand, onLedge;
+        private Transform laidRoot;
+        private int laidTarget = -1; // món dưới đất đang chỉ vào
         private float waited, lastTime, pointed, fernLooked, fernOpen;
         private bool deep;
         private int target;              // món đang chỉ vào, 0 là không có
@@ -58,6 +64,8 @@ namespace Lucent
                 onLedge[i].position = ledgeFrom + ledgeStep * i;
                 onLedge[i].gameObject.SetActive(false);
             }
+            laidRoot = new GameObject("DatXuongDat").transform;
+            laidRoot.SetParent(transform, false);
             inHand[0].parent.localScale = Vector3.one * HandScale;
             foreach (Transform t in inHand) t.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
@@ -119,7 +127,8 @@ namespace Lucent
             FollowHand(eye, busy);
             if (busy) { target = 0; return; }
             target = FindTarget(eye);
-            if (Input.GetKeyDown(KeyCode.E) && !game.player.IsSeated && !game.player.IsNearPlant && !AtBarrel) Use(eye);
+            if (Input.GetKeyDown(KeyCode.G)) PutDown(eye);
+            if (Input.GetKeyDown(KeyCode.E) && !HandBusy && !game.player.IsSeated && (!game.player.IsNearPlant || laidTarget >= 0) && !AtBarrel) Use(eye);
             TellOnce(eye);
         }
 
@@ -163,6 +172,7 @@ namespace Lucent
             game.player.Map.MoveStool(place.x, place.z);
             onStool[0].parent.position = place + Vector3.up * 0.418f;
             onStool[0].parent.rotation = stool.rotation;
+            ShowLaid();
             game.meadow.LeanToForest(State.homeSign == (int)HomeSign.FlowersLean);
         }
 
@@ -202,8 +212,19 @@ namespace Lucent
             get { return State.held > 0 && inHand[0].parent.gameObject.activeSelf ? inHand[0].parent : null; }
         }
 
-        /// <summary>Đưa món đồ theo mắt. Hands gọi lại sau khi camera đã đứng yên chỗ.</summary>
-        public void FollowEye(Transform eye)
+        /// <summary>Các ngón tay khép lại chừng nào thì vừa ôm món đang cầm.</summary>
+        public float Curl { get { return State.held > 0 ? Curls[Mathf.Min(State.held, Curls.Length) - 1] : 0.25f; } }
+
+        /// <summary>Hands đặt món đồ vào đúng lòng bàn tay.</summary>
+        public void PlaceHeld(Vector3 at, Quaternion turn, float size)
+        {
+            Transform hand = inHand[0].parent;
+            hand.SetPositionAndRotation(at, turn);
+            hand.localScale = Vector3.one * size;
+        }
+
+        // Dùng khi scene chưa có đôi tay.
+        private void FollowEye(Transform eye)
         {
             Transform hand = inHand[0].parent;
             hand.position = eye.TransformPoint(HandPlace);
@@ -213,8 +234,10 @@ namespace Lucent
         private void FollowHand(Transform eye, bool hide)
         {
             Transform hand = inHand[0].parent;
-            FollowEye(eye);
-            bool show = !hide && !game.player.IsSeated;
+            if (game.hands == null) FollowEye(eye);
+            // Đang cầm bình hay chạm cầu hạt thì món đồ nằm trong túi áo.
+            bool busy = game.can != null && game.can.NeedsHand || game.hands != null && game.hands.IsTouching;
+            bool show = !hide && !busy && (!game.player.IsSeated || game.hands != null && game.hands.IsLaying);
             if (hand.gameObject.activeSelf != show) hand.gameObject.SetActive(show);
         }
 
@@ -233,15 +256,93 @@ namespace Lucent
             return !game.player.IsSeated && eye.position.z < -7.7f && Mathf.Abs(to.x) < 1.5f && Vector3.Angle(eye.forward, to) < 48f;
         }
 
+        private bool HandBusy { get { return game.hands != null && game.hands.IsLaying || game.can != null && game.can.IsBusy; } }
+
+        // Có đôi tay thì tay đưa món đồ tới nơi rồi mọi thứ mới đổi. Đang bận xách bình thì đổi luôn.
+        private void Lay(Vector3 at, Quaternion turn, Step step)
+        {
+            if (game.hands == null || HeldItem == null) Change(step);
+            else game.hands.Lay(at, turn, delegate { Change(step); });
+        }
+
+        private void Fetch(Vector3 at, Quaternion turn, Step step)
+        {
+            if (game.hands == null || State.held > 0 || game.can != null && game.can.NeedsHand) Change(step);
+            else game.hands.Fetch(at, turn, delegate { Change(step); });
+        }
+
+        /// <summary>Phím G: đặt món đang cầm xuống đất. Nó nằm lại đó tới khi được nhặt lên.</summary>
+        private void PutDown(Transform eye)
+        {
+            if (State.held == 0 || game.player.IsSeated || HandBusy) return;
+            Vector3 at;
+            if (!FindGround(eye, out at)) { game.Say("Chỗ này không đặt đồ xuống được. Thử bước sang bên một chút."); return; }
+            float yaw = Mathf.Repeat(eye.eulerAngles.y + 40f, 360f);
+            Lay(at, Quaternion.Euler(0f, yaw, 0f), delegate
+            {
+                if (State.held == 0) return;
+                State.laid.Add(new LaidThing { thing = State.held, x = at.x, z = at.z, yaw = yaw });
+                State.held = 0;
+                // Để nhiều quá thì món nhặt được cũ nhất lẫn vào cỏ; thứ được rừng trả lại thì không bao giờ mất.
+                int old = State.laid.Count > MostLaid ? State.laid.FindIndex(delegate(LaidThing t) { return !HomeRules.IsGift(t.thing); }) : -1;
+                if (old >= 0) State.laid.RemoveAt(old);
+            });
+        }
+
+        private bool FindGround(Transform eye, out Vector3 at)
+        {
+            Vector3 e = game.player.BaseEye;
+            float here = WalkMap.HeightAt(e.x, e.z), yaw = eye.eulerAngles.y;
+            foreach (float far in new[] { 0.52f, 0.40f })
+                foreach (float side in new[] { 12f, -15f, 45f, -45f, 80f, -80f })
+                {
+                    Vector3 p = e + Quaternion.Euler(0f, yaw + side, 0f) * Vector3.forward * far;
+                    p.y = WalkMap.HeightAt(p.x, p.z);
+                    bool wet = WalkMap.BrookFlows && Brook.Covers(p.x, p.z, 0.05f) || Creek.StreamDistance(p.x, p.z) < Creek.HalfWidth(p.z) + 0.1f && p.z > 30f;
+                    if (wet || Mathf.Abs(p.y - here) > 0.12f || !game.player.Map.CanStand(p.x, p.z)) continue;
+                    if (State.laid.Exists(delegate(LaidThing t) { return (t.x - p.x) * (t.x - p.x) + (t.z - p.z) * (t.z - p.z) < 0.16f * 0.16f; })) continue;
+                    at = p;
+                    return true;
+                }
+            at = Vector3.zero;
+            return false;
+        }
+
+        private static Vector3 LaidPlace(LaidThing t) { return new Vector3(t.x, WalkMap.HeightAt(t.x, t.z), t.z); }
+
+        private void ShowLaid()
+        {
+            for (int i = laidRoot.childCount - 1; i >= 0; i--) Destroy(laidRoot.GetChild(i).gameObject);
+            for (int i = 0; i < State.laid.Count; i++)
+            {
+                LaidThing t = State.laid[i];
+                Transform shown = things[t.thing - 1].Place(laidRoot, "DatXuong_" + i, true);
+                shown.SetPositionAndRotation(LaidPlace(t) + Vector3.up * 0.004f, Quaternion.Euler(0f, t.yaw, 0f));
+            }
+        }
+
         private void Use(Transform eye)
         {
-            if (HomeRules.IsGift(State.held) && NearLedge(eye)) { Change(delegate { HomeRules.PutOnLedge(State); }); return; }
+            if (HomeRules.IsGift(State.held) && NearLedge(eye))
+            {
+                Transform spot = onLedge[HomeRules.IndexOf(State.held)];
+                Lay(spot.position, spot.rotation, delegate { HomeRules.PutOnLedge(State); });
+                return;
+            }
             if (NearStool(eye) && State.hasNotebook)
             {
+                Transform top = onStool[0].parent;
                 if (State.held == 0 && State.onStool > 0)
-                    Change(delegate { State.held = State.onStool; State.onStool = 0; State.stoolDue = false; });
+                    Fetch(top.position, top.rotation, delegate { State.held = State.onStool; State.onStool = 0; State.stoolDue = false; });
                 else if (State.held > 0 && State.onStool == 0 && !HomeRules.IsGift(State.held))
-                    Change(delegate { State.onStool = State.held; State.held = 0; });
+                    Lay(top.position, top.rotation, delegate { State.onStool = State.held; State.held = 0; });
+                return;
+            }
+            if (laidTarget >= 0)
+            {
+                if (State.held > 0) { game.Say("Tay đang cầm " + NameOf(State.held) + ". Nhấn G để đặt xuống trước."); return; }
+                LaidThing t = State.laid[laidTarget];
+                Fetch(LaidPlace(t), Quaternion.Euler(0f, t.yaw, 0f), delegate { if (State.laid.Remove(t)) State.held = t.thing; });
                 return;
             }
             // Đang cầm thứ được trả lại thì phải bày nó lên đã, để không lỡ tay làm mất.
@@ -250,8 +351,20 @@ namespace Lucent
 
         private int FindTarget(Transform eye)
         {
-            if (game.player.IsSeated || game.player.IsNearPlant || !State.gateOpen || !State.hasNotebook) return Point(0);
             Vector3 e = eye.position;
+            laidTarget = -1;
+            float nearest = 16f;
+            for (int i = 0; i < State.laid.Count && !game.player.IsSeated; i++)
+            {
+                Vector3 to = LaidPlace(State.laid[i]) - e;
+                float angle = Vector3.Angle(eye.forward, to);
+                to.y = 0f;
+                if (to.magnitude > 1.5f || angle > nearest) continue;
+                nearest = angle;
+                laidTarget = i;
+            }
+            if (laidTarget >= 0) { game.player.ClaimE(); return Point(0); }
+            if (game.player.IsSeated || game.player.IsNearPlant || !State.gateOpen || !State.hasNotebook) return Point(0);
             bool lookingDown = eye.forward.y < -0.55f;
             int found = 0;
             float best = 14f;
@@ -296,9 +409,15 @@ namespace Lucent
                 if (State.held == 0 && State.onStool > 0) return "Nhấn E để cầm lên.";
                 if (State.held > 0 && State.onStool == 0 && !HomeRules.IsGift(State.held)) return "Nhấn E để đặt lên ghế.";
             }
+            if (laidTarget >= 0 && laidTarget < State.laid.Count && State.held == 0) return "Nhấn E để nhặt lại " + NameOf(State.laid[laidTarget].thing) + ".";
             if (State.held == 0 && target > 0 && pointed > 0.35f) return "Nhấn E để nhặt " + Names[target - 1] + ".";
             return null;
         }
+
+        private static string NameOf(int thing) { return HomeRules.IsGift(thing) ? "thứ rừng trả lại" : Names[thing - 1]; }
+
+        /// <summary>Đang cầm gì đó và có thể đặt xuống, để bảng thông tin nhắc phím G.</summary>
+        public bool CanPutDown { get { return game.story != null && State.held > 0 && !game.player.IsSeated; } }
 
         private void TellOnce(Transform eye)
         {

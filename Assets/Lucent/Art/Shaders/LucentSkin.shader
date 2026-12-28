@@ -10,6 +10,7 @@ Shader "Lucent/Skin"
         _NormalStrength ("Do manh van da", Range(0, 2)) = 0.6
         _Close ("Nam lai", Range(0, 1)) = 0
         [Toggle] _Morph ("Co tu the nam", Float) = 1
+        _WristTurn ("Co tay gap", Vector) = (0, 0, 0, 1)
     }
 
     SubShader
@@ -24,6 +25,7 @@ Shader "Lucent/Skin"
             half _NormalStrength;
             float _Close;
             half _Morph;
+            float4 _WristTurn;
         CBUFFER_END
 
         struct Hand
@@ -43,9 +45,16 @@ Shader "Lucent/Skin"
             float t = _Close * _Morph, a = (1.0 - t) * (1.0 - 2.0 * t), b = 4.0 * t * (1.0 - t), c = t * (2.0 * t - 1.0);
             p = v.positionOS.xyz;
             n = v.normalOS;
-            if (t <= 0.0) return;
-            p = p * a + v.halfPosition * b + v.gripPosition * c;
-            n = normalize(n * a + v.halfNormal * b + v.gripNormal * c);
+            if (t > 0.0)
+            {
+                p = p * a + v.halfPosition * b + v.gripPosition * c;
+                n = normalize(n * a + v.halfNormal * b + v.gripNormal * c);
+            }
+            p -= n * 0.0012 * smoothstep(-0.020, -0.034, p.z); // lọt hẳn trong cổ áo
+            // Phần trên cổ tay đi theo cẳng tay, nên cổ tay gập thật chứ không gãy khúc.
+            float4 q = normalize(lerp(float4(0, 0, 0, 1), _WristTurn, smoothstep(0.014, -0.030, p.z)));
+            p += 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p);
+            n += 2.0 * cross(q.xyz, cross(q.xyz, n) + q.w * n);
         }
         ENDHLSL
 

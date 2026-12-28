@@ -1,9 +1,18 @@
 using System;
+using System.Collections.Generic;
 
 namespace Lucent
 {
     /// <summary>Các trang trong sổ. Thứ tự này được lưu vào file, chỉ thêm vào cuối, không đổi chỗ.</summary>
     public enum NotebookPage { Dandelion = 0, Birch = 1, Spruce = 2, Pine = 3, Ring = 4, Linnea = 5, ForgetMeNot = 6, Clover = 7, Bilberry = 8, Fern = 9, Moss = 10, Sedge = 11, Siskin = 12, Bumblebee = 13, Butterfly = 14 }
+
+    /// <summary>Một món đồ người chơi đã đặt xuống đất.</summary>
+    [Serializable]
+    public struct LaidThing
+    {
+        public int thing;
+        public float x, z, yaw;
+    }
 
     /// <summary>Phần truyện được lưu lại.</summary>
     [Serializable]
@@ -32,6 +41,7 @@ namespace Lucent
 
         // Dấu hiệu ở nhà, xem HomeRules
         public int held;       // món đang cầm: 0 là không, 1..8 là đồ nhặt được, 9..16 là thứ được trả lại
+        public List<LaidThing> laid = new List<LaidThing>(); // những món đã đặt xuống đất
         public int onStool;    // món nằm trên ghế, cùng cách đánh số
         public bool stoolDue;  // đã qua một đêm, chờ lúc người chơi không nhìn thì đổi
         public int ledge;      // mỗi bit là một món đã bày trên bậu cửa sổ

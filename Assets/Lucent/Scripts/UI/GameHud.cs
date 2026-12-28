@@ -6,7 +6,7 @@ namespace Lucent
     public class GameHud : MonoBehaviour
     {
         private const float PanelWidth = 270f;
-        private const float SeatedHeight = 316f;
+        private const float SeatedHeight = 338f;
         private const float Margin = 10f;
 
         public GameController game;
@@ -16,7 +16,8 @@ namespace Lucent
 
         // Chỉ phóng theo số nguyên để chữ không bị nhòe.
         private bool HasNotebook { get { return game.story != null && game.story.State.hasNotebook; } }
-        private float WalkingHeight { get { return HasNotebook ? 206f : 184f; } }
+        private float WalkingHeight { get { return (HasNotebook ? 206f : 184f) + (CanPutDown ? 44f : 22f); } }
+        private bool CanPutDown { get { return game.home != null && game.home.CanPutDown; } }
         private bool IsWalking { get { return game.player != null && !game.player.IsSeated; } }
         private static float Scale { get { return Mathf.Max(1f, Mathf.RoundToInt(Screen.height / 1000f)); } }
 
@@ -68,11 +69,18 @@ namespace Lucent
             GUI.Label(new Rect(x, y, width, 20f), "Bồ công anh mới trong vườn: " + game.meadow.Count, label);
             y += 26f;
 
-            if (IsWalking && HasNotebook) GUI.Label(new Rect(x, y - 4f, width, 22f), "Nhấn N để mở sổ", label);
+            if (IsWalking)
+            {
+                y -= 4f;
+                if (HasNotebook) { GUI.Label(new Rect(x, y, width, 22f), "N: mở sổ", label); y += 22f; }
+                if (CanPutDown) { GUI.Label(new Rect(x, y, width, 22f), "G: đặt món đang cầm xuống", label); y += 22f; }
+                GUI.Label(new Rect(x, y, width, 22f), "H: xem tất cả các phím", label);
+            }
             if (IsWalking) DrawAimDot();
             else DrawButtons(x, y, width);
 
             DrawMessage(s);
+            if (showKeys) DrawKeys();
         }
 
         private void DrawButtons(float x, float y, float width)
@@ -88,6 +96,61 @@ namespace Lucent
             if (GUI.Button(new Rect(x, y, width, 26f), "Ngắm gần cây (F)")) game.ToggleCloseLook();
             y += 31f;
             GUI.Label(new Rect(x, y, width, 22f), HasNotebook ? "E: đứng dậy đi dạo      N: mở sổ" : "Nhấn E để đứng dậy đi dạo", label);
+            GUI.Label(new Rect(x, y + 22f, width, 22f), "H: xem tất cả các phím", label);
+        }
+
+        // ---------------------------------------------------------------- Bảng phím
+        private bool showKeys;
+
+        // Phím, việc. Dòng chỉ có vế đầu là tên nhóm.
+        private static readonly string[,] Keys =
+        {
+            { "ĐI LẠI", null },
+            { "W A S D", "Đi" }, { "Shift (giữ)", "Chạy" }, { "Chuột", "Nhìn quanh; khi ngồi thì giữ chuột và kéo" },
+            { "E", "Ngồi xuống hoặc đứng dậy, khi ở cạnh cây" },
+            { "Esc", "Hiện con trỏ chuột; bấm vào màn hình để đi tiếp" },
+            { "CHĂM CÂY", null },
+            { "Q", "Tưới cây, khi ở gần bình tưới" }, { "Space", "Thả hạt, khi cầu hạt đã trắng và trời khô" },
+            { "F", "Ngắm gần cây" }, { "R", "Nhìn thẳng lại về phía cây, khi đang ngồi" }, { "T", "Tua nhanh thời gian" },
+            { "ĐỒ VẬT", null },
+            { "E", "Nhặt lên; đặt lên ghế hoặc bậu cửa sổ khi đứng gần" }, { "G", "Đặt món đang cầm xuống đất" },
+            { "E", "Múc nước đầy bình, khi đứng ở thùng hoặc suối" },
+            { "CUỐN SỔ", null },
+            { "N", "Mở hoặc đóng sổ" }, { "A D", "Lật trang" }, { "W S", "Sang vùng khác" },
+            { "KHÁC", null },
+            { "H", "Mở hoặc đóng bảng này" }, { "F3", "Số khung hình mỗi giây" }, { "F4  F6", "Phím thử: mưa, dòng suối (sẽ bỏ khi xuất bản)" }
+        };
+
+        private void Update()
+        {
+            bool reading = game.story != null && game.story.notebook.IsOpen;
+            if (reading) showKeys = false;
+            else if (Input.GetKeyDown(KeyCode.H)) showKeys = !showKeys;
+            else if (showKeys && Input.GetKeyDown(KeyCode.Escape)) showKeys = false;
+        }
+
+        private void DrawKeys()
+        {
+            const float w = 560f, line = 23f;
+            int rows = Keys.GetLength(0);
+            float h = rows * line + 5f * 8f + 28f;
+            Rect r = new Rect((Screen.width / Scale - w) * 0.5f, Mathf.Max(8f, (Screen.height / Scale - h) * 0.5f), w, h);
+            Fill(r, new Color(0.04f, 0.05f, 0.05f, 0.88f));
+            float y = r.y + 10f;
+            for (int i = 0; i < rows; i++)
+            {
+                if (Keys[i, 1] == null)
+                {
+                    y += 8f;
+                    GUI.Label(new Rect(r.x + 24f, y, w - 48f, line), Keys[i, 0], title);
+                }
+                else
+                {
+                    GUI.Label(new Rect(r.x + 24f, y, 110f, line), Keys[i, 0], label);
+                    GUI.Label(new Rect(r.x + 140f, y, w - 160f, line), Keys[i, 1], label);
+                }
+                y += line;
+            }
         }
 
         private static void DrawAimDot()

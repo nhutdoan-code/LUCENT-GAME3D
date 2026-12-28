@@ -25,6 +25,7 @@ namespace Lucent
         private Vector3 lean, leanTo, leanSpeed; // người nghiêng tới hoặc khom xuống khi tay với một vật
         private int leanFrame = -9, heldFrame = -9, stepFrame = -9;
         private Vector3 stepTo;
+        private int claimFrame = -9;
 
         public WalkMap Map { get; private set; }
         public bool IsSeated { get; private set; }
@@ -40,6 +41,9 @@ namespace Lucent
         /// <summary>Mắt ở đâu nếu người không nghiêng, không khom.</summary>
         public Vector3 BaseEye { get { return transform.position - lean; } }
 
+        /// <summary>Đang nghiêng tới, khom xuống chừng nào.</summary>
+        public Vector3 Leaning { get { return lean; } }
+
         /// <summary>Đã đứng hẳn dậy hoặc ngồi hẳn xuống.</summary>
         public bool IsSettled { get { return moving >= 1f; } }
 
@@ -48,6 +52,9 @@ namespace Lucent
 
         /// <summary>Gọi mỗi khung hình khi tay đang với một vật. Thôi gọi thì người tự thẳng lại.</summary>
         public void LeanTo(Vector3 offset) { leanTo = offset; leanFrame = Time.frameCount; }
+
+        /// <summary>Đang chỉ vào một món đồ dưới đất: phím E là để nhặt nó, không phải để ngồi xuống.</summary>
+        public void ClaimE() { claimFrame = Time.frameCount; }
 
         /// <summary>Gọi mỗi khung hình trong lúc bận tay.</summary>
         public void Hold() { heldFrame = Time.frameCount; }
@@ -62,6 +69,17 @@ namespace Lucent
             stepTo = to.normalized;
             stepFrame = Time.frameCount;
             return false;
+        }
+
+        /// <summary>Bước tới hoặc lùi ra để cách một điểm trong khoảng vừa tầm tay. Gọi mỗi khung hình.</summary>
+        public void StepRing(Vector3 point, float from, float to)
+        {
+            if (IsSeated || moving < 1f) return;
+            Vector3 v = new Vector3(point.x - x, 0f, point.z - z);
+            float d = v.magnitude;
+            if (d >= from && d <= to || d < 0.05f) return;
+            stepTo = v / d * (d > to ? 0.7f : -0.7f);
+            stepFrame = Time.frameCount;
         }
 
         /// <summary>Đủ gần để tưới, thả hạt hoặc ngồi xuống.</summary>
@@ -89,7 +107,7 @@ namespace Lucent
         private void Update()
         {
             if (reading) return;
-            if (Input.GetKeyDown(KeyCode.E) && moving >= 1f && !IsHeld)
+            if (Input.GetKeyDown(KeyCode.E) && moving >= 1f && !IsHeld && Time.frameCount - claimFrame > 1)
             {
                 if (IsSeated) StandUp();
                 else if (IsNearPlant) SitDown();

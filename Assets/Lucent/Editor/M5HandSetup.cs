@@ -70,11 +70,14 @@ namespace Lucent.EditorTools
 
         private static Hands.Arm Arm(Transform root, string side, Mesh reach, Mesh touch, Mesh sleeve, Material skin, Material still, Material wool)
         {
+            Transform rig = new GameObject("CanhTay" + side).transform;
+            rig.SetParent(root, false);
             return new Hands.Arm
             {
-                hand = Part(root, "BanTay" + side, reach, skin),
-                touch = Part(root, "BanTayCham" + side, touch, still),
-                sleeve = Part(root, "OngTay" + side, sleeve, wool)
+                rig = rig,
+                hand = Part(rig, "BanTay", reach, skin),
+                touch = Part(rig, "BanTayCham", touch, still),
+                sleeve = Part(rig, "OngTay", sleeve, wool)
             };
         }
 

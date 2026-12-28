@@ -37,9 +37,12 @@ Material:
     - _Size: 1
     m_Colors:
     - _Back: {r: 0, g: 0, b: -1, a: 0}
+    - _Chest: {r: 0, g: 0, b: 0, a: 1}
     - _Dorsal: {r: 0, g: 1, b: 0, a: 0}
     - _Elbow: {r: 0, g: 0, b: -0.25, a: 0}
+    - _Joint: {r: 0, g: 0, b: 0, a: 0}
     - _Neck: {r: 0, g: 0, b: -0.65, a: 0}
     - _Shoulder: {r: 0, g: 0, b: -0.55, a: 0}
+    - _Upper: {r: 0, g: 0, b: 0, a: 1}
     - _Wrist: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []

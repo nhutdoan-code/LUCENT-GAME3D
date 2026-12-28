@@ -12,7 +12,7 @@ namespace Lucent
         public const float BarrelRim = 0.895f;
         private const float BarrelBase = 0.055f, BarrelHeight = 0.84f;
         public const float PostX = 2.27f, PostZ = -8.40f;
-        public const float CanX = 0.70f, CanZ = 0.95f; // cạnh ụ bồ công anh, bên phải chỗ ngồi
+        public const float CanX = 0.56f, CanZ = 0.62f; // bên phải chỗ ngồi, trong tầm với
 
         /// <summary>Độ cao mặt nước trong thùng. level: 0 là cạn, 1 là đầy tới miệng.</summary>
         public static float WaterHeight(float level) { return RainWater.SurfaceAt(level * RainWater.Capacity); }

@@ -6,13 +6,10 @@ Shader "Lucent/Wool"
         _MainTex ("Hoa van dan", 2D) = "gray" {}
         [Normal] _NormalTex ("Mui dan loi lom", 2D) = "bump" {}
         _NormalStrength ("Do manh mui dan", Range(0, 2)) = 0.9
-        _Wrist ("Co tay", Vector) = (0, 0, 0, 0)
-        _Elbow ("Khuyu", Vector) = (0, 0, -0.25, 0)
-        _Shoulder ("Vai", Vector) = (0, 0, -0.55, 0)
-        _Neck ("Goc vai", Vector) = (0, 0, -0.65, 0)
-        _Back ("Huong cang tay", Vector) = (0, 0, -1, 0)
-        _Dorsal ("Huong mu ban tay", Vector) = (0, 1, 0, 0)
-        _Size ("Ti le", Float) = 1
+        _Joint ("Gap khuyu, up ngua cang tay, luc nam, luc bap tay", Vector) = (0, 0, 0, 0)
+        _Shoulder ("Khop vai", Vector) = (0, 0, 0, 0)
+        _Upper ("Huong canh tay tren", Vector) = (0, 0, 0, 1)
+        _Chest ("Than nguoi so voi canh tay", Vector) = (0, 0, 0, 1)
     }
 
     SubShader
@@ -24,31 +21,65 @@ Shader "Lucent/Wool"
 
         CBUFFER_START(UnityPerMaterial)
             half _NormalStrength;
-            float4 _Wrist, _Elbow, _Shoulder, _Neck, _Back, _Dorsal;
-            float _Size;
+            float4 _Joint, _Shoulder, _Upper, _Chest;
         CBUFFER_END
 
-        void Curve(float3 p0, float3 t0, float3 p1, float3 t1, float t, out float3 p, out float3 d)
+        // Khớp với UPPER trong build_hands.py và ArmSolver.cs. Khuỷu ở z = 0, vai ở z = -UPPER.
+        #define UPPER 0.290
+        #define FORE 0.250
+
+        float3 Turned(float4 q, float3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+        float Bell(float x, float w) { x /= w; return exp(-x * x); }
+
+        // Một điểm trên ống tay áo thẳng -> chỗ của nó khi cánh tay co gập. Trục y phía bắp tay, x phía thân người.
+        float3 Worn(float3 p)
         {
-            float a = t * t, b = a * t;
-            p = p0 * (2.0 * b - 3.0 * a + 1.0) + t0 * (b - 2.0 * a + t) + p1 * (3.0 * a - 2.0 * b) + t1 * (b - a);
-            d = p0 * (6.0 * a - 6.0 * t) + t0 * (3.0 * a - 4.0 * t + 1.0) + p1 * (6.0 * t - 6.0 * a) + t1 * (3.0 * a - 2.0 * t);
+            float flex = _Joint.x, twist = _Joint.y, squeeze = _Joint.z, pull = _Joint.w;
+            float bent = saturate(flex / 1.9);
+            float r = max(length(p.xy), 1e-4);
+            float2 way = p.xy / r;
+            float a = atan2(way.x, way.y), z = p.z;
+
+            // Bắp tay phồng lên và dồn về phía vai khi co; cơ cẳng tay căng khi nắm chặt.
+            float lift = pull * (0.003 + 0.008 * bent) * pow(saturate(way.y), 1.5) * Bell(z + lerp(0.135, 0.155, bent), 0.055);
+            lift += pull * 0.003 * pow(saturate(-way.y), 1.5) * Bell(z + 0.17, 0.06);
+            lift += squeeze * 0.0055 * pow(saturate(dot(way, float2(0.8, 0.6))), 1.5) * Bell(z - 0.065, 0.045);
+            lift += squeeze * 0.0040 * pow(saturate(dot(way, float2(-0.9, 0.3))), 1.5) * Bell(z - 0.055, 0.045);
+            // Gập khuỷu: vải dồn nếp ở mặt trong, căng ra ở mỏm khuỷu.
+            float inside = saturate(way.y * 0.75 + 0.35);
+            lift += bent * 0.0060 * inside * Bell(z, 0.055) * sin(z * 175.0 + 1.1 * cos(a * 2.0) + 0.8);
+            lift += bent * 0.0075 * pow(saturate(-way.y), 5.0) * Bell(z - 0.004, 0.020);
+            lift -= bent * 0.0030 * pow(saturate(-way.y), 2.0) * (Bell(z - 0.05, 0.022) + Bell(z + 0.05, 0.022));
+            // Vài nếp lỏng tự nhiên, nếp xoắn khi úp ngửa cẳng tay, vải dồn trên cổ áo.
+            float loose = smoothstep(FORE - 0.045, FORE - 0.085, z);
+            lift += loose * 0.0011 * (sin(z * 62.0 + a * 1.0 + 1.0) + 0.7 * sin(z * 104.0 - a * 2.0));
+            lift += loose * 0.0013 * abs(twist) * sin(z * 95.0 + a * 2.0 * sign(twist)) * smoothstep(0.0, 0.05, z);
+            lift += 0.0022 * Bell(z - (FORE - 0.070), 0.018) * sin(z * 330.0 + 1.5 * sin(a) + sin(a * 2.0));
+            p.xy += way * lift;
+
+            // Cẳng tay xoay úp ngửa: hai xương quấn nhau nên xoay dần từ khuỷu xuống cổ tay.
+            float s, c;
+            sincos(twist * smoothstep(-0.01, FORE - 0.02, z), s, c);
+            p.xy = float2(p.x * c + p.y * s, p.y * c - p.x * s);
+            // Gập quanh khớp khuỷu.
+            sincos(flex * smoothstep(-0.040, 0.040, z), s, c);
+            p.yz = float2(p.y * c + p.z * s, p.z * c - p.y * s);
+            // Cầu vai: phía thân người giữ theo thân, phía cánh tay theo cánh tay.
+            p.z += UPPER;
+            float body = 1.0 - smoothstep(-UPPER - 0.035, -UPPER + 0.095, z);
+            float4 hold = _Chest * (_Chest.w < 0.0 ? -1.0 : 1.0);
+            p = Turned(normalize(lerp(float4(0, 0, 0, 1), hold, body)), p);
+            return _Shoulder.xyz + Turned(_Upper, p);
         }
 
-        void Bend(float3 tube, float3 tubeNormal, out float3 p, out float3 n)
+        // Pháp tuyến tính lại từ mặt áo đã uốn, nên nếp gấp và bắp cơ bắt sáng đúng.
+        void Bend(float3 tube, float3 n0, out float3 p, out float3 n)
         {
-            float3 lower = _Elbow.xyz - _Wrist.xyz, upper = _Shoulder.xyz - _Elbow.xyz;
-            float l = length(lower), u = length(upper), t = tube.z;
-            float3 turn = normalize(lower / l + upper / u) * min(l, u);
-            float3 center, along;
-            float3 last = _Neck.xyz - _Shoulder.xyz, round = normalize(upper / u + last / length(last)) * length(last);
-            if (t < 0.42) Curve(_Wrist.xyz, _Back.xyz * l, _Elbow.xyz, turn, t / 0.42, center, along);
-            else if (t < 0.86) Curve(_Elbow.xyz, turn, _Shoulder.xyz, round, (t - 0.42) / 0.44, center, along);
-            else Curve(_Shoulder.xyz, round, _Neck.xyz, last, (t - 0.86) / 0.14, center, along);
-            along = normalize(along);
-            float3 side = normalize(cross(_Dorsal.xyz, -along)), up = cross(-along, side);
-            p = center + (side * tube.x + up * tube.y) * _Size;
-            n = normalize(side * tubeNormal.x + up * tubeNormal.y + along * tubeNormal.z);
+            float3 side = normalize(cross(n0, abs(n0.z) < 0.8 ? float3(0, 0, 1) : float3(0, 1, 0))), along = cross(n0, side);
+            p = Worn(tube);
+            n = normalize(cross(Worn(tube + side * 0.002) - p, Worn(tube + along * 0.002) - p));
+            p = TransformObjectToWorld(p);
+            n = TransformObjectToWorldNormal(n);
         }
         ENDHLSL
 

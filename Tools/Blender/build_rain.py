@@ -158,6 +158,14 @@ def curve(pts, n):
     return c
 
 
+HANDLE_R = .0105
+
+
+def handle():
+    """Tim quai, tu mieng truoc len dinh roi xuong lung binh. Hands.cs chep bang diem nay."""
+    return np.asarray(curve([(0, CAN_H - .002, .060), (0, .228, .052), (0, .266, .000), (0, .263, -.072), (0, .230, -.140), (0, .170, -.140), (0, .112, -.112), (0, .070, -CAN_R + .001)], 60))
+
+
 def can():
     b = env.Builder()
     zinc, rust = np.array([150, 156, 154.]), np.array([128, 96, 72.])
@@ -197,7 +205,10 @@ def can():
         g = np.stack([at + q * (np.cos(e[::4])[:, None] * u + np.sin(e[::4])[:, None] * v) for q in (.0002, .0011)])
         sheet(b, g, np.array([38, 34, 30.]), g[..., :2], "Metal", ax)
     # Quai: vong tu mieng truoc ra lung binh
-    pipe(b, curve([(0, CAN_H - .002, .055), (0, .235, .045), (0, .262, -.030), (0, .225, -.115), (0, .130, -.118), (0, .070, -CAN_R + .001)], 30), .0062, zinc * .92, sides=10)
+    # Ong tron 21 mm cho vua nam tay; phia tren de xach, doan dung phia sau de cam khi nghieng binh.
+    h = handle()
+    q = np.linspace(0, 1, len(h))
+    pipe(b, h, np.interp(q, [0, .08, .20, .86, .95, 1], [.0070, .0078, HANDLE_R, HANDLE_R, .0078, .0070]), zinc * .92, sides=16)
     return b
 
 
