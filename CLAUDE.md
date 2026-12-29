@@ -160,7 +160,11 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Phần 3a (đã dựng, chờ duyệt): tưới luống bằng phím Q khi đang xách bình (phím C xách hoặc đặt bình), héo rồi khô (GardenSim.cs, tính trong LucentCrop.shader), nhổ cây chết bằng phím E (tạm, chưa có tay làm).
      Đi rừng xa thì luống khô chậm lại. F8 là phím thử bỏ khát, bỏ khi xuất bản. Còn lại: tay gieo, chôn củ, ghim ngó, giâm cành, thu hoạch, thụ phấn.
    - Các bộ phận cây không được xuyên nhau: untangle.py xoay từng lá, từng chùm quanh chỗ mọc cho tới khi hết chạm (kiểm lúc cây trưởng thành và tươi). Sửa cây thì xem dòng "con 0" khi dựng. Số đo luống viết ở hai chỗ: GardenBeds.cs và build_garden.py.
-8. Các bước sau, làm lần lượt:
+8. Tảng đá lõm (menu M5.12, build_offering.py, OfferingStone.cs, OfferingView.cs): người dùng chọn 2026-12-29, đã dựng hình, chờ duyệt.
+   - Lý do: ghế đẩu mờ nhạt và ngoài đời không ai đặt đồ lên đó. Đá lõm (älvkvarn) có thật ở Thụy Điển, dân gian từng đặt lễ vật vào hõm. Không giải thích trong game.
+   - Nằm cạnh lối đi giữa ụ hoa và cổng, năm hõm đọng nước mưa theo WeatherState.puddle. Bảng hõm viết ở hai chỗ: OfferingStone.cs và build_offering.py.
+   - Duyệt hình xong mới chuyển việc trao đổi với rừng từ ghế sang đá; ghế chỉ còn để ngồi, để sổ. Đồ của mình (hũ, hạt giống, rổ) để trên bàn gỗ dài ngoài hiên, chưa làm.
+9. Các bước sau, làm lần lượt:
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
    đổi theo sự kiện và mùa. Rồi tới chương 4.
 

@@ -150,6 +150,21 @@ namespace Lucent.EditorTools
             Material still = Materials["Still"] = GetMaterial(water, "M_BarrelWater"); // nước đứng trong thùng
             still.SetFloat("_FlowSpeed", 0.03f);
             still.SetFloat("_Wave", 0.30f);
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Lucent/Art/Textures/T_RiverStone.png") != null)
+            {
+                ok &= Surface(surface, "Boulder", "T_RiverStone", 1.1f, 0.16f); // tảng đá lõm ngoài sân
+                Materials["Boulder"].SetFloat("_Triplanar", 1f);
+                Materials["Boulder"].SetFloat("_Tiling", 2.1f);
+                ok &= Surface(surface, "Moss", "T_Moss", 1.2f, 0f);
+                Materials["Moss"].SetFloat("_Triplanar", 1f);
+                Materials["Moss"].SetFloat("_Tiling", 4.2f);
+                Materials["Moss"].SetFloat("_Porous", 1f);
+                Material cup = Materials["Cup"] = GetMaterial(water, "M_CupWater"); // nước mưa đọng trong hõm đá
+                cup.SetFloat("_FlowSpeed", 0f);
+                cup.SetFloat("_Wave", 0.05f);
+                cup.SetFloat("_Open", 1f);
+                cup.SetColor("_DeepColor", new Color(0.030f, 0.034f, 0.026f, 1f));
+            }
             Materials["Track"] = GetMaterial(track, "M_Track");
             Materials["Track"].SetFloat("_Strength", 1f);
             ok &= SurfaceTextures.Assign(Materials["Track"], "T_Track");

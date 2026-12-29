@@ -35,6 +35,7 @@ Material:
     m_Floats:
     - _Brook: 1
     - _FlowSpeed: 0.45
+    - _Open: 0
     - _Pillow: 0
     - _Ripple: 0.32
     - _Wave: 1.3

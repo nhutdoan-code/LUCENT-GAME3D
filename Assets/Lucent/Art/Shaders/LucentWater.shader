@@ -9,6 +9,7 @@ Shader "Lucent/Water"
         _Wave ("Do gon", Range(0, 2)) = 1
         [Toggle] _Brook ("La suoi trong san", Float) = 0
         [Toggle] _Pillow ("La go nuoc don vao da", Float) = 0
+        [Toggle] _Open ("Vung nuoc giua troi (hom da)", Float) = 0
         _FlowTex ("Dong chay quanh da", 2D) = "gray" {}
         _WakeTex ("Nuoc quan sau da", 2D) = "black" {}
     }
@@ -39,6 +40,7 @@ Shader "Lucent/Water"
                 half _Wave;
                 half _Brook;
                 half _Pillow;
+                half _Open;
             CBUFFER_END
             #include "LucentBrook.hlsl"
 
@@ -360,6 +362,7 @@ Shader "Lucent/Water"
                 // Trong lòng thùng: chỉ nhìn lên thật cao mới thấy trời, thấp hơn là thành gỗ tối.
                 // Sân trống nên suối trong sân thấy trời nhiều hơn suối rừng.
                 if (_Brook > 0.5) sky = 0.16 + 0.84 * smoothstep(0.16, 0.62, r.y + 0.16 * (Noise(r.xz * 2.6 + 2.0) - 0.5));
+                if (_Open > 0.5) sky = 0.30 + 0.70 * smoothstep(0.10, 0.55, r.y);
                 if (pool) sky = 0.06 + 0.94 * smoothstep(0.50, 0.86, r.y);
                 sky = lerp(sky, 0.62, matte * 0.75);
                 half3 skyLight = SampleSH(float3(0, 1, 0));
@@ -388,10 +391,11 @@ Shader "Lucent/Water"
                     murk = _LucentBrook.z * saturate(metres / 0.05);
                 }
                 half3 body = _DeepColor.rgb * (skyLight * 1.6 + sun.color * sun.shadowAttenuation * 0.5);
-                half3 color = lerp(body, mirror, saturate(fresnel * (pool ? 3.0 : 1.6) + 0.05)) + sun.color * glint;
+                half3 color = lerp(body, mirror, saturate(fresnel * (pool ? 3.0 : _Open > 0.5 ? 3.2 : 1.6) + 0.05)) + sun.color * glint;
                 half alpha = lerp(0.25, 0.62, depth), crest = saturate(lit), trough = saturate(-lit);
                 // Nước lũ mang bùn: ngả nâu và khó nhìn thấy đáy.
                 color = lerp(color, half3(0.190, 0.128, 0.068) * (skyLight * 1.5 + sun.color * sun.shadowAttenuation * 0.55), murk * (1.0 - saturate(fresnel * 1.3)) * 0.92);
+                if (_Open > 0.5) alpha = lerp(0.50, 0.80, depth); // đá ướt dưới lớp nước mỏng sẫm hẳn lại
                 if (_Brook > 0.5) alpha = lerp(0.16 + 0.34 * depth, 0.92, murk);
                 color = lerp(color, lerp(skyLight, unity_FogColor.rgb, 0.5) * 1.1, crest * 0.75) * (1.0 - trough * 0.8);
                 alpha = max(max(alpha, fresnel), max(crest * 0.80, trough * 0.75)) * smoothstep(0.0, 0.10, depth);

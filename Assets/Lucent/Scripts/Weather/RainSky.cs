@@ -188,8 +188,14 @@ namespace Lucent
             {
                 float angle = Random.Range(0f, 6.2832f), away = 0.6f + (SplashReach - 0.6f) * Mathf.Sqrt(Random.Range(0f, 1f));
                 float x = eye.x + Mathf.Sin(angle) * away, z = eye.z + Mathf.Cos(angle) * away, y = WalkMap.HeightAt(x, z);
+                if (OfferingStone.Covers(x, z, -0.10f)) // mặt trên tảng đá
+                {
+                    splash.Plop(x, OfferingStone.Top + 0.008f, z, Random.Range(0.15f, 0.65f) * s.rain, false);
+                    continue;
+                }
                 bool hard = y > 0.1f && z < 0f || z > -7.2f && z < 28f && Mathf.Abs(x - GrassGenerator.PathCenter(z)) < 0.62f || PlantBed.Distance(x, z) < 0.30f;
                 if (!hard || RainSpots.Sheltered(x, y, z) || RainSpots.Occupied(x, z, 0.03f) || GardenBeds.Covers(x, z, 0f)) continue;
+                if (OfferingStone.Covers(x, z, 0.02f)) continue;
                 splash.Plop(x, y + 0.002f, z, Random.Range(0.15f, 0.65f) * s.rain, false);
             }
         }

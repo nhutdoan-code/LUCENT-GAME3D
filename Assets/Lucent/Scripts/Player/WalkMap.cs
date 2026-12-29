@@ -44,6 +44,7 @@ namespace Lucent
             new[] { PlantBed.CenterX, PlantBed.CenterZ, 0.36f },
             new[] { RainSpots.BarrelX, RainSpots.BarrelZ, RainSpots.BarrelRadius },
             new[] { RainSpots.PostX, RainSpots.PostZ, 0.05f },
+            OfferingStone.Rounds[0], OfferingStone.Rounds[1], OfferingStone.Rounds[2],
             new[] { 6.6f, 3.2f, 0.16f },
             new[] { 7.5f, 4.7f, 0.14f },
             new[] { -3.00f, 10.45f, 0.05f }, // cánh cổng khi đã mở

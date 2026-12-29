@@ -229,7 +229,7 @@ namespace Lucent
             }
 
             if (random.NextDouble() < Glade.ForestShare(x, z)) return random.NextDouble() > Glade.GrassChance(x, z);
-            if (IsHouse(x, z) || RainSpots.Occupied(x, z, 0.05f) || GardenBeds.Covers(x, z, -0.05f)) return true;
+            if (IsHouse(x, z) || RainSpots.Occupied(x, z, 0.05f) || GardenBeds.Covers(x, z, -0.05f) || OfferingStone.Covers(x, z, -0.05f)) return true;
             // Dưới tán rừng cỏ mọc rất thưa.
             if (!ForestClearing.Contains(x, z) && random.NextDouble() > 0.05) return true;
 

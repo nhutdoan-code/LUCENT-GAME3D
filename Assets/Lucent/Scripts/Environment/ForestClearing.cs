@@ -27,6 +27,7 @@ namespace Lucent
                 && Math.Abs(Math.Abs(x) - 9f) > 0.30f && Math.Abs(z - 10f) > 0.30f // hàng rào
                 && !RainSpots.Occupied(x, z, 0.30f)
                 && !GardenBeds.Covers(x, z, 0.20f)
+                && !OfferingStone.Covers(x, z, 0.18f)
                 && !Brook.Covers(x, z, 0.15f)
                 && x * x + z * z > 0.8f;
         }

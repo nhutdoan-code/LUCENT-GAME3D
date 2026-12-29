@@ -41,7 +41,7 @@ namespace Lucent
             flowers.Clear();
             if (saved != null)
                 foreach (MeadowFlower f in saved)
-                    if (!GardenBeds.Covers(f.x, f.z, 0.10f)) Add(f); // bản lưu cũ có thể có hoa đúng chỗ nay là luống trồng
+                    if (!GardenBeds.Covers(f.x, f.z, 0.10f) && !OfferingStone.Covers(f.x, f.z, 0.10f)) Add(f); // bản lưu cũ có thể có hoa đúng chỗ nay là luống trồng hay tảng đá
             Refresh();
         }
 

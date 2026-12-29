@@ -170,6 +170,7 @@ namespace Lucent
                 P3 p = s.player + P3.Toward(s.lookYaw + Range(-65f, 65f)) * Range(1.6f, 6.5f);
                 if (GrassGenerator.IsHouse(p.x, p.z) || GrassGenerator.DistanceToWalkable(p.x, p.z) > 1.5f) continue;
                 p.y = GuestMath.GroundAt(p.x, p.z) + (isBee ? Range(0.25f, 0.8f) : Range(0.3f, 1.5f));
+                if (OfferingStone.Covers(p.x, p.z, 0.10f)) p.y += 0.50f;
                 if (GardenBeds.Covers(p.x, p.z, 0.10f)) p.y += 1.45f; // bay trên ngọn đậu, không xuyên qua cây
                 target = p;
                 return;

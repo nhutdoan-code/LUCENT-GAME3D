@@ -269,7 +269,7 @@ namespace Lucent
 
         private static bool CanStand(float x, float z)
         {
-            return Math.Abs(x) < 8.4f && z > -6.5f && z < 9.3f && !GrassGenerator.IsHouse(x, z) && PlantBed.Distance(x, z) > 0.30f && !Brook.Covers(x, z, 0.10f) && !GardenBeds.Covers(x, z, 0.12f);
+            return Math.Abs(x) < 8.4f && z > -6.5f && z < 9.3f && !GrassGenerator.IsHouse(x, z) && PlantBed.Distance(x, z) > 0.30f && !Brook.Covers(x, z, 0.10f) && !GardenBeds.Covers(x, z, 0.12f) && !OfferingStone.Covers(x, z, 0.12f);
         }
 
         private void TickForage(float dt, Surroundings s)
