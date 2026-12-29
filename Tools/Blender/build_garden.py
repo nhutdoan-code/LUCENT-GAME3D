@@ -47,21 +47,89 @@ def soil_y(kind, x, z):
 CURRANTS = ((-.02, -.36), (.04, .40))
 
 
+RELIEF = None
+
+
+def old_log(b, rng, start, end, r, tone):
+    """Than go cu: tho noi go, khe nut lom that, hai dau mon tron va sut."""
+    global RELIEF
+    if RELIEF is None:
+        import cv2
+        import build_bed_wood
+        h = build_bed_wood.bark_side(None)
+        RELIEF = cv2.GaussianBlur(np.tile(h, (3, 3)), (0, 0), 3.0)[h.shape[0]:2 * h.shape[0], h.shape[1]:2 * h.shape[1]]
+    start, end = np.asarray(start, float), np.asarray(end, float)
+    d = end - start; length = np.linalg.norm(d); d = d / length
+    side = unit(np.cross(d, UP)); up = np.cross(side, d)
+    sides, rings = 56, int(length / .024) + 5
+    ph = [rng.uniform(0, 6.28) for _ in range(8)]
+    along_ = np.concatenate([[0, .004, .011, .022], np.linspace(.04, length - .04, rings - 8), length - np.array([.022, .011, .004, 0])])
+    S, A = np.meshgrid(along_, np.linspace(0, 2 * math.pi, sides + 1), indexing="ij")
+    uv = np.stack([A / (2 * math.pi) + round(ph[0], 3), S / 1.7 + ph[1]], -1)
+    hh, ww = RELIEF.shape
+    px = (uv[..., 0] % 1) * ww; py = ((-uv[..., 1]) % 1) * hh       # hang dau cua anh la v = 1
+    rough = np.clip(RELIEF[py.astype(int) % hh, px.astype(int) % ww], -9, 2.2)
+    R = r * (1 + .045 * np.cos(A * 2 + ph[2]) + .035 * np.cos(A * 3 + ph[3] + S * 1.1) + .020 * np.cos(A * 5 + ph[4] - S * 1.7) + .022 * np.sin(S * 6 + ph[5]) * np.cos(A + ph[6]))
+    R = R + rough * .0011
+    e = np.minimum(S, length - S)
+    chip = .0035 * np.sin(A * 4 + ph[6]) * np.sin(A * 9 + ph[7]) + .0025 * np.sin(A * 17 + ph[5])
+    worn = np.clip(1 - e / .030, 0, 1)
+    R = R - (.0085 * worn ** 2.2 + np.clip(chip, 0, 1) * worn * 1.6)
+    bow = .005 * np.sin(S / length * math.pi * 1.7 + ph[7])
+    radial = np.cos(A)[..., None] * side + np.sin(A)[..., None] * up
+    P = start + S[..., None] * d + bow[..., None] * side + R[..., None] * radial
+    P[:, -1] = P[:, 0]
+    n, m = P.shape[:2]
+    i = np.arange(n * m).reshape(n, m)
+    q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+    f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    p = P.reshape(-1, 3)
+    if np.dot(np.cross(p[f[0][1]] - p[f[0][0]], p[f[0][2]] - p[f[0][0]]), radial.reshape(-1, 3)[f[0][0]]) < 0:
+        f = f[:, [0, 2, 1]]
+    g = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    N = np.zeros_like(p)
+    for a in range(3):
+        np.add.at(N, f[:, a], g)
+    N = N.reshape(n, m, 3); N[:, 0] = N[:, -1] = N[:, 0] + N[:, -1]
+    N = unit(N.reshape(-1, 3))
+    tone = np.asarray(tone, float)
+    c = np.repeat(tone[None], len(p), 0) * (.95 + .09 * np.sin(S * 3 + ph[5])).reshape(-1, 1)
+    ao = (245 + np.clip(rough, -9, 0) * 11).reshape(-1, 1)
+    wet = 1 - smooth(.0, .13, p[:, 1])[:, None]       # chan go hut nuoc tu dat: sam va xanh reu
+    c = c * (1 - wet * np.array([.42, .34, .44]))
+    b.add(p, N, np.concatenate([c, ao], 1), f, uv.reshape(-1, 2), "WoodBed")
+    for k, nn in ((0, -d), (n - 1, d)):               # mat cua, hoi lom o giua vi go co lai
+        ring = P[k, :-1]; mid = ring.mean(0)
+        pts, tex = [mid - nn * .004], [[.5, .5]]
+        ang = np.arange(sides) * 2 * math.pi / sides
+        for s_ in (.5, 1.0):
+            pts += list(mid + (ring - mid) * s_ - nn * .002 * (1 - s_)); tex += [[.5 + .49 * s_ * math.cos(a), .5 + .49 * s_ * math.sin(a)] for a in ang]
+        g = [(0, 1 + j, 1 + (j + 1) % sides) for j in range(sides)]
+        for j in range(sides):
+            x, y = 1 + j, 1 + (j + 1) % sides
+            g += [(x, x + sides, y + sides), (x, y + sides, y)]
+        pts = np.array(pts)
+        if np.dot(np.cross(pts[1] - pts[0], pts[2] - pts[0]), nn) < 0:
+            g = [(x, z, y) for x, y, z in g]
+        wet = 1 - smooth(.0, .13, pts[:, 1])[:, None]
+        b.add(pts, nn, np.concatenate([tone * (1 - wet * np.array([.42, .34, .44])), np.full((len(pts), 1), 235.)], 1), g, tex, "EndBed")
+
+
 def bed(name):
     """Khung go tron hai lop, dau go gac cheo o goc nhu tuong nha, va mat dat."""
     b = env.Builder()
     rng = random.Random(51 if name == "A" else 52)
     cx, cz = BEDS[name]
-    tones = [(134, 116, 94), (122, 108, 92), (146, 126, 100), (112, 100, 86)]
+    tones = [(130, 128, 124), (118, 116, 114), (140, 134, 126), (112, 112, 108)]   # mau that nam trong T_WoodBed
     x, z = HALF_X - LOG_R, HALF_Z - LOG_R
     for k in range(2):
         for s in (-1, 1):
             r = LOG_R * rng.uniform(.96, 1.04)
             y = .058 + k * .110
-            env.log(b, rng, (cx + s * x, y, cz - HALF_Z - .07), (cx + s * x + rng.uniform(-.006, .006), y, cz + HALF_Z + .06), r, r * .93, 18, 26, rng.choice(tones), .006)
+            old_log(b, rng, (cx + s * x, y, cz - HALF_Z - .07), (cx + s * x + rng.uniform(-.006, .006), y, cz + HALF_Z + .06), r, rng.choice(tones))
             y += .055
             r = LOG_R * rng.uniform(.95, 1.02)
-            env.log(b, rng, (cx - HALF_X - .06, y, cz + s * z), (cx + HALF_X + .07, y, cz + s * z), r, r * .94, 18, 12, rng.choice(tones), .004)
+            old_log(b, rng, (cx - HALF_X - .06, y, cz + s * z), (cx + HALF_X + .07, y, cz + s * z), r, rng.choice(tones))
     # Dat: luoi min, chia doi cho hai loai cay, mep dat ap sat go
     n, m = 60, 190
     gx, gz = np.linspace(-IN_X - .05, IN_X + .05, n), np.linspace(-IN_Z - .05, IN_Z + .05, m)

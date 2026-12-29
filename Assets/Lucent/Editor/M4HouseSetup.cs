@@ -121,6 +121,8 @@ namespace Lucent.EditorTools
                 ok &= Surface(surface, "Soil", "T_Soil", 1.0f, 0.04f);
                 Materials["Soil"].SetFloat("_Triplanar", 1f);
                 Materials["Soil"].SetFloat("_Tiling", 1.43f);
+                ok &= Surface(surface, "WoodBed", "T_WoodBed", 1.2f, 0.06f); // gỗ khung luống: phơi nắng mưa, sẫm và cũ hơn gỗ nhà
+                ok &= Surface(surface, "EndBed", "T_EndBed", 1.0f, 0.05f);
                 ok &= Surface(surface, "BarkTwig", "T_BarkSpruce", 0.5f, 0.15f);
                 Material fruit = Materials["Fruit"] = GetMaterial(surface, "M_Fruit"); // vỏ quả nhẵn bóng, màu lấy từ model
                 fruit.SetFloat("_NormalStrength", 0f);
