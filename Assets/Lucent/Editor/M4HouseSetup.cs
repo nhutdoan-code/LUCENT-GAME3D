@@ -131,6 +131,7 @@ namespace Lucent.EditorTools
                 twig.SetFloat("_Translucency", 0f);
                 twig.SetFloat("_Sway", 0.35f);
                 Material fruit = Materials["Fruit"] = GetMaterial(growing, "M_CropFruit"); // vỏ quả nhẵn bóng, màu lấy từ model
+                ok &= SurfaceTextures.Assign(fruit, "T_CropFruit");
                 fruit.SetFloat("_Translucency", 0.1f);
                 fruit.SetFloat("_Sway", 0.35f);
                 fruit.SetFloat("_Gloss", 1f);

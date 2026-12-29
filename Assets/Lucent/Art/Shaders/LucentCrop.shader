@@ -53,12 +53,12 @@ Shader "Lucent/Crop"
             float3 normalOS : NORMAL;
             half4 color : COLOR;
             float2 uv : TEXCOORD0;
-            float4 pivotBirth : TEXCOORD1; // xyz: chỗ mọc ra, w: ngày sinh
+            float4 pivotBirth : TEXCOORD1; // xyz: chỗ mọc ra, w: ngày sinh + 10 * độ rung (mỗi nấc 0,25 mm)
             float4 rootEnd : TEXCOORD2;    // xyz: gốc cây, w: ngày rụng + 10 * loại
         };
 
-        // Loại: 0 lá, 1 thân dài dần, 2 quả dâu, 3 quả lý chua, 4 hoa và cuống, 5 đứng yên (cọc, rơm), 6 quả đậu, 7 đài quả, 8 lá sẽ ngả vàng khi già.
-        struct Organ { float3 p; float size; float kind; float age; };
+        // Loại: 0 lá, 1 thân dài dần, 2 quả dâu, 3 quả lý chua, 4 hoa và cuống, 5 đứng yên (cọc, rơm), 6 quả đậu, 7 đài quả, 8 lá sẽ ngả vàng khi già, 9 hạt trên quả dâu.
+        struct Organ { float3 p; float size; float kind; float age; float birth; float flex; };
 
         Organ Grow(Attributes v)
         {
@@ -66,25 +66,30 @@ Shader "Lucent/Crop"
             o.p = v.positionOS.xyz;
             o.kind = floor(v.rootEnd.w * 0.1 + 0.001);
             o.size = 1.0;
-            o.age = _Growth - v.pivotBirth.w;
+            float loose = floor((v.pivotBirth.w + 1.0) * 0.1);
+            o.birth = v.pivotBirth.w - loose * 10.0;
+            o.age = _Growth - o.birth;
+            o.flex = 0.0;
             if (o.kind > 4.5 && o.kind < 5.5) return o;
             float end = v.rootEnd.w - o.kind * 10.0;
-            float span = o.kind < 0.5 || o.kind > 7.5 ? 0.14 : o.kind < 1.5 || (o.kind > 3.5 && o.kind < 4.5) ? 0.05 : 0.22;
+            float span = o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5) ? 0.14 : o.kind < 1.5 ? 0.018 : o.kind > 3.5 && o.kind < 4.5 ? 0.05 : 0.22;
             float whole = lerp(_Small, 1.0, smoothstep(0.0, _Full, _Growth));
             float own = smoothstep(0.0, span, o.age) * (1.0 - smoothstep(end - 0.04, end, _Growth));
+            if (o.kind > 0.5 && o.kind < 1.5) own *= lerp(_Translucency < 0.01 ? 0.38 : 0.80, 1.0, smoothstep(0.0, 0.35, o.age)); // chồi non mảnh, già thì to ra
             o.p = v.pivotBirth.xyz + (o.p - v.pivotBirth.xyz) * own;
             o.p = v.rootEnd.xyz + (o.p - v.rootEnd.xyz) * whole;
-            if (_Flat > 0.5 && (o.kind < 0.5 || o.kind > 7.5)) o.p.y = max(o.p.y, v.rootEnd.y + 0.022);
+            if (_Flat > 0.5 && (o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5))) o.p.y = max(o.p.y, v.rootEnd.y + 0.022);
             o.size = own * whole;
+            o.flex = loose * 0.00025 * o.size;
             return o;
         }
 
         // Màu theo tuổi: quả đổi màu khi chín, lá khoai vàng dần từ gốc lên khi củ đã già.
-        half3 Aged(half3 c, Organ o)
+        half3 Aged(half3 c, Organ o, float side)
         {
             if (o.kind > 1.5 && o.kind < 2.5)
             {
-                float k = smoothstep(0.10, 0.28, o.age);
+                float k = smoothstep(0.10, 0.28, o.age + side * 0.025); // mặt hứng nắng đỏ trước
                 return lerp(lerp(half3(0.434, 0.552, 0.209), half3(0.73, 0.434, 0.305), saturate(k * 2.0)), c, saturate(k * 2.0 - 1.0));
             }
             if (o.kind > 2.5 && o.kind < 3.5)
@@ -92,30 +97,36 @@ Shader "Lucent/Crop"
                 float k = smoothstep(0.06, 0.20, o.age);
                 return lerp(lerp(half3(0.21, 0.305, 0.065), half3(0.13, 0.012, 0.02), saturate(k * 2.0)), c, saturate(k * 2.0 - 1.0));
             }
-            if (o.kind > 7.5) c *= lerp(half3(0.42, 0.78, 0.95), half3(1, 1, 1), smoothstep(0.38, 0.62, o.age)); // lúc non vẫn xanh
+            if (o.kind > 8.5) c = lerp(c * half3(0.62, 0.95, 0.70), c, smoothstep(0.08, 0.22, o.age)); // hạt xanh nhạt rồi vàng nâu
+            else if (o.kind > 7.5) c *= lerp(half3(0.42, 0.78, 0.95), half3(1, 1, 1), smoothstep(0.38, 0.62, o.age)); // lúc non vẫn xanh
             else if (_Aging > 0.0 && o.kind < 1.5)
             {
                 // Lá mọc trước tàn trước; mỗi lá sớm muộn khác nhau, vàng xỉn rồi nâu ở gần gốc.
-                float birth = _Growth - o.age;
-                float own = frac(sin(birth * 913.7) * 437.58);
-                float turn = 0.78 + 0.22 * birth + 0.16 * own;
+                float own = frac(sin(o.birth * 913.7) * 437.58);
+                float turn = 0.78 + 0.22 * o.birth + 0.16 * own;
                 float old = _Aging * smoothstep(turn, turn + 0.16, _Growth);
                 half3 dry = lerp(half3(2.15, 1.12, 0.62), half3(1.35, 0.60, 0.42), smoothstep(turn + 0.14, turn + 0.24, _Growth));
                 c *= lerp(half3(1, 1, 1), dry, old * (o.kind < 0.5 ? 1.0 : 0.5));
             }
+            if (o.kind > 0.5 && o.kind < 1.5) c *= lerp(half3(0.80, 1.25, 0.55), half3(1, 1, 1), smoothstep(0.02, 0.16, o.age)); // chồi non còn xanh
             return c;
         }
 
-        float3 LeafSway(float3 p, float height, float2 uv, float size)
+        // Cả cây nghiêng theo gió tùy độ cao, nên lá, cuống và quả luôn đi cùng nhau.
+        // Riêng phiến lá rung thêm quanh cuống của nó; thân, cuống, hoa, quả có độ rung bằng 0 nên không bao giờ rời nhau.
+        float3 LeafSway(Organ o, float3 foot)
         {
+            float3 p = TransformObjectToWorld(o.p);
+            if (o.kind > 4.5 && o.kind < 5.5) return p;
+            float height = max(o.p.y - 0.2, 0.0);
             float2 q = p.xz * 0.35 - _LucentWind.zw * 0.45;
             float gust = 0.55 + 0.45 * sin(q.x * 1.3 + q.y * 0.9);
-            p.xz += _LucentWind.xy * 0.0011 * height * height * gust * _Sway * step(0.0001, size);
-            // Mỗi ô ảnh có gốc cành ở đáy: đầu cành rung nhiều hơn gốc.
-            float tip = frac(uv.y * 2.0);
-            float2 r = p.xz * 1.7 - _LucentWind.zw * 1.5;
-            float3 flutter = float3(sin(r.x + p.y * 2.3), 0.7 * sin(r.y * 1.4 + p.y * 1.9), cos(r.y + p.y * 2.6));
-            return p + flutter * 0.030 * tip * tip * _Sway * size;
+            p.xz += _LucentWind.xy * 0.0011 * height * height * gust * _Sway;
+            float3 home = TransformObjectToWorld(foot);
+            float2 r = home.xz * 1.7 - _LucentWind.zw * 1.5;
+            float2 near = (p.xz - home.xz) * 5.0;
+            float strong = saturate(0.35 + 0.12 * length(_LucentWind.xy)) * gust;
+            return p + float3(0.35 * sin(r.x + home.y * 5.3 + near.x), sin(r.y * 1.4 + home.y * 4.1 + near.y), 0.35 * cos(r.y + home.y * 6.1 + near.x)) * o.flex * strong;
         }
         ENDHLSL
 
@@ -148,16 +159,16 @@ Shader "Lucent/Crop"
             {
                 Varyings o;
                 Organ g = Grow(v);
-                o.positionWS = LeafSway(TransformObjectToWorld(g.p), max(g.p.y, 0.0), v.uv, g.kind > 4.5 && g.kind < 5.5 ? 0.0 : g.size);
+                o.positionWS = LeafSway(g, v.pivotBirth.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 half3 c = v.color.rgb;
-                o.color = half4(Aged(c * (c * (c * 0.305306011h + 0.682171111h) + 0.012522878h), g), v.color.a);
+                o.color = half4(Aged(c * (c * (c * 0.305306011h + 0.682171111h) + 0.012522878h), g, v.normalOS.y), v.color.a);
                 o.uvFog = float3(v.uv, ComputeFogFactor(o.positionCS.z));
                 return o;
             }
 
-            half4 Frag(Varyings i) : SV_Target
+            half4 Frag(Varyings i, bool upside : SV_IsFrontFace) : SV_Target
             {
                 float2 uv = i.uvFog.xy;
                 half4 leaf = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
@@ -184,6 +195,9 @@ Shader "Lucent/Crop"
                 float3 n = normalize(soft + (tangent * t.x + bitangent * t.y) * scale * 0.8);
 
                 half3 albedo = saturate(leaf.rgb * i.color.rgb * _BaseColor.rgb * 4.6);
+                // Mặt dưới lá nhạt và xám hơn vì có lông tơ, gần như không bóng.
+                half under = (uv.y < 0.5 || uv.x < 0.5) && _Gloss < 0.01 && !upside ? 1.0h : 0.0h;
+                albedo = lerp(albedo, lerp(albedo, dot(albedo, 0.333h).xxx, 0.35h) * 1.45h, under);
                 half ao = saturate(i.color.a * 1.08);
                 half wet = _LucentRain.y;
                 albedo *= lerp(1.0h, 0.84h, wet);
@@ -199,11 +213,11 @@ Shader "Lucent/Crop"
 
                 float3 halfway = sun.direction + viewDir;
                 halfway /= max(length(halfway), 0.0001);
-                color += light * pow(saturate(dot(n, halfway)), lerp(20.0, 40.0, wet)) * lerp(0.05, 0.15, wet) * ao;
+                color += light * pow(saturate(dot(n, halfway)), lerp(20.0, 40.0, wet)) * lerp(0.05, 0.15, wet) * ao * (1.0h - 0.8h * under);
                 color += SampleSH(n) * wet * ao * 0.018h;
                 // Vỏ quả nhẵn: một đốm nắng nhỏ và ánh trời ở mép.
                 half rim = pow(1.0 - saturate(dot(soft, viewDir)), 4.0);
-                color += (light * pow(saturate(dot(soft, halfway)), 70.0) * 0.35 + SampleSH(reflect(-viewDir, soft)) * (0.03h + 0.30h * rim) * ao) * _Gloss;
+                color += (light * pow(saturate(dot(n, halfway)), 90.0) * 0.55 + SampleSH(reflect(-viewDir, soft)) * (0.03h + 0.30h * rim) * ao) * _Gloss;
                 return half4(MixFog(clamp(color, 0.0, 6.0), i.uvFog.z), alpha);
             }
             ENDHLSL
@@ -237,7 +251,7 @@ Shader "Lucent/Crop"
                 o.uv = v.uv;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 Organ g = Grow(v);
-                float3 p = LeafSway(TransformObjectToWorld(g.p), max(g.p.y, 0.0), v.uv, g.kind > 4.5 && g.kind < 5.5 ? 0.0 : g.size);
+                float3 p = LeafSway(g, v.pivotBirth.xyz);
                 float4 clip = TransformWorldToHClip(ApplyShadowBias(p, o.normalWS, _LightDirection));
                 #if UNITY_REVERSED_Z
                     clip.z = min(clip.z, UNITY_NEAR_CLIP_VALUE);
@@ -280,7 +294,7 @@ Shader "Lucent/Crop"
                 o.uv = v.uv;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 Organ g = Grow(v);
-                float3 p = LeafSway(TransformObjectToWorld(g.p), max(g.p.y, 0.0), v.uv, g.kind > 4.5 && g.kind < 5.5 ? 0.0 : g.size);
+                float3 p = LeafSway(g, v.pivotBirth.xyz);
                 o.positionCS = TransformWorldToHClip(p);
                 return o;
             }
@@ -316,7 +330,7 @@ Shader "Lucent/Crop"
                 o.uv = v.uv;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 Organ g = Grow(v);
-                float3 p = LeafSway(TransformObjectToWorld(g.p), max(g.p.y, 0.0), v.uv, g.kind > 4.5 && g.kind < 5.5 ? 0.0 : g.size);
+                float3 p = LeafSway(g, v.pivotBirth.xyz);
                 o.positionCS = TransformWorldToHClip(p);
                 return o;
             }

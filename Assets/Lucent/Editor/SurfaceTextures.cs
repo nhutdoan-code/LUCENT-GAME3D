@@ -30,13 +30,14 @@ namespace Lucent.EditorTools
             if (importer == null) { Debug.LogError("Lucent: thiếu ảnh " + path); return null; }
 
             bool foliage = name.StartsWith("T_Foliage"), decal = name.StartsWith("T_Track");
+            int size = name.StartsWith("T_FoliageCrops") ? 4096 : 2048; // lá trong luống được nhìn sát mặt
             TextureImporterType type = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (importer.textureType != type || importer.anisoLevel != 8)
+            if (importer.textureType != type || importer.anisoLevel != 8 || importer.maxTextureSize != size)
             {
                 importer.textureType = type;
                 importer.sRGBTexture = !isNormal;
                 importer.anisoLevel = 8;
-                importer.maxTextureSize = 2048;
+                importer.maxTextureSize = size;
                 importer.mipmapEnabled = true;
                 importer.wrapMode = foliage || decal ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
                 if (foliage && !isNormal)

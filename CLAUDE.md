@@ -153,7 +153,11 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Đất luống (build_soil.py): vụn xốp góc cạnh đủ cỡ, mờ, không có viên tròn nhẵn như sỏi. Đất ướt chỉ sẫm lại, không bóng (_Porous trong LucentSurface). Mặt luống nhấp nhô theo đúng ảnh T_Soil.
    - Phần 2 (đã dựng, chờ duyệt): cây lớn liên tục theo một con số từ 0 tới 1 (GardenView, lưu trong SaveData.garden), không tráo model. Mỗi lá, hoa, quả nhớ chỗ mọc,
      ngày sinh, ngày rụng (GrowBuilder ghi trong .lmesh bản 3), LucentCrop.shader tính hình. Lá non phải xanh, chỉ lá già mới vàng. F7 là phím thử, bỏ khi xuất bản.
-   - Bỏ bê thì cây héo, chăm lại thì hồi; không mất cây. Lá chạm quả hoặc gỗ thì tự bỏ khi dựng (prune, outside_logs). Số đo luống viết ở hai chỗ: GardenBeds.cs và build_garden.py.
+   - Chỉ phiến lá được rung (độ rung ghi theo từng đỉnh); thân, cuống, đài, hoa, quả đi cùng nhau, cọc và cành giâm đứng yên. Người dùng từng bắt lỗi cành khô rung và cuống dâu bay.
+     Lá, hoa, quả phải đủ chi tiết để nhìn sát mặt: hạt dâu nằm trong hố, đài có lông, nhị, nhụy, gân lá chạy tới răng cưa (build_crop_textures.py, T_FoliageCrops 4096, T_CropFruit).
+   - Phần 3, người dùng chốt 2026-12-29 (chỉ cho cây trong luống, thay cho luật "không mất cây"): thiếu nước thì héo, khô từ lá gốc lên; tưới kịp thì lá tươi lại theo tỷ lệ,
+     lá khô quá lâu không xanh lại; cây có thể chết hẳn. Ong bướm thụ phấn đúng loài, đúng lúc hoa nở. Thu hoạch xong đi đâu: đang chờ người dùng chọn.
+   - Lá chạm quả hoặc gỗ thì tự bỏ khi dựng (prune, outside_logs). Số đo luống viết ở hai chỗ: GardenBeds.cs và build_garden.py.
 8. Các bước sau, làm lần lượt:
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
    đổi theo sự kiện và mùa. Rồi tới chương 4.
