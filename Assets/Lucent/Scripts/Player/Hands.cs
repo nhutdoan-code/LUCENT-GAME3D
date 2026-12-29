@@ -47,6 +47,7 @@ namespace Lucent
         {
             public Transform rig, hand, touch, sleeve;
             [NonSerialized] public bool right;
+            [NonSerialized] public float pronated;
             [NonSerialized] public float near, close, swivel, squeeze, pull, give, force, tuck;
             [NonSerialized] public Quaternion turn = Quaternion.identity; // hướng bàn tay tại chỗ làm việc
             [NonSerialized] public Quaternion aim = Quaternion.identity; // dáng đang nhắm tới; tay chuyển êm về đó
@@ -103,6 +104,14 @@ namespace Lucent
         private const float FingerDrop = 0.043f; // lòng bàn tay úp cách mặt đất chừng này thì đầu ngón vừa chạm đất
         private float layHigh = FingerDrop;
         private float lay;
+        // Nhón bằng đầu ngón: dùng khi món đồ nằm trong hõm đá, cả bàn tay không lọt vào được.
+        private bool pinching;
+        private float pinchCurl, tuckIn; // tuckIn: món tròn to thì lăn sát các ngón khi chuyền từ đầu ngón vào lòng bàn tay
+        // Hướng các đầu ngón chỉ tới. Mở rộng ngón thì nghiêng bàn tay về phía ngón cái, để ngón cái và ngón trỏ cùng chạm một lúc.
+        private Vector3 PinchAxis { get { return Vector3.Lerp(new Vector3(0.50f, -0.72f, 0.48f), new Vector3(0.05f, -0.70f, 0.71f), (pinchCurl - 0.22f) / 0.45f).normalized; } }
+        // Điểm giữa đầu ngón cái và đầu ngón trỏ khi các ngón khép chừng c, đo trên lưới bàn tay.
+        private static Vector3 PinchPoint(float c) { return new Vector3(0.0458f - 0.038f * c, -0.0405f - 0.0235f * c, 0.1405f - 0.047f * c); }
+
         private int laying; // 1 đang đặt xuống, -1 đang đưa lên, 2 đang với tới để nhặt
 
         private const float TouchReach = 0.55f, TouchHold = 0.35f;
@@ -160,12 +169,15 @@ namespace Lucent
         }
 
         /// <summary>Đặt món đồ đang cầm xuống một chỗ rồi mới gọi done. Không với tới thì giữ nguyên trên tay và gọi missed.</summary>
-        public void Lay(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null)
+        public void Lay(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null, float grip = 0f)
         {
             if (IsLaying) return;
             layAt = at;
             layTurn = turn;
-            layHigh = Mathf.Max(tall + 0.003f, FingerDrop);
+            pinching = grip > 0f;
+            pinchCurl = grip;
+            tuckIn = pinching && (grip < 0.3f || tall > 0.05f) ? 0.016f : 0f;
+            layHigh = pinching ? (grip < 0.3f ? tall + (tall < 0.03f ? 0.012f : 0.004f) : Mathf.Max(tall * 0.62f, 0.008f)) : Mathf.Max(tall + 0.003f, FingerDrop);
             laying = 1;
             lay = 0f;
             wait = 0f;
@@ -174,12 +186,15 @@ namespace Lucent
         }
 
         /// <summary>Với tay tới món đồ, chỉ gọi done khi các ngón đã khép quanh nó, rồi đưa lên. Không với tới thì gọi missed.</summary>
-        public void Fetch(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null)
+        public void Fetch(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null, float grip = 0f)
         {
             if (IsLaying) return;
             layAt = at;
             layTurn = turn;
-            layHigh = Mathf.Max(tall + 0.003f, FingerDrop);
+            pinching = grip > 0f;
+            pinchCurl = grip;
+            tuckIn = pinching && (grip < 0.3f || tall > 0.05f) ? 0.016f : 0f;
+            layHigh = pinching ? (grip < 0.3f ? tall + (tall < 0.03f ? 0.012f : 0.004f) : Mathf.Max(tall * 0.62f, 0.008f)) : Mathf.Max(tall + 0.003f, FingerDrop);
             laying = 2;
             lay = 1f;
             wait = 0f;
@@ -371,7 +386,7 @@ namespace Lucent
             right.squeeze = Mathf.MoveTowards(right.squeeze, 0f, dt * 3f);
             right.pull = Mathf.MoveTowards(right.pull, 0f, dt * 3f);
             if (right.near <= 0f) { job = Job.None; right.Hide(); return false; }
-            Pose(eye, right, new Vector3(0f, 0.045f, -0.020f) * (1f - right.close), dt, 1f);
+            Pose(eye, right, (pinching ? PinchAxis * -0.060f : new Vector3(0f, 0.045f, -0.020f)) * (1f - right.close), dt, 1f, false, pinching);
             right.skin.SetFloat(CloseId, right.close);
             Squeeze(right, 0f, dt);
             bool touching = right.touch.gameObject.activeSelf;
@@ -441,7 +456,7 @@ namespace Lucent
             if (laying == 2 && right.near >= 1f && right.close >= 1f && right.pose.gap < 0.006f) { Finish(); laying = -1; }
             if (laying == 1 && lay >= 1f)
             {
-                right.close = 0.5f;
+                right.close = pinching ? pinchCurl : 0.5f;
                 Finish();
                 laying = 0;
                 job = Job.Away;
@@ -455,32 +470,39 @@ namespace Lucent
             float t = Mathf.SmoothStep(0f, 1f, lay);
             Vector3 shown = follow * new Vector3(-0.15f, -0.165f, 0.42f), palm = follow * new Vector3(0.10f, 0.88f, -0.46f);
             // Ở chỗ đặt, bàn tay úp xuống, món đồ nằm giữa các ngón.
+            // Lật tay bằng cách xoay cẳng tay (qua một bên), không bẻ ngửa cổ tay; nhón thì chúi đầu ngón xuống sau cùng.
             Vector3 over = new Vector3(0.35f, -0.94f, 0f).normalized;
+            if (pinching) over = Vector3.Slerp(over, new Vector3(0.08f, -0.93f, 0.36f).normalized, Mathf.SmoothStep(0f, 1f, lay * 2.4f - 1.4f));
             Vector3 ground = Point(right, eye.position, layAt) - over * layHigh;
             Vector3 at = Vector3.Lerp(shown, ground, t), up = Vector3.Slerp(palm.normalized, over, Mathf.SmoothStep(0f, 1f, lay * 1.25f)).normalized;
             at += Vector3.up * (0.10f * 4f * t * (1f - t));
-            if (lay > 0f) Lean(Vector3.Lerp(eye.position + Out(right, shown), layAt + Vector3.up * 0.10f, Mathf.Clamp01(lay * 1.6f)), 0.28f);
+            if (lay > 0f) Lean(Vector3.Lerp(eye.position + Out(right, shown), layAt + Vector3.up * 0.10f, Mathf.Clamp01(lay * 1.6f)), pinching ? 0.42f : 0.28f);
 
             float size = Mathf.Lerp(HomeSigns.HandScale, 1f, t);
-            right.hold = new ArmSolver.Hold { localPoint = PalmRest, localAxis = Vector3.down, point = at, axis = up };
+            // Món đồ đi từ lòng bàn tay ra đầu ngón khi nhón.
+            float tips = pinching ? Mathf.SmoothStep(0f, 1f, lay * 2.4f - 1.4f) : 0f; // úp tay xuống trước đã
+            Vector3 held = Vector3.Lerp(PalmRest, PinchPoint(pinchCurl), tips), facing = Vector3.Slerp(Vector3.down, PinchAxis, tips);
+            right.hold = new ArmSolver.Hold { localPoint = held, localAxis = facing, point = at, axis = up };
             right.near = Mathf.MoveTowards(right.near, Reached(right), dt / ReachSeconds);
             if (right.near >= 1f || laying != 2) right.close = Mathf.MoveTowards(right.close, 1f, dt / CloseSeconds);
             right.squeeze = Mathf.MoveTowards(right.squeeze, 0.15f, dt);
             right.pull = Mathf.MoveTowards(right.pull, 0.10f, dt);
-            Pose(eye, right, laying == 2 ? new Vector3(0f, 0.100f, 0f) * (1f - right.close) : Vector3.zero, dt, size, true); // tay còn mở thì ở trên cao, vừa khép vừa hạ xuống
-            right.skin.SetFloat(CloseId, Mathf.Lerp(home.Curl, 0.42f, t) * right.close);
+            Pose(eye, right, laying == 2 ? (pinching ? facing * -0.085f : new Vector3(0f, 0.100f, 0f)) * (1f - right.close) : Vector3.zero, dt, size, true, pinching); // tay còn mở thì ở trên cao, vừa khép vừa hạ xuống
+            // Nhón thì các ngón xòe rộng hơn món đồ một chút rồi mới khép vào.
+            right.skin.SetFloat(CloseId, pinching && laying == 2 ? Mathf.Lerp(Mathf.Max(0f, pinchCurl - 0.14f), pinchCurl, right.close)
+                : Mathf.Lerp(home.Curl, pinching ? pinchCurl : 0.42f, pinching ? Mathf.SmoothStep(0f, 1f, lay * 2f - 0.8f) : t) * right.close);
             right.Show(true, false);
 
             if (laying != 2 && home.HeldItem != null)
             {
                 Quaternion hand = right.pose.hand;
-                Vector3 centre = right.pose.wrist + hand * PalmRest;
+                Vector3 centre = right.pose.wrist + hand * held;
                 Vector3 worldUp = Out(right, hand * Vector3.down), ahead = Out(right, hand * new Vector3(0.45f, 0f, 0.89f));
                 Quaternion turn = Quaternion.LookRotation(ahead, worldUp);
                 // Lúc úp tay, món đồ đứng dưới đầu các ngón đúng chỗ nó nằm; ngửa tay lên thì nó lăn dần vào lòng bàn tay.
                 float pinch = Mathf.SmoothStep(0f, 1f, lay * 2.5f - 1.5f);
                 turn = Quaternion.Slerp(turn, layTurn, pinch);
-                home.PlaceHeld(eye.position + Out(right, centre + hand * Vector3.down * (layHigh * pinch)) * size, turn, size);
+                home.PlaceHeld(eye.position + Out(right, centre + hand * (facing * (layHigh * pinch) + Vector3.up * (home.Sink * (1f - pinch) + tuckIn * 4f * pinch * (1f - pinch)))) * size, turn, size);
             }
             return true;
         }
@@ -488,7 +510,7 @@ namespace Lucent
         // ---------------------------------------------------------------- Đặt tay và ống tay áo
         private static readonly Quaternion HangTurn = Quaternion.LookRotation(new Vector3(0f, -1f, 0.12f), Vector3.left);
 
-        private void Pose(Transform eye, Arm arm, Vector3 back, float dt, float size, bool item = false)
+        private void Pose(Transform eye, Arm arm, Vector3 back, float dt, float size, bool item = false, bool fromAbove = false)
         {
             Vector3 lean = eye.position - game.player.BaseEye;
             Vector3 shoulder = Shoulder(lean, arm.hold.point);
@@ -515,7 +537,7 @@ namespace Lucent
             {
                 float floor = WalkMap.HeightAt(game.player.BaseEye.x, game.player.BaseEye.z) - eye.position.y + 0.14f; // khuỵu xuống thì tay buông không chìm vào đất
                 Vector3 hang = shoulder + new Vector3(-0.06f, -0.52f, 0.06f), path;
-                if (item)
+                if (item && !fromAbove)
                 {
                     hang.y = Mathf.Max(hang.y, floor);
                     path = Vector3.Lerp(hang, wrist, t);
@@ -523,14 +545,14 @@ namespace Lucent
                 }
                 else
                 {
-                    // Tới lấy bình: tay co lên cao rồi hạ xuống quai theo hướng lòng bàn tay, không quét ngang thân bình.
+                    // Tới lấy bình hay món đồ trên đá: tay co lên cao rồi hạ xuống quai theo hướng lòng bàn tay, không quét ngang thân bình.
                     hang = shoulder + new Vector3(-0.06f, -0.34f, 0.10f);
                     hang.y = Mathf.Max(hang.y, floor);
-                    Vector3 over = wrist + hand * new Vector3(0f, 0.16f, -0.05f) + Vector3.up * 0.10f;
+                    Vector3 over = fromAbove ? wrist + new Vector3(0f, 0.20f, -0.06f) : wrist + hand * new Vector3(0f, 0.16f, -0.05f) + Vector3.up * 0.10f;
                     path = Vector3.Lerp(Vector3.Lerp(hang, over, t), Vector3.Lerp(over, wrist, t), t);
                 }
                 wrist = path;
-                hand = Quaternion.Slerp(HangTurn, hand, Mathf.Clamp01(t * 1.3f));
+                if (!fromAbove) hand = Quaternion.Slerp(HangTurn, hand, Mathf.Clamp01(t * 1.3f));
             }
             // Thò tay vào thùng thì khép khuỷu lại, cánh tay không cọ vào thành thùng.
             float wanted = 0f;
@@ -550,8 +572,18 @@ namespace Lucent
                 // Giữa đường thì bàn tay xuôi theo cẳng tay, gần tới nơi mới xoay vào thế nắm. Cổ tay không bẻ quá biên độ.
                 Quaternion straight = Quaternion.FromToRotation(hand * Vector3.forward, arm.pose.fore) * hand;
                 hand = Quaternion.Slerp(straight, hand, Mathf.SmoothStep(0f, 1f, (t - 0.55f) / 0.45f));
+                float before = arm.pronated;
                 arm.pose = ArmSolver.Build(shoulder, wrist, hand, arm.swivel * t + arm.tuck);
+                if (fromAbove && (arm.pose.pronation > 82f || arm.pose.pronation < -78f))
+                {
+                    // Xoay cẳng tay quá biên độ thì trả về mép biên độ, bên nào gần dáng ở khung hình trước.
+                    float to = Mathf.Abs(before - 82f) < Mathf.Abs(before + 78f) ? 82f : -78f, off = Mathf.DeltaAngle(arm.pose.pronation, to);
+                    ArmPose a = ArmSolver.Build(shoulder, wrist, Quaternion.AngleAxis(off, hand * Vector3.forward) * hand, arm.swivel * t + arm.tuck);
+                    ArmPose b = ArmSolver.Build(shoulder, wrist, Quaternion.AngleAxis(-off, hand * Vector3.forward) * hand, arm.swivel * t + arm.tuck);
+                    arm.pose = Mathf.Abs(Mathf.DeltaAngle(a.pronation, to)) < Mathf.Abs(Mathf.DeltaAngle(b.pronation, to)) ? a : b;
+                }
             }
+            arm.pronated = arm.pose.pronation;
             Apply(arm, eye.position, size);
             // Quai bình cứng, thịt mềm: chỗ nào chạm quai thì ép theo mặt quai.
             bool rod = game.can != null && !item;

@@ -224,6 +224,12 @@ def floor_at(x, z):
     return .456 if z < -7.10 else .306 if z < -6.82 else .156
 
 
+def tracks_to_stone(out):
+    """Dem dau: tu cong toi tang da lom (OfferingStone: -.42, 5.30), dung lai ben mep da roi quay ra. Dem sau moi di qua da, ve phia nha."""
+    home_track("home_track_1", [(-2.0, 9.7), (-1.92, 8.3), (-1.72, 7.1), (-1.45, 6.2), (-1.33, 5.72), (-1.36, 5.45), (-1.55, 5.50), (-1.85, 6.05), (-2.20, 7.2), (-2.34, 8.4), (-2.30, 9.6)], .62, out)
+    home_track("home_track_2", [(-1.40, 4.95), (-1.66, 4.3), (env.path_center(3.6), 3.6), (env.path_center(2.7), 2.7), (env.path_center(1.9), 1.9)], .74, out)
+
+
 def main():
     out = sys.argv[sys.argv.index("--") + 1]
     four = lambda m, at, normal, size, rng, count=3, green=(.36, .52, .24): TREFOIL(m, at, normal, size, rng, 4, green)
@@ -250,8 +256,7 @@ def main():
     fern_flower().write(os.path.join(out, "keep_fern_flower.lmesh"))
 
     path = lambda z0, z1: [(env.path_center(z), z) for z in np.linspace(z0, z1, 9)]
-    home_track("home_track_1", path(9.7, 6.4), .78, out)
-    home_track("home_track_2", path(6.0, 1.9), .78, out)
+    tracks_to_stone(out)
     home_track("home_track_3", path(1.4, -3.0), .78, out, end=None)
     home_track("home_track_4", path(-3.5, -6.3), .78, out)
     home_track("home_track_bed", [(-.33, 1.75), (-.27, 1.34)], .20, out)

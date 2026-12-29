@@ -3,14 +3,14 @@ using UnityEngine;
 namespace Lucent
 {
     /// <summary>
-    /// Những chuyện lạ ở nhà: chiếc ghế đổi đồ, dấu chân mỗi đêm một gần, vườn đổi khác sau mỗi chuyến vào rừng.
+    /// Những chuyện lạ ở nhà: tảng đá đổi đồ, dấu chân mỗi đêm một gần, vườn đổi khác sau mỗi chuyến vào rừng.
     /// Mọi thứ chỉ đổi khi người chơi không nhìn thấy. Game cố ý không giải thích.
     /// </summary>
     public class HomeSigns : MonoBehaviour
     {
         private const float DeepInForest = 36f;
         private const float NightFrom = 0.80f;
-        private const float ReachStool = 1.6f;
+        private const float ReachStone = 1.12f;
         private static readonly Vector3 StoolHome = new Vector3(0.75f, 0.515f, -9.0f);
         private static readonly Vector3 StoolAway = new Vector3(0.30f, 0f, 3.95f); // bên kia ụ hoa, đối diện chỗ ngồi
         // Món đồ được đưa sát mắt và thu nhỏ tương ứng: trông y như cũ mà không thò xuyên qua thân cây hay vách nhà.
@@ -41,9 +41,16 @@ namespace Lucent
 
         // Các ngón khép lại chừng nào thì vừa ôm món đồ, đo trên từng model bằng build_hands.py.
         private static readonly float[] Curls = { 0.30f, 0.27f, 0.51f, 0.51f, 0.30f, 0.30f, 0.12f, 0.51f, 0.30f, 0.33f, 0.42f, 0.51f, 0.18f, 0.30f, 0.51f, 0.51f };
+        // Từng món phải hạ thêm chừng này về phía lòng bàn tay thì mới chạm da, đo trên lưới bàn tay thật. Không có nó thì lá nhỏ và sỏi lơ lửng.
+        private static readonly float[] Sinks = { 0.014f, 0f, 0f, 0f, 0f, 0.003f, 0f, 0.014f, 0.015f, 0f, 0f, 0.015f, 0f, 0.003f, 0f, 0.014f };
         private const int MostLaid = 6;
 
-        private Transform[] onStool, inHand, onLedge;
+        private Transform[] inHand, onLedge;
+        private Transform stoneRoot;
+        private readonly Transform[] onStone = new Transform[OfferingStone.Cups.Length];
+        private readonly int[] shownOnStone = new int[OfferingStone.Cups.Length];
+        private readonly System.Random random = new System.Random();
+        private int cup = -1; // hõm đang nhìn vào và dùng được lúc này
         private Transform laidRoot;
         private int laidTarget = -1; // món dưới đất đang chỉ vào
         private float waited, lastTime, pointed, fernLooked, fernOpen;
@@ -55,7 +62,8 @@ namespace Lucent
 
         private void Awake()
         {
-            onStool = Spread(new GameObject("TrenGhe").transform);
+            stoneRoot = new GameObject("TrongHomDa").transform;
+            stoneRoot.SetParent(transform, false);
             inHand = Spread(new GameObject("TrongTay").transform);
             onLedge = new Transform[HomeRules.Items];
             for (int i = 0; i < onLedge.Length; i++)
@@ -82,10 +90,11 @@ namespace Lucent
             return all;
         }
 
-        /// <summary>Vừa nạp game: thứ để lại trên ghế từ lần trước đã bị đổi.</summary>
+        /// <summary>Vừa nạp game: thứ để lại trên đá từ lần trước đã bị đổi.</summary>
         public void Restore()
         {
-            HomeRules.Swap(State);
+            HomeRules.MoveFromStool(State);
+            HomeRules.Swap(State, random);
             if (State.answer != 0) HomeRules.Answer(State);
             lastTime = game.day.TimeOfDay;
             deep = false;
@@ -100,11 +109,12 @@ namespace Lucent
             if (game == null || game.Plant == null || game.story == null || game.guests == null) return;
             Transform eye = Camera.main.transform;
             float now = game.day.TimeOfDay;
-            if (now < lastTime - 0.5f && State.onStool > 0 && !HomeRules.IsGift(State.onStool)) State.stoolDue = true;
+            if (now < lastTime - 0.5f && HomeRules.HasOffering(State)) State.stoneDue = true;
             lastTime = now;
 
             bool covered = game.story.notebook.IsOpen; // sổ che kín màn hình thì cũng là không nhìn thấy
-            if (State.stoolDue && (covered || Unseen(eye, stool.position, 15f, 80f))) Change(delegate { HomeRules.Swap(State); });
+            if (State.stoneDue && (covered || Unseen(eye, StoneMiddle, 15f, 80f))) Change(delegate { HomeRules.Swap(State, random); });
+            FloatOnStone();
             bool due = State.answer != 0 && now > NightFrom;
             // Người chơi cứ ngồi nhìn về phía đó mãi thì dễ dãi dần: chỉ cần không nhìn thẳng vào.
             waited = due ? waited + Mathf.Min(Time.unscaledDeltaTime, 0.05f) : 0f;
@@ -125,7 +135,8 @@ namespace Lucent
             UpdateFern(eye);
             bool busy = game.story.notebook.IsOpen;
             FollowHand(eye, busy);
-            if (busy) { target = 0; return; }
+            if (busy) { target = 0; cup = -1; return; }
+            cup = FindCup(eye);
             target = FindTarget(eye);
             if (Input.GetKeyDown(KeyCode.G)) PutDown(eye);
             if (Input.GetKeyDown(KeyCode.E) && !HandBusy && !game.player.IsSeated && (!game.player.IsNearPlant || laidTarget >= 0) && !AtBarrel) Use(eye);
@@ -152,14 +163,13 @@ namespace Lucent
         private Vector3 NextTrackPlace()
         {
             int next = Mathf.Min(State.approach, tracks.Length - 1);
-            return new Vector3(-2f, 0f, 8f - 4f * next);
+            return next == 0 ? new Vector3(-1.5f, 0f, 6.2f) : new Vector3(-2f, 0f, 8f - 4f * next); // đêm đầu tới tảng đá rồi quay ra
         }
 
         private void Show()
         {
             for (int i = 0; i < things.Length; i++)
             {
-                onStool[i].gameObject.SetActive(State.onStool == i + 1);
                 inHand[i].gameObject.SetActive(State.held == i + 1);
             }
             for (int i = 0; i < onLedge.Length; i++) onLedge[i].gameObject.SetActive((State.ledge & (1 << i)) != 0);
@@ -170,8 +180,7 @@ namespace Lucent
             stool.position = place;
             stool.rotation = Quaternion.Euler(0f, StoolIsAway ? 184f : 6f, 0f);
             game.player.Map.MoveStool(place.x, place.z);
-            onStool[0].parent.position = place + Vector3.up * 0.418f;
-            onStool[0].parent.rotation = stool.rotation;
+            ShowOnStone();
             ShowLaid();
             game.meadow.LeanToForest(State.homeSign == (int)HomeSign.FlowersLean);
         }
@@ -215,8 +224,15 @@ namespace Lucent
         /// <summary>Các ngón tay khép lại chừng nào thì vừa ôm món đang cầm.</summary>
         public float Curl { get { return State.held > 0 ? Curls[Mathf.Min(State.held, Curls.Length) - 1] : 0.25f; } }
 
+        public float Sink { get { return State.held > 0 ? Sinks[Mathf.Min(State.held, Sinks.Length) - 1] : 0f; } }
+
         // Món đồ cao bao nhiêu mét, đo trên mesh keep_*: lòng bàn tay phải ở trên đỉnh nó.
         private static readonly float[] Talls = { 0.008f, 0.021f, 0.032f, 0.044f, 0.030f, 0.004f, 0.016f, 0.026f, 0.008f, 0.018f, 0.018f, 0.072f, 0.014f, 0.004f, 0.026f, 0.056f };
+
+        // Nhón món đồ bằng đầu ngón thì khép ngón chừng nào: lá và cuống mỏng thì khép gần kín, quả thông và sỏi thì mở rộng.
+        private static readonly float[] Pinches = { 0.74f, 0.74f, 0.38f, 0.22f, 0.74f, 0.74f, 0.74f, 0.22f, 0.74f, 0.74f, 0.50f, 0.74f, 0.62f, 0.74f, 0.74f, 0.22f };
+
+        private static float Pinch(int thing) { return thing > 0 ? Pinches[Mathf.Min(thing, Pinches.Length) - 1] : 0f; }
 
         private static float Tall(int thing) { return thing > 0 ? Talls[Mathf.Min(thing, Talls.Length) - 1] : 0.03f; }
 
@@ -247,12 +263,73 @@ namespace Lucent
         }
 
         // ---------------------------------------------------------------- Nhặt, đặt, cầm lên
-        private bool NearStool(Transform eye)
+        private static readonly Quaternion StoneTurn = Quaternion.Euler(0f, OfferingStone.Yaw, 0f);
+        private static Vector3 StoneMiddle { get { return new Vector3(OfferingStone.X, OfferingStone.Top, OfferingStone.Z); } }
+
+        private static Vector3 CupPlace(int i)
         {
-            Vector3 to = onStool[0].parent.position - eye.position;
-            float angle = Vector3.Angle(eye.forward, to);
-            to.y = 0f;
-            return !game.player.IsSeated && !game.player.IsNearPlant && to.magnitude < ReachStool && angle < 34f;
+            float x, z;
+            OfferingStone.ToWorld(OfferingStone.Cups[i][0], OfferingStone.Cups[i][1], out x, out z);
+            return new Vector3(x, OfferingStone.Top, z);
+        }
+
+        // Hõm gần hướng nhìn nhất: tay không thì tìm hõm có đồ, tay đang cầm món gì để lại được thì tìm hõm trống. -1 nếu không có.
+        private int FindCup(Transform eye)
+        {
+            if (game.player.IsSeated || !State.hasNotebook || HomeRules.IsGift(State.held)) return -1;
+            int best = -1;
+            float nearest = 20f;
+            for (int i = 0; i < onStone.Length; i++)
+            {
+                if (State.onStone[i] > 0 == State.held > 0) continue;
+                Vector3 to = CupPlace(i) - eye.position;
+                float angle = Vector3.Angle(eye.forward, to);
+                to.y = 0f;
+                if (to.magnitude > ReachStone || angle > nearest) continue;
+                nearest = angle;
+                best = i;
+            }
+            if (best >= 0) game.player.ClaimE();
+            return best;
+        }
+
+        // Chỗ một món nằm trong hõm. Hõm đang có nước thì món nhẹ nổi lên, riêng sỏi thì chìm.
+        private void Rest(int i, int thing, out Vector3 at, out Quaternion turn)
+        {
+            int k = thing - 1;
+            float x, z, y = OfferingStone.Rests[k, i, 1];
+            OfferingStone.ToWorld(OfferingStone.Rests[k, i, 0], OfferingStone.Rests[k, i, 2], out x, out z);
+            bool sinks = HomeRules.IndexOf(thing) == Pebble - 1, across = OfferingStone.Rests[k, i, 4] > 0.5f;
+            if (!sinks && !across && game.Weather != null && game.Weather.State.puddle > 0.03f)
+                y = Mathf.Max(y, OfferingStone.WaterLine(i, game.Weather.State.puddle) - Tall(thing) * 0.55f);
+            at = new Vector3(x, y, z);
+            turn = Quaternion.Euler(0f, OfferingStone.Rests[k, i, 3], 0f);
+            if (across) turn = Quaternion.FromToRotation(Vector3.up, new Vector3(OfferingStone.UpX, OfferingStone.UpY, OfferingStone.UpZ)) * turn;
+            turn = StoneTurn * turn;
+        }
+
+        private void ShowOnStone()
+        {
+            for (int i = 0; i < onStone.Length; i++)
+            {
+                if (shownOnStone[i] == State.onStone[i]) continue;
+                shownOnStone[i] = State.onStone[i];
+                if (onStone[i] != null) Destroy(onStone[i].gameObject);
+                onStone[i] = shownOnStone[i] > 0 ? things[shownOnStone[i] - 1].Place(stoneRoot, "Hom_" + (i + 1), true) : null;
+            }
+            FloatOnStone();
+        }
+
+        private void FloatOnStone()
+        {
+            for (int i = 0; i < onStone.Length; i++)
+            {
+                if (onStone[i] == null) continue;
+                Vector3 at;
+                Quaternion turn;
+                Rest(i, shownOnStone[i], out at, out turn);
+                onStone[i].SetPositionAndRotation(at, turn);
+            }
         }
 
         private bool NearLedge(Transform eye)
@@ -264,16 +341,16 @@ namespace Lucent
         private bool HandBusy { get { return game.hands != null && game.hands.IsLaying || game.can != null && game.can.IsBusy; } }
 
         // Có đôi tay thì tay đưa món đồ tới nơi rồi mọi thứ mới đổi. Đang bận xách bình thì đổi luôn.
-        private void Lay(Vector3 at, Quaternion turn, Step step)
+        private void Lay(Vector3 at, Quaternion turn, Step step, bool tips = false)
         {
             if (game.hands == null || HeldItem == null) Change(step);
-            else game.hands.Lay(at, turn, Tall(State.held), delegate { Change(step); }, TooFar);
+            else game.hands.Lay(at, turn, Tall(State.held), delegate { Change(step); }, TooFar, tips ? Pinch(State.held) : 0f);
         }
 
-        private void Fetch(Vector3 at, Quaternion turn, int thing, Step step)
+        private void Fetch(Vector3 at, Quaternion turn, int thing, Step step, bool tips = false)
         {
             if (game.hands == null) Change(step);
-            else game.hands.Fetch(at, turn, Tall(thing), delegate { Change(step); }, TooFar);
+            else game.hands.Fetch(at, turn, Tall(thing), delegate { Change(step); }, TooFar, tips ? Pinch(thing) : 0f);
         }
 
         private void TooFar() { game.Say("Chỗ này không với tới. Thử đứng gần hơn một chút."); }
@@ -360,14 +437,15 @@ namespace Lucent
                 Lay(spot.position, spot.rotation, delegate { HomeRules.PutOnLedge(State); });
                 return;
             }
-            if (NearStool(eye) && State.hasNotebook)
+            if (cup >= 0)
             {
-                Transform top = onStool[0].parent;
-                if (game.can != null && game.can.NeedsHand && (State.held > 0 || State.onStool > 0)) { game.Say("Tay đang xách bình tưới."); return; }
-                if (State.held == 0 && State.onStool > 0)
-                    Fetch(top.position, top.rotation, State.onStool, delegate { State.held = State.onStool; State.onStool = 0; State.stoolDue = false; });
-                else if (State.held > 0 && State.onStool == 0 && !HomeRules.IsGift(State.held))
-                    Lay(top.position, top.rotation, delegate { State.onStool = State.held; State.held = 0; });
+                if (game.can != null && game.can.NeedsHand) { game.Say("Tay đang xách bình tưới."); return; }
+                int i = cup;
+                Vector3 at;
+                Quaternion turn;
+                Rest(i, State.held > 0 ? State.held : State.onStone[i], out at, out turn);
+                if (State.held == 0) Fetch(at, turn, State.onStone[i], delegate { State.held = State.onStone[i]; State.onStone[i] = 0; }, true);
+                else Lay(at, turn, delegate { if (State.held == 0) return; State.onStone[i] = State.held; State.held = 0; }, true);
                 return;
             }
             if (laidTarget >= 0)
@@ -439,11 +517,7 @@ namespace Lucent
             if (State == null || game.player.IsSeated || AtBarrel) return null;
             Transform eye = Camera.main.transform;
             if (HomeRules.IsGift(State.held) && NearLedge(eye)) return "Nhấn E để đặt lên bậu cửa sổ.";
-            if (State.hasNotebook && NearStool(eye))
-            {
-                if (State.held == 0 && State.onStool > 0) return "Nhấn E để cầm lên.";
-                if (State.held > 0 && State.onStool == 0 && !HomeRules.IsGift(State.held)) return "Nhấn E để đặt lên ghế.";
-            }
+            if (cup >= 0) return State.held > 0 ? "Nhấn E để đặt vào hõm đá." : "Nhấn E để cầm " + NameOf(State.onStone[cup]) + " lên.";
             if (laidTarget >= 0 && laidTarget < State.laid.Count && State.held == 0) return "Nhấn E để nhặt lại " + NameOf(State.laid[laidTarget].thing) + ".";
             if (State.held == 0 && target > 0 && pointed > 0.35f) return "Nhấn E để nhặt " + Names[target - 1] + ".";
             return null;
@@ -457,17 +531,17 @@ namespace Lucent
         private void TellOnce(Transform eye)
         {
             if (game.story.IsBusy) return;
-            if (!State.toldGift && HomeRules.IsGift(State.onStool) && NearStool(eye))
+            if (!State.toldGift && cup >= 0 && HomeRules.IsGift(State.onStone[cup]))
             {
                 State.toldGift = true;
-                game.story.Tell("Thứ trên ghế không còn là thứ bạn đã để lại.");
+                game.story.Tell("Thứ trong hõm đá không còn là thứ bạn đã để lại.");
                 return;
             }
             if (State.toldTracks || State.approach == 0 || game.player.IsSeated) return;
             Vector3 e = eye.position;
             if (e.z > 11f || e.z < 5f || Mathf.Abs(e.x + 2f) > 2.2f || eye.forward.y > -0.3f) return;
             State.toldTracks = true;
-            game.story.Tell("Trên lối vào có dấu hai móng, đi từ phía cổng vào. Hôm qua chưa có.");
+            game.story.Tell(State.approach == 1 ? "Có dấu hai móng, đi từ cổng tới tảng đá rồi quay ra. Hôm qua chưa có." : "Trên lối vào có dấu hai móng, đi từ phía cổng vào. Hôm qua chưa có.");
         }
     }
 }

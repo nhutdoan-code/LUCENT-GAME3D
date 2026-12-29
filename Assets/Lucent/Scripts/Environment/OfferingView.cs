@@ -9,7 +9,6 @@ namespace Lucent
         public GameController game;
         public Transform[] pools; // theo thứ tự OfferingStone.Cups
 
-        private const float Brim = 0.90f; // không đầy tới miệng: nước tràn ra chỗ mép thấp
         private float shown = -1f;
 
         private void Update()
@@ -22,8 +21,8 @@ namespace Lucent
             {
                 float[] cup = OfferingStone.Cups[i];
                 pools[i].gameObject.SetActive(level > 0.03f);
-                float r = cup[2] * Mathf.Sqrt(level * Brim);
-                pools[i].localPosition = new Vector3(cup[0], cup[3] + cup[4] * level * Brim, cup[1]);
+                float r = cup[2] * Mathf.Sqrt(level * OfferingStone.Brim);
+                pools[i].localPosition = new Vector3(cup[0], OfferingStone.WaterLine(i, level), cup[1]);
                 pools[i].localScale = new Vector3(r, 1f, r);
             }
         }

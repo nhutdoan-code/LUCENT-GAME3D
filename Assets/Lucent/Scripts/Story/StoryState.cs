@@ -42,8 +42,9 @@ namespace Lucent
         // Dấu hiệu ở nhà, xem HomeRules
         public int held;       // món đang cầm: 0 là không, 1..8 là đồ nhặt được, 9..16 là thứ được trả lại
         public List<LaidThing> laid = new List<LaidThing>(); // những món đã đặt xuống đất
-        public int onStool;    // món nằm trên ghế, cùng cách đánh số
-        public bool stoolDue;  // đã qua một đêm, chờ lúc người chơi không nhìn thì đổi
+        public int[] onStone = new int[5]; // món nằm trong từng hõm đá, cùng cách đánh số
+        public bool stoneDue;  // đã qua một đêm, chờ lúc người chơi không nhìn thì đổi
+        public int onStool;    // chỉ để đọc bản lưu cũ: trước đây đồ được để trên ghế
         public int ledge;      // mỗi bit là một món đã bày trên bậu cửa sổ
         public int answer;     // rừng sắp đáp lại lần thả hạt: 0 không, 1 dấu chân, 2 hoa dương xỉ
         public int approach;   // dấu chân đã tới đâu, 0..5
