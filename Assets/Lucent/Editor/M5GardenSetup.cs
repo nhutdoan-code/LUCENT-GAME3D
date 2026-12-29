@@ -42,6 +42,7 @@ namespace Lucent.EditorTools
             {
                 game.garden = root.gameObject.AddComponent<GardenView>();
                 game.garden.crops = crops;
+                game.garden.beds = new[] { root.Find("Khung_A").GetComponent<MeshRenderer>(), root.Find("Khung_B").GetComponent<MeshRenderer>() };
             }
             else Object.DestroyImmediate(root.gameObject);
             EditorUtility.SetDirty(game);

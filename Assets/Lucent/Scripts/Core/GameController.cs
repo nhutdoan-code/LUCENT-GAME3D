@@ -66,7 +66,7 @@ namespace Lucent
             Plant.Tick(dt, day.Sunlight, player != null && player.IsAwayFromPlant);
             Plant.Rain(Weather.State.rain * dt);
             meadow.Tick(dt);
-            if (garden != null) garden.Tick(dt, day.Sunlight);
+            if (garden != null) garden.Tick(player != null && player.IsOutsideGate ? dt * 0.35f : dt, day.Sunlight, Weather.State.rain); // đi rừng xa thì ở nhà trôi chậm lại, không phạt người mải khám phá
             plantView.Damp = Weather.IsDamp;
             if (Plant.Stage != before) OnStageChanged();
 
@@ -115,6 +115,40 @@ namespace Lucent
             }
             if (can != null) can.Pour();
             else OnWatered();
+        }
+
+        /// <summary>Đang nhìn vào luống trồng thì phím Q tưới cho luống.</summary>
+        /// <returns>false nếu không phải chuyện của luống.</returns>
+        private bool WaterBed()
+        {
+            int crop = garden != null && can != null ? garden.Facing(player) : -1;
+            if (crop < 0) return false;
+            if (can.IsBusy) return true;
+            string name = GardenView.Name(crop);
+            if (garden.Sim.IsDead(crop)) Say(name + " đã chết khô, tưới cũng không sống lại.");
+            else if (!can.IsCarried) Say("Bình tưới để cạnh cây bồ công anh. Lại đó, nhấn C để xách.");
+            else if (garden.Sim.State.water[crop] > 0.80f) Say("Đất còn ẩm, chưa cần tưới thêm.");
+            else
+            {
+                float rose;
+                Vector3 at = garden.Spot(crop, player.BaseEye, player.Map, out rose);
+                can.PourAt(at, rose, delegate
+                {
+                    garden.Sim.Water(crop);
+                    Say("Đã tưới " + name.ToLower() + ".");
+                    SaveNow();
+                });
+            }
+            return true;
+        }
+
+        private void Replant()
+        {
+            int crop = garden != null ? garden.Facing(player) : -1;
+            if (crop < 0 || !garden.Sim.IsDead(crop)) return;
+            garden.Sim.Replant(crop);
+            Say("Đã nhổ cây khô và trồng lại " + GardenView.Name(crop).ToLower() + ".");
+            SaveNow();
         }
 
         public void ReleaseSeeds()
@@ -192,12 +226,15 @@ namespace Lucent
         private void HandleInput()
         {
             if (story != null && story.notebook.IsOpen) return;
-            if (Input.GetKeyDown(KeyCode.Q)) WaterPlant();
+            if (Input.GetKeyDown(KeyCode.Q) && !WaterBed()) WaterPlant();
+            if (can != null && Input.GetKeyDown(KeyCode.C)) can.PickOrPut();
+            if (Input.GetKeyDown(KeyCode.E)) Replant();
             if (Input.GetKeyDown(KeyCode.Space)) ReleaseSeeds();
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
             if (rain != null && Input.GetKeyDown(KeyCode.F4)) Weather.Toggle(); // phím thử, bỏ đi khi xuất bản
             if (brook != null && Input.GetKeyDown(KeyCode.F6)) brook.Toggle(); // phím thử, bỏ đi khi xuất bản
             if (garden != null && Input.GetKeyDown(KeyCode.F7)) Say("Phím thử: cây trong luống lớn tới " + Mathf.RoundToInt(garden.Skip() * 100f) + "%."); // bỏ đi khi xuất bản
+            if (garden != null && Input.GetKeyDown(KeyCode.F8)) { garden.Parch(90f); Say("Phím thử: bỏ khát thêm 90 giây."); } // bỏ đi khi xuất bản
             if (Input.GetKeyDown(KeyCode.F)) ToggleCloseLook();
 
             if (Input.GetMouseButtonDown(0))
@@ -262,7 +299,7 @@ namespace Lucent
                 flowers = meadow.Snapshot(),
                 timeOfDay = day.TimeOfDay,
                 weather = Weather.State,
-                garden = garden != null ? garden.State : keptGarden,
+                garden = garden != null && garden.Sim != null ? garden.Sim.State : keptGarden,
                 story = story != null ? story.State : new StoryState()
             });
         }

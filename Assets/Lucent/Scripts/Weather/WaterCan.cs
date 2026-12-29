@@ -51,7 +51,7 @@ namespace Lucent
         private WeatherSim Weather { get { return game.Weather; } }
 
         /// <summary>Bình đang được cầm: tay phải ở trên quai.</summary>
-        public bool NeedsHand { get { return doing == Doing.Pouring ? time < SetDownAt : doing != Doing.Resting; } }
+        public bool NeedsHand { get { return doing == Doing.Pouring ? forBed || time < SetDownAt : doing != Doing.Resting; } }
 
         private const float Upright = 0.85f; // dựng bình lên rồi mới đưa về chỗ
 
@@ -73,7 +73,7 @@ namespace Lucent
             {
                 case Doing.Pouring:
                     if (time > moveSeconds * 0.35f && time < moveSeconds + PourSeconds + Upright) at = pourGrip;
-                    else if (time >= moveSeconds + PourSeconds + Upright) at = RestPosition + Vector3.up * 0.26f;
+                    else if (time >= moveSeconds + PourSeconds + Upright && !forBed) at = RestPosition + Vector3.up * 0.26f;
                     return true;
                 case Doing.PuttingDown: at = RestPosition + Vector3.up * 0.26f; return true;
                 case Doing.Filling:
@@ -113,7 +113,7 @@ namespace Lucent
             get
             {
                 if (doing == Doing.Filling) return atBrook ? dip : new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ);
-                return doing == Doing.Pouring && !waiting && time < moveSeconds + PourSeconds + Upright ? new Vector3(PlantBed.CenterX, 0f, PlantBed.CenterZ) : RestPosition;
+                return doing == Doing.Pouring && !waiting && (forBed || time < moveSeconds + PourSeconds + Upright) ? Target : RestPosition;
             }
         }
 
@@ -192,6 +192,14 @@ namespace Lucent
             restYaw = HomeYaw + Mathf.Clamp(Mathf.DeltaAngle(HomeYaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - 95f), -80f, 80f);
         }
 
+        // Đang tưới cho luống trồng: chỗ rót, bông sen cao chừng nào, và việc phải làm khi nước đã chạm đất.
+        private bool forBed;
+        private Vector3 bedAt;
+        private float bedRose;
+        private System.Action soaked;
+
+        private Vector3 Target { get { return forBed ? new Vector3(bedAt.x, 0f, bedAt.z) : new Vector3(PlantBed.CenterX, 0f, PlantBed.CenterZ); } }
+
         // Tưới: vòi chỉ từ vai phải của người tới gốc cây.
         private Quaternion pourLevel;
         private float roseHeight = SeatedRose, tilt = 40f;
@@ -199,11 +207,11 @@ namespace Lucent
         private void AimPour()
         {
             bool seated = game.player.IsSeated;
-            Vector3 plant = new Vector3(PlantBed.CenterX, 0f, PlantBed.CenterZ), to = plant - game.player.BaseEye;
+            Vector3 to = Target - game.player.BaseEye;
             to.y = 0f;
             Vector3 right = Vector3.Cross(Vector3.up, to.normalized);
             pourLevel = Quaternion.LookRotation((to - right * 0.16f).normalized);
-            roseHeight = seated ? SeatedRose : StandingRose;
+            roseHeight = forBed ? bedRose : seated ? SeatedRose : StandingRose;
             // Nước càng vơi thì càng phải nghiêng bình thêm.
             tilt = 32f + 5f * (WeatherSim.CanSize - 1 - Weather.State.can);
         }
@@ -264,13 +272,52 @@ namespace Lucent
                 game.Say("Bình tưới đã cạn. Có thùng hứng nước mưa ở góc phải nhà.");
                 return false;
             }
+            forBed = false;
             Begin(Doing.Pouring);
             return true;
+        }
+
+        public bool IsCarried { get { return doing == Doing.Carried && !waiting; } }
+
+        /// <summary>Tưới một chỗ trong luống trồng, bình phải đang ở trên tay. Tưới xong vẫn xách bình.</summary>
+        public void PourAt(Vector3 at, float rose, System.Action done)
+        {
+            if (!IsCarried) return;
+            if (!Weather.UseCan())
+            {
+                game.Say("Bình tưới đã cạn. Múc nước ở thùng góc phải nhà hoặc ở suối.");
+                return;
+            }
+            forBed = true;
+            bedAt = at;
+            bedRose = rose;
+            soaked = done;
+            Begin(Doing.Pouring);
+        }
+
+        private bool keep; // vừa chủ động xách bình đầy lên: đừng tự đặt xuống khi còn đứng cạnh chỗ để bình
+
+        /// <summary>Phím C: xách bình lên, hoặc đặt nó lại cạnh cây.</summary>
+        public void PickOrPut()
+        {
+            if (IsBusy || game.player.IsSeated || game.player.IsOutsideGate || game.hands != null && game.hands.IsLaying) return;
+            if (doing == Doing.Resting)
+            {
+                if (!IsNearSpot(1.75f)) { game.Say("Bình tưới để cạnh cây bồ công anh."); return; }
+                keep = true;
+                Begin(Doing.Carried);
+            }
+            else if (IsCarried)
+            {
+                if (IsNearSpot(2.2f)) Begin(Doing.PuttingDown);
+                else game.Say("Chỗ để bình ở cạnh cây bồ công anh.");
+            }
         }
 
         private void Begin(Doing next)
         {
             bool resting = doing == Doing.Resting;
+            if (next != Doing.Pouring) forBed = false;
             doing = next;
             time = 0f;
             given = false;
@@ -306,7 +353,7 @@ namespace Lucent
         private void Wait(float dt)
         {
             bool near = true;
-            if (doing == Doing.Pouring) near = fromCarry || game.player.StepCloser(BehindCan, 0.10f);
+            if (doing == Doing.Pouring) near = forBed ? game.player.StepCloser(Target, 1.24f) : fromCarry || game.player.StepCloser(BehindCan, 0.10f); // tới luống rồi mới nghiêng bình
             else if (doing == Doing.Carried) near = game.player.StepCloser(RestPosition, 0.62f); // cách xa quá tầm tay thì bước thêm một bước
             else if (doing == Doing.Filling) near = game.player.StepCloser(atBrook ? dip : new Vector3(RainSpots.BarrelX, 0f, RainSpots.BarrelZ), atBrook ? 0.80f : 0.76f);
             waited += dt;
@@ -425,7 +472,8 @@ namespace Lucent
         {
             if (game.player.IsOutsideGate) { Rest(); return; } // ra khỏi cổng thì để bình lại chỗ cây
             bool full = Weather.State.can > 0;
-            if (full && (game.player.IsSeated || IsNearSpot(1.25f))) { Begin(Doing.PuttingDown); return; }
+            if (keep && !IsNearSpot(2.2f)) keep = false;
+            if (full && (game.player.IsSeated || !keep && IsNearSpot(1.25f))) { Begin(Doing.PuttingDown); return; }
             Quaternion turn;
             Vector3 at = Hand(out turn);
             Fly(fromPosition, fromRotation, at, turn, time / moveSeconds, 0.05f);
@@ -453,6 +501,8 @@ namespace Lucent
             // Cây đã xòe lá thì nước đập vào lá, không lọt xuyên xuống đất.
             float leaves = 0.028f * Mathf.InverseLerp(1.4f, 2.6f, game.Plant.Growth);
             Vector3 soil = new Vector3(PlantBed.CenterX + 0.07f, 0.05f + leaves, PlantBed.CenterZ - 0.05f);
+            if (forBed) // đưa vòi qua lại cho nước ngấm đều
+                soil = bedAt + pourLevel * Vector3.right * (0.13f * Mathf.Sin(Mathf.Clamp01((time - moveSeconds) / PourSeconds) * 6.2832f));
             Quaternion level = pourLevel;
             float start = moveSeconds, end = start + PourSeconds;
             // Nghiêng dần vào lúc bắt đầu, thêm một chút khi nước vơi, rồi dựng lại.
@@ -465,7 +515,7 @@ namespace Lucent
             Vector3 above = rose - tilted * Rose;
 
             // Xoay vòi về phía cây đúng lúc tay trượt ra sau quai: cẳng tay chỉ việc lật lại, cổ tay không bị bẻ.
-            Quaternion rest = RestRotation, now = Quaternion.Slerp(time < end ? fromRotation : rest, tilted, lean);
+            Quaternion rest = forBed ? level : RestRotation, now = Quaternion.Slerp(time < end ? fromRotation : rest, tilted, lean);
             pourGrip = above + tilted * Grip[5];
             // Nhấc bình lên bằng đỉnh quai, rồi tay trượt ra đoạn quai phía sau để nghiêng; đặt xuống thì ngược lại.
             slide = Smooth((time - start * 0.40f) / 0.60f) * (1f - Smooth((time - end) / 0.80f));
@@ -478,13 +528,22 @@ namespace Lucent
             else
             {
                 float t = (time - end - Upright) / start;
-                Fly(above, now, RestPosition, rest, t, 0.03f);
-                can.rotation = now;
+                if (forBed)
+                {
+                    Quaternion held;
+                    Vector3 hand = Hand(out held);
+                    Fly(above, now, hand, held, t, 0.03f);
+                }
+                else
+                {
+                    Fly(above, now, RestPosition, rest, t, 0.03f);
+                    can.rotation = now;
+                }
             }
             // Đứng tưới thì lùi hoặc tiến cho vừa tầm, bình ở giữa người và cây.
             // Đang bước lại lấy bình thì chưa chỉnh khoảng cách với cây: hai lệnh bước cùng lúc sẽ giằng nhau.
-            if (time < end && (!waiting || fromCarry)) game.player.StepRing(new Vector3(PlantBed.CenterX, 0f, PlantBed.CenterZ), 1.06f, 1.24f);
-            else if (time > end + Upright) game.player.StepCloser(BehindCan, 0.25f);
+            if (time < end && (!waiting || fromCarry)) game.player.StepRing(Target, 1.06f, 1.24f);
+            else if (time > end + Upright && !forBed) game.player.StepCloser(BehindCan, 0.25f);
 
             stream.transform.SetPositionAndRotation(rose, tilted);
             stream.enabled = time > start && time < end + 0.45f;
@@ -508,9 +567,13 @@ namespace Lucent
             if (!given && time > start + 0.5f)
             {
                 given = true;
-                game.OnWatered();
+                if (forBed) { if (soaked != null) soaked(); }
+                else game.OnWatered();
             }
-            if (time >= end + Upright + start + 0.1f) Rest();
+            if (time < end + Upright + start + 0.1f) return;
+            if (!forBed) { Rest(); return; }
+            Begin(Doing.Carried);
+            time = moveSeconds;
         }
 
         private void Filling()

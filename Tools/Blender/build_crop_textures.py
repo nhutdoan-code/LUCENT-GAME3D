@@ -203,7 +203,7 @@ def currant():
     w = 2 * W
     lobes = [(math.radians(90), .92, .66), (math.radians(28), .80, .60), (math.radians(152), .80, .60), (math.radians(-32), .60, .50), (math.radians(212), .60, .50)]
     c0 = np.array([0, .33])
-    a = np.linspace(-math.pi / 2 + .20, 1.5 * math.pi - .20, 1500)
+    a = np.linspace(-math.pi / 2 + .42, 1.5 * math.pi - .42, 1500)
     r = np.zeros_like(a)
     for th, l, wd in lobes:
         d = np.abs(np.angle(np.exp(1j * (a - th))))

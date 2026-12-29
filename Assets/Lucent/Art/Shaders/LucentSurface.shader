@@ -10,6 +10,7 @@ Shader "Lucent/Surface"
         _NormalStrength ("Do manh loi lom", Range(0, 2)) = 1
         _Smoothness ("Do bong", Range(0, 1)) = 0.2
         _Porous ("Hut nuoc, khong bong khi uot", Float) = 0
+        _PlotDamp ("Dat luong am: thap, cao, cho chia, bat", Vector) = (0, 0, 0, 0)
         [Toggle] _Triplanar ("Phu anh theo toa do the gioi", Float) = 0
         _Tiling ("So lan lap moi met (khi phu theo the gioi)", Float) = 1.5
         [Toggle] _InBrook ("Da nam trong suoi", Float) = 0
@@ -30,6 +31,7 @@ Shader "Lucent/Surface"
             half _Porous;
             float _Tiling;
             half _InBrook;
+            float4 _PlotDamp;
         CBUFFER_END
         #include "LucentBrook.hlsl"
         ENDHLSL
@@ -122,6 +124,14 @@ Shader "Lucent/Surface"
                 half3 albedo = saturate(i.color.rgb * _BaseColor.rgb * detail * 4.6);
                 // Gỗ, đá ngấm nước thì sẫm lại và bóng lên.
                 half wet = Wetness(i.positionWS, n0), under = 0.0, film = 0.0;
+                // Đất trong luống được tưới: x, y là độ ẩm hai nửa luống, z là chỗ chia đôi. Khô thì loang lổ từ chỗ cao trước.
+                if (_PlotDamp.w > 0.5)
+                {
+                    float2 w2 = i.positionWS.xz;
+                    float patchy = 0.5 + 0.25 * sin(w2.x * 19.0 + 2.0 * sin(w2.y * 13.0)) + 0.25 * sin(w2.y * 23.0 + 1.7 * sin(w2.x * 17.0));
+                    float damp = lerp(_PlotDamp.x, _PlotDamp.y, smoothstep(-0.07, 0.07, w2.y - _PlotDamp.z + 0.05 * (patchy - 0.5)));
+                    wet = max(wet, saturate(damp * 1.7 - patchy * 0.7));
+                }
                 if (_InBrook > 0.5)
                 {
                     // Phần chìm và viền vừa bị nước liếm thì sẫm màu, phần khô ở trên thì nhạt.

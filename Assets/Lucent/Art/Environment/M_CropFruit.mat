@@ -35,11 +35,17 @@ Material:
     m_Floats:
     - _Aging: 0
     - _Cutoff: 0.4
+    - _Droop: 0
     - _Flat: 0
+    - _Front: -9
     - _Full: 0.7
     - _Gloss: 1
     - _Growth: 1
+    - _Lie: -0.05
+    - _Peak: -9
+    - _Sag: 0
     - _Small: 0.3
+    - _Soft: 1
     - _Sway: 0.35
     - _Translucency: 0.1
     m_Colors:

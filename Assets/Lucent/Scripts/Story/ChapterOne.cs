@@ -233,6 +233,8 @@ namespace Lucent
             if (home != null) return home;
             string can = game.can != null ? game.can.Hint() : null;
             if (can != null) return can;
+            string bed = game.garden != null ? game.garden.Hint(game) : null;
+            if (bed != null) return bed;
             if (guides.IsWaiting && noticed <= 0f) return "Vài hạt không rơi xuống. Chúng lơ lửng trước cổng rừng.";
             if (next != null)
             {

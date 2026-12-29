@@ -110,7 +110,7 @@ namespace Lucent
             { "E", "Ngồi xuống hoặc đứng dậy, khi ở cạnh cây" },
             { "Esc", "Hiện con trỏ chuột; bấm vào màn hình để đi tiếp" },
             { "CHĂM CÂY", null },
-            { "Q", "Tưới cây, khi ở gần bình tưới" }, { "Space", "Thả hạt, khi cầu hạt đã trắng và trời khô" },
+            { "Q", "Tưới bồ công anh, hoặc luống đang nhìn vào" }, { "C", "Xách bình tưới lên, hoặc đặt lại chỗ cũ" }, { "Space", "Thả hạt, khi cầu hạt đã trắng và trời khô" },
             { "F", "Ngắm gần cây" }, { "R", "Nhìn thẳng lại về phía cây, khi đang ngồi" }, { "T", "Tua nhanh thời gian" },
             { "ĐỒ VẬT", null },
             { "E", "Nhặt lên; đặt lên ghế hoặc bậu cửa sổ khi đứng gần" }, { "G", "Đặt món đang cầm xuống đất" },
@@ -118,7 +118,7 @@ namespace Lucent
             { "CUỐN SỔ", null },
             { "N", "Mở hoặc đóng sổ" }, { "A D", "Lật trang" }, { "W S", "Sang vùng khác" },
             { "KHÁC", null },
-            { "H", "Mở hoặc đóng bảng này" }, { "F3", "Số khung hình mỗi giây" }, { "F4  F6  F7", "Phím thử: mưa, dòng suối, cây luống lớn thêm 10%" }
+            { "H", "Mở hoặc đóng bảng này" }, { "F3", "Số khung hình mỗi giây" }, { "F4  F6", "Phím thử: mưa, dòng suối" }, { "F7  F8", "Phím thử: luống lớn thêm 10%, bỏ khát 90 giây" }
         };
 
         private void Update()

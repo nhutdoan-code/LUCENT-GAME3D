@@ -16,6 +16,12 @@ Shader "Lucent/Crop"
         _Small ("Co cay luc moi moc", Range(0.05, 1)) = 0.3
         _Full ("Lon het co luc", Range(0.1, 1)) = 0.7
         _Aging ("La vang di luc cuoi vu", Range(0, 1)) = 0
+        _Droop ("Heo ru", Range(0, 1)) = 0
+        _Front ("Kho toi dau", Float) = -9
+        _Peak ("Lan kho nang nhat", Float) = -9
+        _Sag ("Than mem ru xuong", Range(0, 1)) = 0
+        _Soft ("Cuong mem chung nao", Range(0, 1)) = 1
+        _Lie ("La ru thap nhat so voi goc", Float) = -0.05
         _Flat ("Dat phang: la khong chui xuong dat", Range(0, 1)) = 0
     }
 
@@ -38,6 +44,12 @@ Shader "Lucent/Crop"
             float _Full;
             float _Aging;
             float _Flat;
+            float _Droop;
+            float _Front;
+            float _Peak;
+            float _Sag;
+            float _Lie;
+            float _Soft;
         CBUFFER_END
 
         TEXTURE2D(_MainTex);
@@ -58,7 +70,10 @@ Shader "Lucent/Crop"
         };
 
         // Loại: 0 lá, 1 thân dài dần, 2 quả dâu, 3 quả lý chua, 4 hoa và cuống, 5 đứng yên (cọc, rơm), 6 quả đậu, 7 đài quả, 8 lá sẽ ngả vàng khi già, 9 hạt trên quả dâu.
-        struct Organ { float3 p; float size; float kind; float age; float birth; float flex; };
+        struct Organ { float3 p; float size; float kind; float age; float birth; float flex; float limp; float dry; };
+
+        // Khô từ lá mọc trước tới lá mọc sau, mỗi lá sớm muộn khác nhau một chút.
+        float Parched(float front, float birth, float h) { return saturate((front - birth - 0.08 * h) / 0.14); }
 
         Organ Grow(Attributes v)
         {
@@ -69,22 +84,57 @@ Shader "Lucent/Crop"
             float loose = floor((v.pivotBirth.w + 1.0) * 0.1);
             o.birth = v.pivotBirth.w - loose * 10.0;
             o.age = _Growth - o.birth;
-            o.flex = 0.0;
+            o.flex = o.limp = o.dry = 0.0;
             if (o.kind > 4.5 && o.kind < 5.5) return o;
             float end = v.rootEnd.w - o.kind * 10.0;
             float span = o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5) ? 0.14 : o.kind < 1.5 ? 0.018 : o.kind > 3.5 && o.kind < 4.5 ? 0.05 : 0.22;
             float whole = lerp(_Small, 1.0, smoothstep(0.0, _Full, _Growth));
             float own = smoothstep(0.0, span, o.age) * (1.0 - smoothstep(end - 0.04, end, _Growth));
             if (o.kind > 0.5 && o.kind < 1.5) own *= lerp(_Translucency < 0.01 ? 0.38 : 0.80, 1.0, smoothstep(0.0, 0.35, o.age)); // chồi non mảnh, già thì to ra
-            o.p = v.pivotBirth.xyz + (o.p - v.pivotBirth.xyz) * own;
+            float3 arm = (o.p - v.pivotBirth.xyz) * own;
+            bool blade = o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5), stalk = o.kind > 0.5 && o.kind < 1.5;
+            float h = frac(sin(o.birth * 913.7 + (stalk ? v.rootEnd.x : v.pivotBirth.x) * 57.0) * 437.58);
+            float late = stalk ? o.birth + 0.16 : o.birth;
+            o.dry = Parched(_Front, late, h);
+            float worst = Parched(_Peak, late, h); // lá nào từng khô quá ngưỡng riêng của nó thì không xanh lại nữa
+            if (worst > 0.30 + 0.45 * frac(h * 7.31)) o.dry = max(o.dry, worst);
+            if (stalk && _Translucency < 0.01) o.dry = 0.0; // cành gỗ
+            o.limp = max(_Droop, o.dry);
+            if (blade)
+            {
+                // Mất nước thì cuống mềm ra, cả lá gục xuống quanh chỗ mọc; khô hẳn thì co lại.
+                float a = (o.limp * (0.62 + 0.30 * h) + 0.30 * o.dry) * lerp(0.25 + 1.0 * frac(h * 3.77), 1.0, _Soft) * saturate(length(arm) / 0.045);
+                float r = max(length(arm.xz), 0.0001), c = cos(a), s = sin(a);
+                arm = float3(arm.x * (r * c + max(arm.y, 0.0) * s) / r, arm.y * c - r * s, arm.z * (r * c + max(arm.y, 0.0) * s) / r) * (1.0 - 0.20 * o.dry);
+            }
+            else if (!stalk) arm *= 1.0 - (o.kind > 3.5 && o.kind < 4.5 ? 0.35 : 0.22) * o.dry;
+            o.p = v.pivotBirth.xyz + arm;
+            o.p.y = v.rootEnd.y + (o.p.y - v.rootEnd.y) * (1.0 - _Sag * 0.16 * _Droop);
+            if (blade && o.limp > 0.0) o.p.y = max(o.p.y, min(v.positionOS.y, v.rootEnd.y + _Lie));
             o.p = v.rootEnd.xyz + (o.p - v.rootEnd.xyz) * whole;
-            if (_Flat > 0.5 && (o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5))) o.p.y = max(o.p.y, v.rootEnd.y + 0.022);
+            if (_Flat > 0.5 && blade) o.p.y = max(o.p.y, v.rootEnd.y + 0.022);
             o.size = own * whole;
             o.flex = loose * 0.00025 * o.size;
             return o;
         }
 
         // Màu theo tuổi: quả đổi màu khi chín, lá khoai vàng dần từ gốc lên khi củ đã già.
+        half3 Withered(half3 c, Organ o, float2 uv)
+        {
+            c *= lerp(1.0, 0.86, _Droop); // héo: xỉn đi trước khi đổi màu
+            if (o.dry <= 0.0) return c;
+            half3 yellow, brown;
+            // Lá khô thì mất màu riêng, chỉ còn đậm nhạt; không thì lá vốn vàng sẽ thành cam gắt.
+            half grey = dot(c, half3(0.30, 0.55, 0.15));
+            c = lerp(c, grey.xxx, saturate(o.dry * 1.6));
+            bool blade = o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5), fibre = uv.y > 0.5 && uv.x > 0.75;
+            if (blade && !fibre) { yellow = half3(3.1, 1.45, 1.0); brown = half3(1.75, 0.62, 0.78); }
+            else if (blade || o.kind < 1.5) { yellow = half3(1.15, 0.98, 0.45); brown = half3(0.58, 0.42, 0.27); }
+            else if (o.kind > 3.5 && o.kind < 4.5) { yellow = half3(0.80, 0.68, 0.45); brown = half3(0.36, 0.23, 0.13); }
+            else { yellow = half3(0.75, 0.70, 0.65); brown = half3(0.42, 0.30, 0.26); }
+            return c * lerp(lerp(half3(1, 1, 1), yellow, saturate(o.dry * 2.0)), brown, saturate(o.dry * 2.0 - 0.8));
+        }
+
         half3 Aged(half3 c, Organ o, float side)
         {
             if (o.kind > 1.5 && o.kind < 2.5)
@@ -163,7 +213,7 @@ Shader "Lucent/Crop"
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 half3 c = v.color.rgb;
-                o.color = half4(Aged(c * (c * (c * 0.305306011h + 0.682171111h) + 0.012522878h), g, v.normalOS.y), v.color.a);
+                o.color = half4(Withered(Aged(c * (c * (c * 0.305306011h + 0.682171111h) + 0.012522878h), g, v.normalOS.y), g, v.uv), v.color.a);
                 o.uvFog = float3(v.uv, ComputeFogFactor(o.positionCS.z));
                 return o;
             }

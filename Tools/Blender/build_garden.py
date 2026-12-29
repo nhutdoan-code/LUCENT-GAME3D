@@ -1,5 +1,5 @@
 """Hai luong rau trong san trai va bon cay luc truong thanh: khoai tay, dau tay, dau Ha Lan, ly chua den.
-python3 build_garden.py -- <thu muc .lmesh>
+python3 build_garden.py -- <thu muc .lmesh> <thu muc anh> [ten cay]
 Moi cay la mot model rieng, goc o tam nua luong, y = 0 la mat san. Vi tri luong phai khop GardenBeds.cs."""
 import math
 import os
@@ -212,6 +212,18 @@ class GrowBuilder(env.Builder):
         self.G1, self.G2 = [], []
         self.root = np.zeros(3)
         self.now = (None, 0.0, 9.0, self.STATIC)
+        self.GR, self.soft, self.straw, self.group, self.PIVOT = [], [], [], -1, []     # nhom de go roi (untangle.py)
+
+    def begin(self, pivot):
+        self.PIVOT.append(np.array(pivot, float)); self.group = len(self.PIVOT) - 1
+
+    @property
+    def SOFT(self):
+        return np.concatenate(self.soft)
+
+    @property
+    def STRAW(self):
+        return np.concatenate(self.straw)
 
     def add(self, p, n, c, f, uv=None, mat="WoodOld", rings=None, flex=0.0):
         """flex: dau la rung may met khi gio; chi phien la co, than cuong hoa qua bang 0."""
@@ -227,6 +239,8 @@ class GrowBuilder(env.Builder):
         g1 = np.zeros((k, 4)); g1[:, :3] = pivot; g1[:, 3] = birth + 10 * np.round(np.minimum(flex, .02) * 4000)
         g2 = np.zeros((k, 4)); g2[:, :3] = self.root; g2[:, 3] = end + 10 * kind
         self.G1.append(g1); self.G2.append(g2)
+        self.GR.append(np.full(k, -1 if rings is not None or kind == self.STATIC else self.group))
+        self.soft.append(np.full(k, bool(getattr(self, "limp", False)))); self.straw.append(np.full(k, bool(getattr(self, "is_straw", False))))
 
     def write(self, path):
         import struct
@@ -257,6 +271,16 @@ class Plant:
     def live(self, pivot, birth, end=9.0, kind=GrowBuilder.LEAF):
         """Moi thu ve sau dong nay thuoc cung mot la (hoa, qua) moc ra tu pivot."""
         self.b.now = (np.array(pivot, float), birth, end, kind)
+        if kind in (GrowBuilder.LEAF, GrowBuilder.OLD):
+            self.b.begin(pivot); self.open = False
+        elif not getattr(self, "open", False):
+            self.b.group = -1
+
+    def unit(self, pivot):
+        """Bat dau mot chum: cuong, hoa, qua ve sau dong nay di cung nhau khi go roi."""
+        self.open = pivot is not None
+        if self.open:
+            self.b.begin(pivot)
 
     def still(self):
         self.b.now = (None, 0.0, 9.0, GrowBuilder.STATIC)
@@ -268,7 +292,7 @@ class Plant:
     def room(self, p, r):
         return all((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2 > (r + q[3]) ** 2 * .30 for q in self.at)
 
-    def leaf(self, tile, base, d, up, length, width, droop=.5, fold=.25, wave=.0, tone=1.0, grid=(5, 4), ao=235, start=0.0, mirror=False, soft=.45):
+    def leaf(self, tile, base, d, up, length, width, droop=.5, fold=.25, wave=.0, tone=1.0, grid=(5, 4), ao=235, start=.045, mirror=False, soft=.45):
         """La cong: d huong song la, up phia mat tren. droop: goc cup dan ve ngon (rad); fold: hai nua gap len."""
         d = unit(np.asarray(d, float)); side = unit(np.cross(up, d)); n = np.cross(d, side)
         nu, nv = grid
@@ -309,23 +333,6 @@ class Plant:
         if length > .015 and tile not in ("petal", "sepal"):
             w = np.array([(i, j, 5 - i - j) for i in range(6) for j in range(6 - i)]) / 5
             self.leaves.append((len(self.b.F["Crop"]) - 1, (w @ p[f]).reshape(-1, 3), tile == "currant"))
-
-    def prune(self):
-        """La cham vao qua thi bo la, giu qua."""
-        from scipy.spatial import cKDTree
-        c = np.array([q[0] for q in self.fruit]); rad = np.array([q[1] for q in self.fruit])
-        tree = cKDTree(c)
-        gone = 0
-        for k, p, stalk in self.leaves:
-            for hit, q in zip(tree.query_ball_point(p, rad.max()), p):
-                if hit and (np.linalg.norm(c[hit] - q, axis=1) < rad[hit]).any():
-                    self.b.F["Crop"][k] = np.zeros((0, 3), int)
-                    if stalk:                       # cuong la lam ngay truoc la
-                        self.b.F["Crop"][k - 1] = np.zeros((0, 3), int)
-                    gone += 1
-                    break
-        print("LUCENT bo %d / %d la cham qua" % (gone, len(self.leaves)))
-        return self.b
 
     def stem(self, pts, r0, r1, color, sides=5, ao=235, mat="Crop", axis=None, flat=False):
         """axis=(sinh o goc, sinh o ngon): than dai dan ra; bo trong thi lon nhu mot phan cua la dang ve."""
@@ -530,6 +537,7 @@ def potato():
                         a = 2 * math.pi * m / 5 + R.uniform(-.3, .3)
                         e = np.array([math.cos(a), R.uniform(.3, .9), math.sin(a)])
                         ped = bend(top[-1], e, R.uniform(.028, .045), R.uniform(.6, 1.3), 5)
+                        g.unit(top[-1])
                         g.live(top[-1], .62, kind=GrowBuilder.FLOWER)
                         g.stem(ped, .0011, .0010, green, 7)
                         g.live(ped[-1], .665 + .005 * m, .84 + g.gr.uniform(0, .05), GrowBuilder.FLOWER)
@@ -676,6 +684,7 @@ def strawberry():
                 s = unit(np.cross(UP, w)) * (1 if m % 2 else -1)
                 ped = bend(p, w * .6 + s * .7 + UP * (.6 if j == 1 else .1), R.uniform(.030, .045), .3 if j == 1 else 2.6, 6)
                 tip = ped[-1]
+                g.unit(p)
                 if j == 1:
                     g.live(p, b0 + .12, kind=GrowBuilder.FLOWER)
                     g.stem(ped, .0010, .0009, stalk, 7)
@@ -707,6 +716,7 @@ def strawberry():
         g.stem(st, .0016, .0014, red * R.uniform(.9, 1.1), 5, 225, axis=(.58, .76))
         p = st[-1]
         g.b.root = p
+        g.unit(None)
         g.live(p, .78, kind=GrowBuilder.FLOWER)
         g.stem([p - UP * .004, p + UP * .010], .0045, .0035, red * .8, 6)
         for j in range(3):
@@ -718,7 +728,7 @@ def strawberry():
             tri(s2[-1], e + UP * .25, R.uniform(.018, .026), np.array([1.2, 1.2, 1.0]), 240)
     # Rom lot duoi goc cho qua khoi cham dat
     g.still()
-    nr = random.Random(5)
+    nr = random.Random(5); g.b.is_straw = True
     for _ in range(900):
         x, z = nr.uniform(-IN_X + .02, IN_X - .02), nr.uniform(-.74, .74)
         if any((x - a) ** 2 + (z - c) ** 2 < .0009 for a, c in spots):
@@ -728,7 +738,7 @@ def strawberry():
         px, pz = np.clip(x + math.cos(a) * l * t, -IN_X + .01, IN_X - .01), z + math.sin(a) * l * t
         y = soil_y(kind, px, pz) + .003 + nr.uniform(0, .007) + nr.uniform(-.004, .006) * t
         g.stem(np.stack([px, y, pz], 1), .0014, .0011, np.array([206., 178, 118]) * nr.uniform(.68, 1.08), 3, nr.randint(150, 235))
-    return g.prune()
+    return g.b
 
 
 # ---------------------------------------------------------------- Ly chua den
@@ -750,6 +760,7 @@ def currant():
         g.leaf("currant", pet[-1], d, up, size * 1.2, size * 1.2, R.uniform(.25, .7), R.uniform(.12, .35), .02, tone, (5, 6), ao, start=.20)
 
     def raceme(p, e, b0):
+        g.unit(p)
         g.live(p, b0, kind=GrowBuilder.FLOWER)
         st = bend(p, e + UP * .1, R.uniform(.045, .075), 2.8, 8)
         g.stem(st, .0010, .0007, green, 6)
@@ -868,7 +879,7 @@ def currant():
                     if old and .15 < t < .85 and R.random() < .34 and p[1] > y0 + .16:
                         b2 = a + math.pi * R.uniform(.7, 1.3)
                         raceme(p, np.array([math.cos(b2), .1, math.sin(b2)]), max(.60 + g.gr.uniform(0, .10), lb + .10))
-    return g.prune()
+    return g.b
 
 
 # ---------------------------------------------------------------- Dau Ha Lan
@@ -899,7 +910,7 @@ def pea():
         a = 15 * np.clip(q - .45, 0, 1) ** 1.2
         r = size * .11 * smooth(.45, .75, q) * (1.15 - q * .6)
         pts = np.asarray(p) + d * (size * (q * .9 - .10 * smooth(.6, 1, q)))[:, None] + side * (np.sin(a) * r)[:, None] + up * ((1 - np.cos(a)) * r + .10 * size * q ** 2)[:, None]
-        g.stem(pts, .0008, .0004, pale, 3)
+        g.b.limp = True; g.stem(pts, .0008, .0004, pale, 3); g.b.limp = False
 
     def pod(p, size, fat):
         """Qua dau treo, thanh qua nhu theo tung hat ben trong."""
@@ -981,7 +992,7 @@ def pea():
                 tone = tone * [.88, .90, .80]
                 if u < .13 and R.random() < .45:
                     tone = np.array([1.35, 1.02, .75]) * R.uniform(.75, 1)
-                    g.live(p, nb + .015, kind=GrowBuilder.OLD)
+                    g.b.now = (*g.b.now[:3], GrowBuilder.OLD)
                 ao = 190 + 55 * u
                 side = np.cross(UP, e)
                 for s in (-1, 1):      # la kem to om quanh than
@@ -1004,6 +1015,7 @@ def pea():
                     b2 = unit(e * .8 + side * R.choice([-1, 1]) * .9 + UP * .5)
                     if u > .68:        # tren cao con hoa
                         ped = bend(p, b2, R.uniform(.045, .07), .2, 5)
+                        g.unit(p)
                         g.live(p, nb + .08, kind=GrowBuilder.FLOWER)
                         g.stem(ped, .0012, .0009, pale, 7)
                         turns = u < .80              # hoa thap hon thi kip ket qua, hoa tren ngon con no
@@ -1014,13 +1026,14 @@ def pea():
                             g.extra(lambda: pod(ped[-1], .062, .3))
                     else:              # duoi thap da ket qua, qua duoi cung to va cang nhat
                         ped = bend(p, b2, R.uniform(.035, .05), 1.6, 6)
+                        g.unit(p)
                         g.live(p, nb + .08, kind=GrowBuilder.FLOWER)
                         g.stem(ped, .0013, .0011, pale, 7)
                         g.live(ped[-1], nb + .125, nb + .26, GrowBuilder.FLOWER)
                         g.extra(lambda: flower(ped[-1], b2 * [1, 0, 1] + UP * .1, .021))
                         g.live(ped[-1], nb + .20, kind=GrowBuilder.POD)
                         pod(ped[-1], R.uniform(.058, .074) * (1.08 - .5 * max(0, u - .45)), float(np.clip(1.15 - u * 1.3, .15, .85)))
-    return g.prune()
+    return g.b
 
 
 def outside_logs(b, kind):
@@ -1032,14 +1045,23 @@ def outside_logs(b, kind):
         for q in (-1, 1):
             solids.LOGS.append((np.array([q * x, y, -HALF_Z - .07 - s * PLOT_Z]), np.array([q * x, y, HALF_Z + .06 - s * PLOT_Z]), LOG_R * 1.05, LOG_R * 1.05))
             solids.LOGS.append((np.array([-HALF_X - .06, y + .055, q * z - s * PLOT_Z]), np.array([HALF_X + .07, y + .055, q * z - s * PLOT_Z]), LOG_R * 1.05, LOG_R * 1.05))
-    return solids.clear(b, ["Crop", "Fruit"], .002)
+    logs = [(a, c, r * 1.0) for a, c, r, _ in solids.LOGS]
+    import cv2, untangle
+    alpha = cv2.imread(os.path.join(TEXTURES, "T_FoliageCrops.png"), -1)[..., 3]
+    b = untangle.untangle(b, lambda x, z: soil_y(kind, x, z), logs, kind, alpha=alpha, near=.022 if kind == "strawberry" else .013)
+    return b
 
 
 def main():
-    out = sys.argv[sys.argv.index("--") + 1]
-    for n in BEDS:
+    global TEXTURES
+    args = sys.argv[sys.argv.index("--") + 1:]
+    out, TEXTURES = args[0], args[1]
+    only = args[2:]
+    for n in BEDS if not only else ():
         bed(n).write(os.path.join(out, "garden_bed_%s.lmesh" % n.lower()))
     for kind, build in (("potato", potato), ("strawberry", strawberry), ("currant", currant), ("pea", pea)):
+        if only and kind not in only:
+            continue
         outside_logs(build(), kind).write(os.path.join(out, "crop_%s.lmesh" % kind))
     for k, (q, s) in PLOTS.items():
         print(k, BEDS[q][0], BEDS[q][1] + s * PLOT_Z)

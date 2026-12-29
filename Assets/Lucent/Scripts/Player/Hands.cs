@@ -341,7 +341,7 @@ namespace Lucent
         }
 
         // Người chưa cúi tới nơi thì tay đợi ở lưng chừng, không vươn dài ra.
-        private static float Reached(Arm arm) { return arm.pose.gap > 0.004f && arm.near > 0.4f ? arm.near : 1f; }
+        private static float Reached(Arm arm) { return arm.pose.gap > 0.008f && arm.near > 0.4f ? arm.near : 1f; }
 
         private static void Grab(Arm arm, bool wanted, float dt)
         {

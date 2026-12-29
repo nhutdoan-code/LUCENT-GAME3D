@@ -157,7 +157,9 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
      Lá, hoa, quả phải đủ chi tiết để nhìn sát mặt: hạt dâu nằm trong hố, đài có lông, nhị, nhụy, gân lá chạy tới răng cưa (build_crop_textures.py, T_FoliageCrops 4096, T_CropFruit).
    - Phần 3, người dùng chốt 2026-12-29 (chỉ cho cây trong luống, thay cho luật "không mất cây"): thiếu nước thì héo, khô từ lá gốc lên; tưới kịp thì lá tươi lại theo tỷ lệ,
      lá khô quá lâu không xanh lại; cây có thể chết hẳn. Ong bướm thụ phấn đúng loài, đúng lúc hoa nở. Thu hoạch xong đi đâu: đang chờ người dùng chọn.
-   - Lá chạm quả hoặc gỗ thì tự bỏ khi dựng (prune, outside_logs). Số đo luống viết ở hai chỗ: GardenBeds.cs và build_garden.py.
+   - Phần 3a (đã dựng, chờ duyệt): tưới luống bằng phím Q khi đang xách bình (phím C xách hoặc đặt bình), héo rồi khô (GardenSim.cs, tính trong LucentCrop.shader), nhổ cây chết bằng phím E (tạm, chưa có tay làm).
+     Đi rừng xa thì luống khô chậm lại. F8 là phím thử bỏ khát, bỏ khi xuất bản. Còn lại: tay gieo, chôn củ, ghim ngó, giâm cành, thu hoạch, thụ phấn.
+   - Các bộ phận cây không được xuyên nhau: untangle.py xoay từng lá, từng chùm quanh chỗ mọc cho tới khi hết chạm (kiểm lúc cây trưởng thành và tươi). Sửa cây thì xem dòng "con 0" khi dựng. Số đo luống viết ở hai chỗ: GardenBeds.cs và build_garden.py.
 8. Các bước sau, làm lần lượt:
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
    đổi theo sự kiện và mùa. Rồi tới chương 4.
