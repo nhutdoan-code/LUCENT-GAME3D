@@ -13,6 +13,7 @@ namespace Lucent
         public float timeOfDay = 0.12f;
         public StoryState story = new StoryState();
         public WeatherState weather = new WeatherState();
+        public GardenState garden = new GardenState();
     }
 
     /// <summary>Lưu game thành một file JSON trong thư mục dữ liệu của người dùng.</summary>

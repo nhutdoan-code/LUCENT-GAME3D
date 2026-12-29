@@ -115,7 +115,9 @@ namespace Lucent.EditorTools
             }
             if (File.Exists("Assets/Lucent/Art/Textures/T_FoliageCrops.png")) // có từ gói luống trồng trở đi
             {
-                Material crop = Materials["Crop"] = GetMaterial(foliage, "M_Crop");
+                Shader growing = Shader.Find("Lucent/Crop");
+                if (growing == null) { Debug.LogError("Lucent: thiếu shader Lucent/Crop"); return false; }
+                Material crop = Materials["Crop"] = GetMaterial(growing, "M_Crop");
                 ok &= SurfaceTextures.Assign(crop, "T_FoliageCrops");
                 crop.SetFloat("_Sway", 0.35f); // cây thấp, thân cứng: chỉ rung nhẹ
                 ok &= Surface(surface, "Soil", "T_Soil", 1.0f, 0.0f);
@@ -124,10 +126,14 @@ namespace Lucent.EditorTools
                 Materials["Soil"].SetFloat("_Tiling", 1.43f);
                 ok &= Surface(surface, "WoodBed", "T_WoodBed", 1.2f, 0.06f); // gỗ khung luống: phơi nắng mưa, sẫm và cũ hơn gỗ nhà
                 ok &= Surface(surface, "EndBed", "T_EndBed", 1.0f, 0.05f);
-                ok &= Surface(surface, "BarkTwig", "T_BarkSpruce", 0.5f, 0.15f);
-                Material fruit = Materials["Fruit"] = GetMaterial(surface, "M_Fruit"); // vỏ quả nhẵn bóng, màu lấy từ model
-                fruit.SetFloat("_NormalStrength", 0f);
-                fruit.SetFloat("_Smoothness", 0.62f);
+                Material twig = Materials["BarkTwig"] = GetMaterial(growing, "M_CropTwig");
+                ok &= SurfaceTextures.Assign(twig, "T_BarkSpruce");
+                twig.SetFloat("_Translucency", 0f);
+                twig.SetFloat("_Sway", 0.35f);
+                Material fruit = Materials["Fruit"] = GetMaterial(growing, "M_CropFruit"); // vỏ quả nhẵn bóng, màu lấy từ model
+                fruit.SetFloat("_Translucency", 0.1f);
+                fruit.SetFloat("_Sway", 0.35f);
+                fruit.SetFloat("_Gloss", 1f);
             }
             Materials["Foliage"] = GetMaterial(foliage, "M_Foliage");
             ok &= SurfaceTextures.Assign(Materials["Foliage"], "T_Foliage");

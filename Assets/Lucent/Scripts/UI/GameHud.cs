@@ -118,7 +118,7 @@ namespace Lucent
             { "CUỐN SỔ", null },
             { "N", "Mở hoặc đóng sổ" }, { "A D", "Lật trang" }, { "W S", "Sang vùng khác" },
             { "KHÁC", null },
-            { "H", "Mở hoặc đóng bảng này" }, { "F3", "Số khung hình mỗi giây" }, { "F4  F6", "Phím thử: mưa, dòng suối (sẽ bỏ khi xuất bản)" }
+            { "H", "Mở hoặc đóng bảng này" }, { "F3", "Số khung hình mỗi giây" }, { "F4  F6  F7", "Phím thử: mưa, dòng suối, cây luống lớn thêm 10%" }
         };
 
         private void Update()

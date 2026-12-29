@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Crop
-  m_Shader: {fileID: 4800000, guid: a4c052295585ce041aeaef8f8667a312, type: 3}
+  m_Shader: {fileID: 4800000, guid: 94a22527634279a4ca6c3d70787496bd, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -33,7 +33,13 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Aging: 0
     - _Cutoff: 0.4
+    - _Flat: 0
+    - _Full: 0.7
+    - _Gloss: 0
+    - _Growth: 1
+    - _Small: 0.3
     - _Sway: 0.35
     - _Translucency: 0.6
     m_Colors:

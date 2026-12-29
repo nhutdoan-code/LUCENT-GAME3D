@@ -33,11 +33,18 @@ namespace Lucent.EditorTools
             Transform root = new GameObject(RootName).transform;
 
             bool ok = Add(root, "Khung_A", "garden_bed_a") & Add(root, "Khung_B", "garden_bed_b");
-            ok &= AddCrop(root, "DauTay", "crop_strawberry", GardenBeds.Crop.Strawberry);
-            ok &= AddCrop(root, "KhoaiTay", "crop_potato", GardenBeds.Crop.Potato);
-            ok &= AddCrop(root, "LyChuaDen", "crop_currant", GardenBeds.Crop.Currant);
-            ok &= AddCrop(root, "DauHaLan", "crop_pea", GardenBeds.Crop.Pea);
-            if (!ok) Object.DestroyImmediate(root.gameObject);
+            MeshRenderer[] crops = new MeshRenderer[4];
+            ok &= AddCrop(crops, root, "DauTay", "crop_strawberry", GardenBeds.Crop.Strawberry);
+            ok &= AddCrop(crops, root, "KhoaiTay", "crop_potato", GardenBeds.Crop.Potato);
+            ok &= AddCrop(crops, root, "LyChuaDen", "crop_currant", GardenBeds.Crop.Currant);
+            ok &= AddCrop(crops, root, "DauHaLan", "crop_pea", GardenBeds.Crop.Pea);
+            if (ok)
+            {
+                game.garden = root.gameObject.AddComponent<GardenView>();
+                game.garden.crops = crops;
+            }
+            else Object.DestroyImmediate(root.gameObject);
+            EditorUtility.SetDirty(game);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -51,13 +58,14 @@ namespace Lucent.EditorTools
             return M4HouseSetup.AddModel(root, name, file) != null;
         }
 
-        private static bool AddCrop(Transform root, string name, string file, GardenBeds.Crop crop)
+        private static bool AddCrop(MeshRenderer[] crops, Transform root, string name, string file, GardenBeds.Crop crop)
         {
             Transform t = M4HouseSetup.AddModel(root, name, file);
             if (t == null) return false;
             float x, z;
             GardenBeds.Plot(crop, out x, out z);
             t.localPosition = new Vector3(x, 0f, z);
+            crops[(int)crop] = t.GetComponent<MeshRenderer>();
             return true;
         }
 

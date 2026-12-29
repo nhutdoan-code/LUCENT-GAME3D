@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -38,7 +39,7 @@ namespace Lucent.EditorTools
             {
                 string magic = new string(r.ReadChars(4));
                 int version = r.ReadInt32();
-                if (magic != "LMSH" || (version != 1 && version != 2)) return false;
+                if (magic != "LMSH" || version < 1 || version > 3) return false;
 
                 int vertexCount = r.ReadInt32();
                 int parts = version == 1 ? 1 : r.ReadInt32();
@@ -60,11 +61,14 @@ namespace Lucent.EditorTools
                 for (int i = 0; i < vertexCount; i++)
                     colors[i] = new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte());
                 Vector2[] uv = null;
-                if (version == 2)
+                if (version >= 2)
                 {
                     uv = new Vector2[vertexCount];
                     for (int i = 0; i < vertexCount; i++) uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
                 }
+
+                // Phiên bản 3: cây trong luống, mỗi đỉnh có thêm chỗ mọc, ngày sinh, gốc cây, ngày rụng.
+                List<Vector4> born = version == 3 ? ReadVectors4(r, vertexCount) : null, ends = version == 3 ? ReadVectors4(r, vertexCount) : null;
 
                 mesh.Clear();
                 mesh.indexFormat = IndexFormat.UInt32;
@@ -72,6 +76,7 @@ namespace Lucent.EditorTools
                 mesh.normals = normals;
                 mesh.colors32 = colors;
                 if (uv != null) mesh.uv = uv;
+                if (born != null) { mesh.SetUVs(1, born); mesh.SetUVs(2, ends); }
                 mesh.subMeshCount = parts;
                 for (int part = 0; part < parts; part++)
                 {
@@ -86,6 +91,13 @@ namespace Lucent.EditorTools
                 mesh.bounds = b;
                 return true;
             }
+        }
+
+        private static List<Vector4> ReadVectors4(BinaryReader r, int count)
+        {
+            List<Vector4> a = new List<Vector4>(count);
+            for (int i = 0; i < count; i++) a.Add(new Vector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
+            return a;
         }
 
         private static Vector3[] ReadVectors(BinaryReader r, int count)

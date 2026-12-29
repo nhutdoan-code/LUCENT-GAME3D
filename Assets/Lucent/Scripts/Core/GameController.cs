@@ -25,8 +25,10 @@ namespace Lucent
         public WaterCan can;
         public YardBrook brook;
         public Hands hands;
+        public GardenView garden;
 
         private float saveTimer, messageUntil;
+        private GardenState keptGarden = new GardenState();
         private Vector3 mouseDownPosition;
         private float mouseDownTime;
         private bool mouseDownOnHud;
@@ -64,6 +66,7 @@ namespace Lucent
             Plant.Tick(dt, day.Sunlight, player != null && player.IsAwayFromPlant);
             Plant.Rain(Weather.State.rain * dt);
             meadow.Tick(dt);
+            if (garden != null) garden.Tick(dt, day.Sunlight);
             plantView.Damp = Weather.IsDamp;
             if (Plant.Stage != before) OnStageChanged();
 
@@ -194,6 +197,7 @@ namespace Lucent
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
             if (rain != null && Input.GetKeyDown(KeyCode.F4)) Weather.Toggle(); // phím thử, bỏ đi khi xuất bản
             if (brook != null && Input.GetKeyDown(KeyCode.F6)) brook.Toggle(); // phím thử, bỏ đi khi xuất bản
+            if (garden != null && Input.GetKeyDown(KeyCode.F7)) Say("Phím thử: cây trong luống lớn tới " + Mathf.RoundToInt(garden.Skip() * 100f) + "%."); // bỏ đi khi xuất bản
             if (Input.GetKeyDown(KeyCode.F)) ToggleCloseLook();
 
             if (Input.GetMouseButtonDown(0))
@@ -244,6 +248,8 @@ namespace Lucent
             if (can != null) can.Restore();
             if (hands != null) hands.Restore();
             if (brook != null && story != null) brook.Restore();
+            keptGarden = data.garden;
+            if (garden != null) garden.Restore(data.garden);
         }
 
         public void SaveNow()
@@ -256,6 +262,7 @@ namespace Lucent
                 flowers = meadow.Snapshot(),
                 timeOfDay = day.TimeOfDay,
                 weather = Weather.State,
+                garden = garden != null ? garden.State : keptGarden,
                 story = story != null ? story.State : new StoryState()
             });
         }
