@@ -148,8 +148,9 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Tay áo len dày kiểu Bắc Âu, hoa văn tự vẽ (hàm chart), ướt mưa thì sẫm lại. Cánh tay chưa đổ bóng vì chưa có thân người.
 7. Luống trồng (menu M5.11, build_garden.py, build_crop_textures.py, GardenBeds.cs): đang làm, duyệt từng phần.
    - Bốn cây, bốn cách nhân giống thật: đậu Hà Lan gieo hạt, khoai tây trồng củ, dâu tây ghim ngó, lý chua đen giâm cành.
-   - Phần 1 (chờ duyệt): hai luống khung gỗ tròn ở sân trái và bốn cây lúc trưởng thành. Phần 2: các giai đoạn lớn. Phần 3: thao tác tay, tưới, thu hoạch. Phần 4: trang sổ.
+   - Phần 1 (đã duyệt 2026-12-29): hai luống khung gỗ tròn ở sân trái và bốn cây lúc trưởng thành. Phần 2: các giai đoạn lớn. Phần 3: thao tác tay, tưới, thu hoạch. Phần 4: trang sổ.
    - Gỗ khung luống (build_bed_wood.py, T_WoodBed) phải sẫm và cũ hơn gỗ nhà vì phơi nắng mưa; thớ và khe nứt đục thật trên model, không chỉ vẽ trên mặt nhẵn (người dùng chê vân trơn).
+   - Đất luống (build_soil.py): vụn xốp góc cạnh đủ cỡ, mờ, không có viên tròn nhẵn như sỏi. Đất ướt chỉ sẫm lại, không bóng (_Porous trong LucentSurface). Mặt luống nhấp nhô theo đúng ảnh T_Soil.
    - Bỏ bê thì cây héo, chăm lại thì hồi; không mất cây. Lá chạm quả hoặc gỗ thì tự bỏ khi dựng (prune, outside_logs). Số đo luống viết ở hai chỗ: GardenBeds.cs và build_garden.py.
 8. Các bước sau, làm lần lượt:
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,

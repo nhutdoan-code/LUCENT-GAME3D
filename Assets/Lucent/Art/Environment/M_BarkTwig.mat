@@ -35,6 +35,7 @@ Material:
     m_Floats:
     - _InBrook: 0
     - _NormalStrength: 0.5
+    - _Porous: 0
     - _Smoothness: 0.15
     - _Tiling: 1.5
     - _Triplanar: 0

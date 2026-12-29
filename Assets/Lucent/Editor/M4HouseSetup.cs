@@ -118,7 +118,8 @@ namespace Lucent.EditorTools
                 Material crop = Materials["Crop"] = GetMaterial(foliage, "M_Crop");
                 ok &= SurfaceTextures.Assign(crop, "T_FoliageCrops");
                 crop.SetFloat("_Sway", 0.35f); // cây thấp, thân cứng: chỉ rung nhẹ
-                ok &= Surface(surface, "Soil", "T_Soil", 1.0f, 0.04f);
+                ok &= Surface(surface, "Soil", "T_Soil", 1.0f, 0.0f);
+                Materials["Soil"].SetFloat("_Porous", 1f); // đất hút nước, ướt thì sẫm chứ không bóng
                 Materials["Soil"].SetFloat("_Triplanar", 1f);
                 Materials["Soil"].SetFloat("_Tiling", 1.43f);
                 ok &= Surface(surface, "WoodBed", "T_WoodBed", 1.2f, 0.06f); // gỗ khung luống: phơi nắng mưa, sẫm và cũ hơn gỗ nhà

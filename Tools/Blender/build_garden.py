@@ -131,14 +131,21 @@ def bed(name):
             r = LOG_R * rng.uniform(.95, 1.02)
             old_log(b, rng, (cx - HALF_X - .06, y, cz + s * z), (cx + HALF_X + .07, y, cz + s * z), r, rng.choice(tones))
     # Dat: luoi min, chia doi cho hai loai cay, mep dat ap sat go
-    n, m = 60, 190
+    n, m = 96, 314
     gx, gz = np.linspace(-IN_X - .05, IN_X + .05, n), np.linspace(-IN_Z - .05, IN_Z + .05, m)
     X, Z = np.meshgrid(gx, gz, indexing="ij")
     low, high = [k for k, (q, _) in sorted(PLOTS.items(), key=lambda i: i[1][1]) if q == name]
     t = smooth(-.07, .07, Z)
     Y = soil_y(low, X, Z + PLOT_Z) * (1 - t) + soil_y(high, X, Z - PLOT_Z) * t
     nr = np.random.default_rng(7 if name == "A" else 8)
-    Y = Y + nr.normal(0, .0022, Y.shape)
+    import build_soil                       # nhap nho theo dung vun dat trong T_Soil (anh trai theo toa do that x 1,43)
+    import cv2
+    H = cv2.GaussianBlur(np.pad(build_soil.height(), 32, mode="wrap"), (0, 0), 9)[32:-32, 32:-32]
+    s = H.shape[0]
+    top = float(np.quantile(H, .97))
+    # soil_y la dinh cac vun dat: rom, nga, qua dau nam tren do nen dat chi duoc lom xuong, khong doi len vui chung
+    amp = np.where(np.array([low, high])[(Z > 0).astype(int)] == "strawberry", .32, .75)
+    Y = Y + amp * -top + amp * H[((-(Z + cz) * 1.43 % 1) * s).astype(int) % s, (((X + cx) * 1.43 % 1) * s).astype(int) % s]
     edge = np.minimum(IN_X + .05 - np.abs(X), IN_Z + .05 - np.abs(Z))
     Y = Y - .018 * (1 - smooth(.03, .10, edge))
     ao = 175 + 80 * smooth(.02, .16, edge)
@@ -159,16 +166,33 @@ def bed(name):
         at = np.array([cx, 0, cz]) + n * ((IN_X if sx else IN_Z) + .045)
         q = np.array([at - a * (l + .05), at + a * (l + .05), at + a * (l + .05) + UP * (SOIL - .04), at - a * (l + .05) + UP * (SOIL - .04)])
         b.add(q, n, (92, 92, 92, 170), [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], q[:, [0, 1]], "Soil")
-    # Cuc dat to nho nam tren mat
-    for _ in range(420):
-        px, pz = rng.uniform(-IN_X + .01, IN_X - .01), rng.uniform(-IN_Z + .01, IN_Z - .01)
-        r = .003 + .013 * rng.random() ** 3
+    # Cuc dat to vo goc canh, vui mot phan
+    nr = np.random.default_rng(17 if name == "A" else 18)
+    for _ in range(170):
+        px, pz = rng.uniform(-IN_X + .02, IN_X - .02), rng.uniform(-IN_Z + .02, IN_Z - .02)
+        r = .006 + .016 * rng.random() ** 2.5
         kind = low if pz < 0 else high
+        if kind == "strawberry":
+            r = min(r, .008)
         py = float(soil_y(kind, px, pz + (PLOT_Z if pz < 0 else -PLOT_Z)))
-        v, tri = env.ICO[1]
-        d = 1 + .22 * np.sin(v @ np.array([5.1, 3.3, 4.7]) + rng.uniform(0, 6)) * np.sin(v @ np.array([-3.7, 6.1, 2.3]) + rng.uniform(0, 6))
-        q = v * d[:, None] * np.array([1, rng.uniform(.6, .9), rng.uniform(.75, 1.1)]) * r @ env.rot((0, 1, 0), rng.uniform(0, 360)).T
-        b.add(q + np.array([cx + px, py + r * .25, cz + pz]), unit(v), np.append(np.full(3, 128.) * rng.uniform(.85, 1.12), 235.), tri, mat="Soil")
+        v, tri = env.ICO[2]
+        cut = unit(nr.normal(0, 1, (9, 3)))                      # vat bang cac mat phang ngau nhien
+        d = np.minimum(1.12, (nr.uniform(.62, .95, 9) / np.maximum(v @ cut.T, .05)).min(1))
+        for k in (4, 9, 17):
+            a = nr.normal(0, k, (3, 3))
+            d = d * (1 + .34 / k ** .8 * np.sin(v @ a[0] + nr.uniform(0, 6)) * np.sin(v @ a[1] + nr.uniform(0, 6)))
+        turn = env.rot((0, 1, 0), rng.uniform(0, 360)).T
+        q = v * d[:, None] * np.array([1, rng.uniform(.55, .85), rng.uniform(.7, 1.05)]) * r @ turn
+        t3 = np.asarray(tri)
+        gn = np.cross(q[t3[:, 1]] - q[t3[:, 0]], q[t3[:, 2]] - q[t3[:, 0]])
+        nn = np.zeros_like(q)
+        for a in range(3):
+            np.add.at(nn, t3[:, a], gn)
+        nn = unit(nn)
+        if (nn * (v @ turn)).sum() < 0:      # xoay ca huong, neu khong cuc dat se bi toi den
+            nn = -nn
+        shade = 150 + 90 * smooth(-.6, .4, q[:, 1] / r)
+        b.add(q + np.array([cx + px, py + r * (-.35 if kind == "strawberry" else -.10), cz + pz]), nn, np.concatenate([np.full((len(q), 3), 128. * rng.uniform(.88, 1.10)), shade[:, None]], 1), tri, mat="Soil")
     return b
 
 
@@ -698,7 +722,7 @@ def pea():
             pz = z0 + .035 * np.sin(t * 5 + k * 1.7)
             zig = np.where(np.arange(n * 3) // 3 % 2 == 0, 1, -1) * .0045
             y0 = float(soil_y("pea", x0, z0))
-            st = np.stack([px, y0 - .01 + h * t, pz + zig], 1)
+            st = np.stack([px, y0 - .03 + (h + .02) * t, pz + zig], 1)
             g.stem(st, .0024, .0016, green * R.uniform(.93, 1.07), 5, 225)
             for j in range(n):
                 u = float(nodes[j])

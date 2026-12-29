@@ -9,6 +9,7 @@ Shader "Lucent/Surface"
         [Normal] _NormalTex ("Do loi lom", 2D) = "bump" {}
         _NormalStrength ("Do manh loi lom", Range(0, 2)) = 1
         _Smoothness ("Do bong", Range(0, 1)) = 0.2
+        _Porous ("Hut nuoc, khong bong khi uot", Float) = 0
         [Toggle] _Triplanar ("Phu anh theo toa do the gioi", Float) = 0
         _Tiling ("So lan lap moi met (khi phu theo the gioi)", Float) = 1.5
         [Toggle] _InBrook ("Da nam trong suoi", Float) = 0
@@ -26,6 +27,7 @@ Shader "Lucent/Surface"
             half _NormalStrength;
             half _Smoothness;
             half _Triplanar;
+            half _Porous;
             float _Tiling;
             half _InBrook;
         CBUFFER_END
@@ -136,8 +138,8 @@ Shader "Lucent/Surface"
                     film = smoothstep(now + 0.004, now * 0.5, above) * step(0.0, above) * smoothstep(0.001, 0.004, run);
                     under = smoothstep(0.004, -0.004, above);
                 }
-                albedo *= lerp(1.0h, 0.60h, wet);
-                half smoothness = lerp(_Smoothness, max(_Smoothness, 0.52h), wet);
+                albedo *= lerp(1.0h, 0.60h - 0.08h * _Porous, wet);
+                half smoothness = lerp(_Smoothness, max(_Smoothness, 0.52h), wet * (1.0h - _Porous)); // đất hút nước: sẫm đi chứ không bóng
                 float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 half3 light = sun.color * sun.shadowAttenuation;
@@ -161,7 +163,7 @@ Shader "Lucent/Surface"
                     color = lerp(color, SampleSH(float3(0, 1, 0)) * 0.95, film * saturate(shine * 0.75 + 0.10));
                     color += light * pow(saturate(dot(m, halfway)), 300.0) * film * 0.8;
                 }
-                color += SampleSH(reflect(-viewDir, n)) * wet * (1.0h - under) * (0.025h + 0.42h * rim) * ambientAo;
+                color += SampleSH(reflect(-viewDir, n)) * wet * (1.0h - _Porous) * (1.0h - under) * (0.025h + 0.42h * rim) * ambientAo;
                 return half4(MixFog(clamp(color, 0.0, 6.0), i.uvFog.z), 1);
             }
             ENDHLSL
