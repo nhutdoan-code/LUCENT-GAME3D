@@ -146,7 +146,11 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
      Thịt ép theo mặt quai thật ngay trong LucentSkin.shader (_Rod, chép từ handle()).
    - Phím G đặt món đang cầm xuống đất (StoryState.laid, tối đa 6 món), phím H mở bảng tất cả các phím (GameHud.Keys). Thêm phím mới thì ghi vào bảng đó.
    - Tay áo len dày kiểu Bắc Âu, hoa văn tự vẽ (hàm chart), ướt mưa thì sẫm lại. Cánh tay chưa đổ bóng vì chưa có thân người.
-7. Các bước sau, làm lần lượt: luống trồng 4 loại cây với 4 cách nhân giống;
+7. Luống trồng (menu M5.11, build_garden.py, build_crop_textures.py, GardenBeds.cs): đang làm, duyệt từng phần.
+   - Bốn cây, bốn cách nhân giống thật: đậu Hà Lan gieo hạt, khoai tây trồng củ, dâu tây ghim ngó, lý chua đen giâm cành.
+   - Phần 1 (chờ duyệt): hai luống khung gỗ tròn ở sân trái và bốn cây lúc trưởng thành. Phần 2: các giai đoạn lớn. Phần 3: thao tác tay, tưới, thu hoạch. Phần 4: trang sổ.
+   - Bỏ bê thì cây héo, chăm lại thì hồi; không mất cây. Lá chạm quả hoặc gỗ thì tự bỏ khi dựng (prune, outside_logs). Số đo luống viết ở hai chỗ: GardenBeds.cs và build_garden.py.
+8. Các bước sau, làm lần lượt:
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
    đổi theo sự kiện và mùa. Rồi tới chương 4.
 

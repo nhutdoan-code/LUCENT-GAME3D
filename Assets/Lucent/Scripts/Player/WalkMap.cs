@@ -75,7 +75,8 @@ namespace Lucent
             inside |= unlocked[(int)WalkArea.Meadow] && InMeadow(x, z);
             inside |= unlocked[(int)WalkArea.Glade] && Glade.CanWalk(x, z);
             inside |= unlocked[(int)WalkArea.Creek] && Creek.CanWalk(x, z);
-            return inside && !(BrookFlows && Hits(Brook.Boulders, x, z)) && !Hits(Obstacles, x, z) && !Hits(trunks, x, z);
+            return inside && !(BrookFlows && Hits(Brook.Boulders, x, z)) && !Hits(Obstacles, x, z) && !Hits(trunks, x, z)
+                && !GardenBeds.Covers(x, z, BodyRadius - 0.001f);
         }
 
         /// <summary>Chiếc ghế không phải lúc nào cũng ở yên một chỗ.</summary>
@@ -116,6 +117,7 @@ namespace Lucent
                 float nx = x + dx, nz = z + dz;
                 PushOut(Obstacles, ref nx, ref nz);
                 PushOut(trunks, ref nx, ref nz);
+                GardenBeds.PushOut(ref nx, ref nz, BodyRadius);
                 if (BrookFlows) PushOut(Brook.Boulders, ref nx, ref nz);
                 if (CanStand(nx, nz)) { x = nx; z = nz; }
                 else if (CanStand(x + dx, z)) x += dx;

@@ -40,7 +40,8 @@ namespace Lucent
             bodies.Clear();
             flowers.Clear();
             if (saved != null)
-                foreach (MeadowFlower f in saved) Add(f);
+                foreach (MeadowFlower f in saved)
+                    if (!GardenBeds.Covers(f.x, f.z, 0.10f)) Add(f); // bản lưu cũ có thể có hoa đúng chỗ nay là luống trồng
             Refresh();
         }
 

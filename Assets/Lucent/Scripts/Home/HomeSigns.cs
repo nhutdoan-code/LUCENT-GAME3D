@@ -344,6 +344,8 @@ namespace Lucent
             for (int i = 0; i < State.laid.Count; i++)
             {
                 LaidThing t = State.laid[i];
+                GardenBeds.PushOut(ref t.x, ref t.z, 0.15f); // đồ đặt từ trước khi có luống trồng
+                State.laid[i] = t;
                 Transform shown = things[t.thing - 1].Place(laidRoot, "DatXuong_" + i, true);
                 shown.SetPositionAndRotation(LaidPlace(t) + Vector3.up * 0.004f, Quaternion.Euler(0f, t.yaw, 0f));
             }

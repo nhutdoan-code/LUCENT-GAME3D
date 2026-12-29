@@ -26,6 +26,7 @@ namespace Lucent
                 && PlantBed.Distance(x, z) > 0.60f
                 && Math.Abs(Math.Abs(x) - 9f) > 0.30f && Math.Abs(z - 10f) > 0.30f // hàng rào
                 && !RainSpots.Occupied(x, z, 0.30f)
+                && !GardenBeds.Covers(x, z, 0.20f)
                 && !Brook.Covers(x, z, 0.15f)
                 && x * x + z * z > 0.8f;
         }

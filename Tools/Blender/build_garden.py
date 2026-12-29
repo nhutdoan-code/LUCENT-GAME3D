@@ -1,0 +1,701 @@
+"""Hai luong rau trong san trai va bon cay luc truong thanh: khoai tay, dau tay, dau Ha Lan, ly chua den.
+python3 build_garden.py -- <thu muc .lmesh>
+Moi cay la mot model rieng, goc o tam nua luong, y = 0 la mat san. Vi tri luong phai khop GardenBeds.cs."""
+import math
+import os
+import random
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_environment as env
+import solids
+
+UP = np.array([0, 1.0, 0])
+unit = env.unit_rows
+
+# ---------------------------------------------------------------- Luong: x, z tam, nua rong, nua dai (tinh toi mep ngoai go)
+BEDS = {"A": (-5.10, 2.00), "B": (-7.30, 2.00)}
+HALF_X, HALF_Z = .60, 1.75
+LOG_R = .068
+SOIL = .205                     # mat dat trong luong cao hon san
+IN_X, IN_Z = HALF_X - 2 * LOG_R, HALF_Z - 2 * LOG_R
+PLOT_Z = .82                    # tam moi nua luong cach tam luong
+PLOTS = {"strawberry": ("A", -1), "potato": ("A", 1), "currant": ("B", -1), "pea": ("B", 1)}
+
+
+def smooth(a, b, x):
+    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def soil_y(kind, x, z):
+    """Mat dat trong mot nua luong (toa do rieng cua nua luong do)."""
+    x, z = np.asarray(x, float), np.asarray(z, float)
+    lump = .010 * np.sin(x * 13.1 + 2 * np.sin(z * 7.3)) * np.sin(z * 11.7 + 1.3 * np.sin(x * 9.1)) + .006 * np.sin(x * 31 + z * 23) * np.sin(z * 37 - x * 11)
+    y = SOIL + lump
+    if kind == "potato":        # hai luong vun cao, khoai tay moc tren dinh
+        y = y - .03 + .125 * np.exp(-((np.abs(x) - .215) / .095) ** 2) * smooth(-.80, -.62, z) * smooth(.78, .60, z)
+    if kind == "currant":       # vun nhe quanh hai goc
+        y = y + .035 * sum(np.exp(-((x - a) ** 2 + (z - b) ** 2) / .03) for a, b in CURRANTS)
+    if kind == "strawberry":
+        y = y + .030 * np.exp(-((np.abs(x) - .20) / .13) ** 2)
+    return y
+
+
+CURRANTS = ((-.02, -.36), (.04, .40))
+
+
+def bed(name):
+    """Khung go tron hai lop, dau go gac cheo o goc nhu tuong nha, va mat dat."""
+    b = env.Builder()
+    rng = random.Random(51 if name == "A" else 52)
+    cx, cz = BEDS[name]
+    tones = [(134, 116, 94), (122, 108, 92), (146, 126, 100), (112, 100, 86)]
+    x, z = HALF_X - LOG_R, HALF_Z - LOG_R
+    for k in range(2):
+        for s in (-1, 1):
+            r = LOG_R * rng.uniform(.96, 1.04)
+            y = .058 + k * .110
+            env.log(b, rng, (cx + s * x, y, cz - HALF_Z - .07), (cx + s * x + rng.uniform(-.006, .006), y, cz + HALF_Z + .06), r, r * .93, 18, 26, rng.choice(tones), .006)
+            y += .055
+            r = LOG_R * rng.uniform(.95, 1.02)
+            env.log(b, rng, (cx - HALF_X - .06, y, cz + s * z), (cx + HALF_X + .07, y, cz + s * z), r, r * .94, 18, 12, rng.choice(tones), .004)
+    # Dat: luoi min, chia doi cho hai loai cay, mep dat ap sat go
+    n, m = 60, 190
+    gx, gz = np.linspace(-IN_X - .05, IN_X + .05, n), np.linspace(-IN_Z - .05, IN_Z + .05, m)
+    X, Z = np.meshgrid(gx, gz, indexing="ij")
+    low, high = [k for k, (q, _) in sorted(PLOTS.items(), key=lambda i: i[1][1]) if q == name]
+    t = smooth(-.07, .07, Z)
+    Y = soil_y(low, X, Z + PLOT_Z) * (1 - t) + soil_y(high, X, Z - PLOT_Z) * t
+    nr = np.random.default_rng(7 if name == "A" else 8)
+    Y = Y + nr.normal(0, .0022, Y.shape)
+    edge = np.minimum(IN_X + .05 - np.abs(X), IN_Z + .05 - np.abs(Z))
+    Y = Y - .018 * (1 - smooth(.03, .10, edge))
+    ao = 175 + 80 * smooth(.02, .16, edge)
+    ao = ao * (1 - .25 * smooth(SOIL + .02, SOIL - .03, Y))
+    i = np.arange(n * m).reshape(n, m)
+    f = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3)])
+    P = np.stack([X + cx, Y, Z + cz], -1).reshape(-1, 3)
+    g = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]])
+    N = np.zeros_like(P)
+    for a in range(3):
+        np.add.at(N, f[:, a], g)
+    N = unit(N)
+    assert N[:, 1].mean() > 0
+    b.add(P, N, np.concatenate([np.full((len(P), 3), 128.), ao.reshape(-1, 1)], 1), f, P[:, [0, 2]], "Soil")
+    # Vach dat ben trong, de khe giua hai lop go khong nhin xuyen qua
+    for sx, sz, l in ((1, 0, IN_Z), (-1, 0, IN_Z), (0, 1, IN_X), (0, -1, IN_X)):
+        n = np.array([sx, 0, sz], float); a = np.array([sz, 0, sx], float)
+        at = np.array([cx, 0, cz]) + n * ((IN_X if sx else IN_Z) + .045)
+        q = np.array([at - a * (l + .05), at + a * (l + .05), at + a * (l + .05) + UP * (SOIL - .04), at - a * (l + .05) + UP * (SOIL - .04)])
+        b.add(q, n, (92, 92, 92, 170), [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], q[:, [0, 1]], "Soil")
+    # Cuc dat to nho nam tren mat
+    for _ in range(420):
+        px, pz = rng.uniform(-IN_X + .01, IN_X - .01), rng.uniform(-IN_Z + .01, IN_Z - .01)
+        r = .003 + .013 * rng.random() ** 3
+        kind = low if pz < 0 else high
+        py = float(soil_y(kind, px, pz + (PLOT_Z if pz < 0 else -PLOT_Z)))
+        v, tri = env.ICO[1]
+        d = 1 + .22 * np.sin(v @ np.array([5.1, 3.3, 4.7]) + rng.uniform(0, 6)) * np.sin(v @ np.array([-3.7, 6.1, 2.3]) + rng.uniform(0, 6))
+        q = v * d[:, None] * np.array([1, rng.uniform(.6, .9), rng.uniform(.75, 1.1)]) * r @ env.rot((0, 1, 0), rng.uniform(0, 360)).T
+        b.add(q + np.array([cx + px, py + r * .25, cz + pz]), unit(v), np.append(np.full(3, 128.) * rng.uniform(.85, 1.12), 235.), tri, mat="Soil")
+    return b
+
+
+# ---------------------------------------------------------------- La, than, qua
+TILE = {"currant": (0, 0, .5), "potato": (.5, 0, .25), "strawberry": (.75, 0, .25), "pea": (0, .5, .25), "stipule": (.25, .5, .25), "petal": (.5, .5, .25)}
+FIBRE = (.76, .505)
+GREY = np.array([128., 128, 128])
+
+
+class Plant:
+    """Mot model cay. Nho tam cac la da dat de la moi khong nam chong len la cu."""
+
+    def __init__(self, seed):
+        self.b, self.rng, self.at, self.count = env.Builder(), random.Random(seed), [], 0
+        self.leaves, self.fruit = [], []     # de sau cung bo la nao dam vao qua
+
+    def room(self, p, r):
+        return all((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2 > (r + q[3]) ** 2 * .30 for q in self.at)
+
+    def leaf(self, tile, base, d, up, length, width, droop=.5, fold=.25, wave=.0, tone=1.0, grid=(5, 4), ao=235, start=0.0, mirror=False, soft=.45):
+        """La cong: d huong song la, up phia mat tren. droop: goc cup dan ve ngon (rad); fold: hai nua gap len."""
+        d = unit(np.asarray(d, float)); side = unit(np.cross(up, d)); n = np.cross(d, side)
+        nu, nv = grid
+        u, v = np.linspace(0, 1, nu + 1), np.linspace(-1, 1, nv + 1)
+        ang = -droop * u ** 1.3
+        step = length / nu
+        mid = np.zeros((nu + 1, 3)); nn = np.zeros((nu + 1, 3))
+        for k in range(nu + 1):
+            t = d * math.cos(ang[k]) + n * math.sin(ang[k])
+            nn[k] = n * math.cos(ang[k]) - d * math.sin(ang[k])
+            if k:
+                mid[k] = mid[k - 1] + (t + last) / 2 * step
+            last = t
+        mid = mid - mid[0] - (mid[1] - mid[0]) * start * nu
+        ph = self.rng.uniform(0, 6.28)
+        V, U_ = np.meshgrid(v, u)
+        hw = width / 2
+        lift = fold * np.abs(V) * hw * .9 + wave * length * np.sin(U_ * 7 + ph + V * 1.5) * np.abs(V)
+        P = np.asarray(base) + mid[:, None] + side * (V * hw * math.cos(min(1.2, fold)))[..., None] + nn[:, None] * lift[..., None]
+        x0, y0, w = TILE[tile]
+        uv = np.stack([x0 + w * (.5 + (-.5 if mirror else .5) * V * .97), y0 + .004 + .492 * U_], -1)
+        i = np.arange((nu + 1) * (nv + 1)).reshape(nu + 1, nv + 1)
+        f = np.concatenate([np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 3)])
+        p = P.reshape(-1, 3)
+        g = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+        N = np.zeros_like(p)
+        for a in range(3):
+            np.add.at(N, f[:, a], g)
+        N = unit(N)
+        if (N @ n).mean() < 0:
+            N = -N
+        N = unit(N * (1 - soft) + UP * soft)
+        c = np.append(np.clip(GREY * np.asarray(tone), 0, 255), ao)
+        self.b.add(p, N, c, f, uv, "Crop")
+        self.count += 1
+        if length > .015 and tile != "petal":
+            w = np.array([(i, j, 5 - i - j) for i in range(6) for j in range(6 - i)]) / 5
+            self.leaves.append((len(self.b.F["Crop"]) - 1, (w @ p[f]).reshape(-1, 3), tile == "currant"))
+
+    def prune(self):
+        """La cham vao qua thi bo la, giu qua."""
+        from scipy.spatial import cKDTree
+        c = np.array([q[0] for q in self.fruit]); rad = np.array([q[1] for q in self.fruit])
+        tree = cKDTree(c)
+        gone = 0
+        for k, p, stalk in self.leaves:
+            for hit, q in zip(tree.query_ball_point(p, rad.max()), p):
+                if hit and (np.linalg.norm(c[hit] - q, axis=1) < rad[hit]).any():
+                    self.b.F["Crop"][k] = np.zeros((0, 3), int)
+                    if stalk:                       # cuong la lam ngay truoc la
+                        self.b.F["Crop"][k - 1] = np.zeros((0, 3), int)
+                    gone += 1
+                    break
+        print("LUCENT bo %d / %d la cham qua" % (gone, len(self.leaves)))
+        return self.b
+
+    def stem(self, pts, r0, r1, color, sides=5, ao=235, mat="Crop"):
+        pts = np.asarray(pts, float)
+        if sides >= 5:      # bit dau canh bang mot chop tu
+            pts = np.concatenate([pts, [pts[-1] + unit(pts[-1] - pts[-2]) * r1 * 1.1]])
+            color = np.asarray(color, float)
+            if color.ndim == 2:
+                color = np.concatenate([color, color[-1:]])
+        n = len(pts)
+        radii = np.concatenate([np.linspace(r0, r1, n - 1), [r1 * .12]]) if sides >= 5 else np.linspace(r0, r1, n)
+        t = unit(np.gradient(pts, axis=0))
+        ref = np.array([.31, .17, .93]) if abs(t[0] @ np.array([.31, .17, .93])) < .9 else np.array([1., 0, 0])
+        a = np.linspace(0, 2 * math.pi, sides + 1)
+        u = unit(ref - t[0] * (ref @ t[0]))
+        P, N = [], []
+        for k in range(n):
+            u = unit(u - t[k] * (u @ t[k]))
+            v = np.cross(t[k], u)
+            q = np.cos(a)[:, None] * u + np.sin(a)[:, None] * v
+            P.append(pts[k] + q * radii[k]); N.append(q)
+        i = np.arange(n * (sides + 1)).reshape(n, sides + 1)
+        f = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3)])
+        A, K = np.meshgrid(np.linspace(0, .10, sides + 1), np.linspace(0, .05, n))
+        color = np.asarray(color, float)
+        c = np.broadcast_to(color if color.ndim == 1 else np.repeat(color, sides + 1, 0), (n * (sides + 1), 3))
+        uv = np.stack([FIBRE[0] + A, FIBRE[1] + K], -1) if mat == "Crop" else np.stack([A * 10, np.repeat(np.linspace(0, n * .12, n)[:, None], sides + 1, 1)], -1)
+        self.b.add(np.array(P), np.array(N).reshape(-1, 3), np.concatenate([c, np.full((len(c), 1), float(ao))], 1), f, uv, mat)
+
+    def ball(self, at, r, color, level=1, shape=None, mat="Fruit", ao=235):
+        v, f = env.ICO[level]
+        q = v if shape is None else shape(v)
+        c = np.asarray(color(v) if callable(color) else color, float)
+        c = np.broadcast_to(c, (len(v), 3))
+        self.b.add(np.asarray(at) + q * r, unit(v), np.concatenate([c, np.full((len(v), 1), float(ao))], 1), f, np.full((len(v), 2), FIBRE) if mat == "Crop" else None, mat)
+
+    def petals(self, at, face, size, count, color, cup=.35, tile="petal", width=.8, grid=(3, 2), turn=0.0):
+        face = unit(face)
+        a0 = unit(np.cross(face, [.3, .1, .95])); b0 = np.cross(face, a0)
+        for k in range(count):
+            a = turn + 2 * math.pi * k / count + self.rng.uniform(-.08, .08)
+            d = a0 * math.cos(a) + b0 * math.sin(a)
+            self.leaf(tile, np.asarray(at) + d * size * .06, d + face * cup, face, size, size * width, .35, .12, 0, np.asarray(color, float) / 128, grid, 250, soft=.2)
+
+
+def bend(p0, d0, length, sag, n=7, sway=(0, 0, 0)):
+    """Duong cong tu p0 theo huong d0, trong luong keo xuong dan."""
+    d = unit(np.asarray(d0, float)); p = np.asarray(p0, float); out = [p]
+    for k in range(n - 1):
+        d = unit(d - UP * sag / (n - 1) + np.asarray(sway) / (n - 1))
+        p = p + d * length / (n - 1)
+        out.append(p)
+    return np.array(out)
+
+
+def along(pts, t):
+    pts = np.asarray(pts)
+    q = t * (len(pts) - 1); i = min(int(q), len(pts) - 2)
+    return pts[i] + (pts[i + 1] - pts[i]) * (q - i), unit(pts[i + 1] - pts[i])
+
+
+# ---------------------------------------------------------------- Khoai tay
+def potato():
+    g = Plant(101); R = g.rng
+    green, dark = np.array([118., 146, 78]), np.array([112., 104, 82])
+
+    def compound(p, d, size, tone, ao):
+        """La kep long chim: la chet to dan ve ngon, xen giua la nhung la chet ti hon."""
+        rachis = bend(p, d, size, R.uniform(.9, 1.5), 8)
+        g.stem(rachis, .0024, .0011, green * R.uniform(.9, 1.1), 4, ao)
+        pairs = 3 if size < .17 else 4
+        for k in range(pairs):
+            t = .30 + .56 * k / (pairs - 1)
+            q, w = along(rachis, t)
+            side = unit(np.cross(UP, w))
+            up = unit(np.cross(w, side))
+            l = size * (.20 + .13 * (k + 1) / pairs) * R.uniform(.9, 1.1)
+            for s in (-1, 1):
+                e = unit(side * s + w * R.uniform(.25, .5) + up * R.uniform(-.05, .30))
+                foot = q + e * l * .10
+                g.stem([q, foot], .0011, .0009, green, 3, ao)
+                g.leaf("potato", foot, e, up, l, l * .62, R.uniform(.3, .8), R.uniform(.15, .45), .03, tone * R.uniform(.9, 1.1), (4, 2), ao)
+                if k < pairs - 1:
+                    q2, _ = along(rachis, t + .28 / pairs)
+                    e2 = unit(side * s + up * .3 + w * .2)
+                    g.leaf("potato", q2, e2, up, l * .22, l * .17, .3, .2, 0, tone, (1, 1), ao)
+        q, w = along(rachis, 1.0)
+        side = unit(np.cross(UP, w))
+        g.leaf("potato", q, w, np.cross(w, side), size * .40, size * .27, .6, .3, .03, tone, (5, 4), ao)
+
+    def flower(p, face, r):
+        """Trang nam canh dinh nhau, nhi vang chum lai thanh hinh non."""
+        face = unit(face)
+        a0 = unit(np.cross(face, [.3, .1, .95])); b0 = np.cross(face, a0)
+        th = np.linspace(0, 2 * math.pi, 31); q = np.linspace(0, 1, 5)
+        Q, TH = np.meshgrid(q, th, indexing="ij")
+        star = .74 + .26 * np.abs(np.cos(TH * 2.5)) ** .7
+        rad = r * Q * (1 - Q ** 3 * (1 - star))
+        P = np.asarray(p) + (a0 * np.cos(TH)[..., None] + b0 * np.sin(TH)[..., None]) * rad[..., None] + face * (r * (.30 * Q ** 1.5 - .16 * Q ** 5 + .05 * Q * np.cos(TH * 5)))[..., None]
+        i = np.arange(5 * 31).reshape(5, 31)
+        f = np.concatenate([np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 3)])
+        rib = np.abs(np.cos(TH * 2.5))[..., None] ** 6
+        c = np.array([232., 226, 238]) * (1 - .14 * rib) * (.80 + .20 * Q[..., None]) + np.array([0, 14., -30]) * (1 - Q[..., None]) ** 2
+        g.b.add(P, unit(face * .8 + UP * .3), np.concatenate([np.clip(c, 0, 255), np.full(c.shape[:2] + (1,), 250.)], -1).reshape(-1, 4), f, np.full((155, 2), FIBRE), "Crop")
+        g.stem([np.asarray(p) + face * r * .05, np.asarray(p) + face * r * .42], r * .17, r * .07, (226, 168, 40), 6, 245)
+
+    for z in (-.50, -.02, .46):
+        for sx in (-1, 1):
+            x0, z0 = sx * .215 + R.uniform(-.02, .02), z + R.uniform(-.04, .04) + (.10 if sx > 0 else 0)
+            for k in range(R.randint(4, 5)):
+                yaw = 2 * math.pi * (k + R.uniform(-.25, .25)) / 4.5
+                foot = np.array([x0 + math.cos(yaw) * .035, 0, z0 + math.sin(yaw) * .035])
+                foot[1] = float(soil_y("potato", foot[0], foot[2])) - .02
+                out = np.array([math.cos(yaw), 0, math.sin(yaw)])
+                h = R.uniform(.38, .54)
+                st = bend(foot, UP + out * R.uniform(.28, .55), h, R.uniform(-.1, .35), 9, out * .12)
+                g.stem(st, .0056, .0032, np.linspace(dark, green, 9) * R.uniform(.92, 1.08), 6, 210)
+                nodes = R.randint(8, 10)
+                for j in range(nodes):
+                    t = .16 + .84 * j / (nodes - 1)
+                    p, w = along(st, t)
+                    a = yaw + j * 2.399 + R.uniform(-.3, .3)
+                    size = (.10 + .13 * math.sin(math.pi * min(1, .25 + t * .72))) * R.uniform(.88, 1.12)
+                    if j == nodes - 1:
+                        size *= .75
+                    for _ in range(7):
+                        e = np.array([math.cos(a), 0, math.sin(a)])
+                        tip = p + e * size * .7
+                        if g.room(tip, size * .42):
+                            break
+                        a += R.uniform(.4, 1.1)
+                    g.at.append((*tip, size * .42))
+                    tone = np.array([.86, .88, .80]) * R.uniform(.84, 1.10) * (1.0 + .16 * smooth(.7, 1, t))
+                    if t < .3 and R.random() < .16:
+                        tone = np.array([1.40, 1.08, .75]) * R.uniform(.8, 1)   # la goc gia, ngả vang
+                    compound(p, e * R.uniform(.8, 1.0) + UP * R.uniform(.45, .85), size, tone, 165 + 80 * t)
+                if k % 2 == 0:    # chum hoa vuot len khoi la
+                    p, w = along(st, 1.0)
+                    top = bend(p, w + UP * .8, R.uniform(.09, .13), 0, 5)
+                    g.stem(top, .0024, .0016, green, 4)
+                    for m in range(R.randint(4, 6)):
+                        a = 2 * math.pi * m / 5 + R.uniform(-.3, .3)
+                        e = np.array([math.cos(a), R.uniform(.3, .9), math.sin(a)])
+                        ped = bend(top[-1], e, R.uniform(.028, .045), R.uniform(.6, 1.3), 5)
+                        g.stem(ped, .0011, .0010, green, 4)
+                        face = unit(ped[-1] - ped[-2]) + UP * .15
+                        if m < 4:
+                            flower(ped[-1], face, R.uniform(.0135, .0165))
+                        else:
+                            g.ball(ped[-1], .0042, (150, 160, 110), 1, lambda v: v * [1, 1.4, 1], "Crop")
+    return g.b
+
+
+# ---------------------------------------------------------------- Dau tay
+def strawberry():
+    g = Plant(202); R = g.rng
+    stalk = np.array([146., 150, 92]); red = np.array([158., 92, 74])
+    kind = "strawberry"
+
+    def tri(p, d, size, tone, ao):
+        """Ba la chet chung mot cuong, gan lom sau, mep rang cua."""
+        d = unit(d); side = unit(np.cross(UP, d)); up = unit(np.cross(d, side))
+        for a in (0, 1.75, -1.75):
+            e = unit(d * math.cos(a) + side * math.sin(a) + up * (.10 if a else .16))
+            l = size * (1.0 if a == 0 else .93) * R.uniform(.95, 1.05)
+            g.leaf("strawberry", p + e * size * .02, e, up, l, l * .86, R.uniform(.45, .95), R.uniform(.28, .55), .02, tone * R.uniform(.93, 1.07), (5, 4), ao)
+
+    def berry(p, hang, size, ripe):
+        """Qua hinh non, hat vang lom vao thit do, dai hoa xanh vếnh nguoc len cuong."""
+        ax = unit(hang); a0 = unit(np.cross(ax, [.3, .1, .95])); b0 = np.cross(ax, a0)
+        q = np.linspace(0, 1, 11); th = np.linspace(0, 2 * math.pi, 15)
+        Q, TH = np.meshgrid(q, th, indexing="ij")
+        prof = np.sin(np.pi * np.clip(Q, 0, 1) ** .62) ** .62 * (1 - .20 * Q) * .47
+        prof = prof * (1 + .04 * np.sin(TH * 3 + p[0] * 90))
+        body = np.asarray(p) + ax * (Q * size)[..., None] + (a0 * np.cos(TH)[..., None] + b0 * np.sin(TH)[..., None]) * (prof * size)[..., None]
+        full, pale, raw = np.array([176., 18, 16]), np.array([222., 176, 150]), np.array([176., 196, 126])
+        k = smooth(0, .25, Q)[..., None]
+        c = (full * k + np.array([204., 84, 60]) * (1 - k)) if ripe > .7 else (raw * (1 - Q[..., None] * .2) if ripe < .3 else pale * (1 - .5 * Q[..., None]) + np.array([214., 90, 70]) * .5 * Q[..., None])
+        i = np.arange(11 * 15).reshape(11, 15)
+        f = np.concatenate([np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3)])
+        n = unit(body - (np.asarray(p) + ax * (np.clip(Q, .25, .6) * size)[..., None]))
+        g.b.add(body, n.reshape(-1, 3), np.concatenate([np.broadcast_to(c, body.shape), np.full(body.shape[:2] + (1,), 240.)], -1).reshape(-1, 4), f, None, "Fruit")
+        for v in (.25, .5, .72):
+            g.fruit.append((np.asarray(p) + ax * size * v, size * (.45 if v < .6 else .33)))
+        m = 46
+        for s in range(m):   # hat (qua be) xep xoan oc
+            v = .10 + .84 * (s + .5) / m; a = s * 2.39996
+            rr = math.sin(math.pi * v ** .62) ** .62 * (1 - .20 * v) * .47 * size
+            o = a0 * math.cos(a) + b0 * math.sin(a)
+            at = np.asarray(p) + ax * v * size + o * rr
+            t1, t2 = np.cross(ax, o) * size * .022, ax * size * .036
+            up = o * size * .006
+            g.b.add([at - t1 + up, at - t2 + up, at + t1 + up, at + t2 + up], o, (206, 158, 70, 240), [(0, 1, 2), (0, 2, 3)], None, "Fruit")
+        for s in range(9):
+            a = 2 * math.pi * s / 9
+            o = a0 * math.cos(a) + b0 * math.sin(a)
+            g.leaf("stipule", np.asarray(p) + ax * size * .015 + o * size * .03, o - ax * R.uniform(.05, .6), -ax, size * .34, size * .15, -.5, .2, 0, np.array([.72, .74, .50]), (2, 2), 240, soft=.1)
+
+    def flower(p, face, r):
+        face = unit(face)
+        g.petals(p, face, r, 5, (250, 248, 240), .18, width=1.12, grid=(3, 4))
+        a0 = unit(np.cross(face, [.3, .1, .95])); b0 = np.cross(face, a0)
+        g.ball(np.asarray(p) + face * r * .10, r * .24, (214, 186, 62), 2, None, "Crop")
+        for s in range(18):
+            a = 2 * math.pi * s / 18 + R.uniform(-.1, .1)
+            o = a0 * math.cos(a) + b0 * math.sin(a)
+            q = np.asarray(p) + o * r * .28 + face * r * .06
+            e = q + (o * .16 + face * R.uniform(.14, .24)) * r
+            g.stem([q, e], .00035, .0003, (226, 214, 130), 3)
+            g.ball(e, r * .040, (222, 172, 48), 0, None, "Crop")
+
+    spots = [(sx * .21, z) for z in (-.56, -.12, .32, .70) for sx in (-1, 1)]
+    for n, (x0, z0) in enumerate(spots):
+        x0 += R.uniform(-.025, .025); z0 += R.uniform(-.03, .03) - (.06 if x0 > 0 else 0)
+        base = np.array([x0, float(soil_y(kind, x0, z0)), z0])
+        g.stem([base - UP * .01, base + UP * .022], .013, .010, (112, 92, 66), 7, 180)
+        for j in range(R.randint(15, 19)):
+            young = j < 3
+            a = j * 2.399 + R.uniform(-.25, .25)
+            l = R.uniform(.07, .10) if young else R.uniform(.10, .175)
+            lean = .35 if young else R.uniform(.55, 1.25)
+            size = R.uniform(.034, .046) if young else R.uniform(.062, .082)
+            for _ in range(8):
+                e = np.array([math.cos(a), 0, math.sin(a)])
+                st = bend(base + e * .008 + UP * .018, UP + e * lean, l, .55, 6)
+                if g.room(st[-1] + e * size * .3, size * .80):
+                    break
+                a += R.uniform(.3, .9); l *= R.uniform(.9, 1.1)
+            low = float(soil_y(kind, *(st[-1] + e * size)[[0, 2]])) + .035
+            if st[-1][1] < low:
+                st = st + UP * np.linspace(0, low - st[-1][1], 6)[:, None]
+            g.at.append((*(st[-1] + e * size * .3), size * .80))
+            g.stem(st, .0017, .0013, stalk * R.uniform(.9, 1.1), 5, 200)
+            tone = np.array([1.0, 1.0, .95]) * R.uniform(.88, 1.12) * (1.18 if young else 1)
+            if not young and R.random() < .04:
+                tone = np.array([1.35, .95, .75]) * R.uniform(.7, .9)          # la gia do dan
+            tri(st[-1], e + UP * .12, size, tone, 235 if young else 215)
+        out = np.array([math.copysign(1, x0), 0, 0])
+        for j in range(3):                                      # chum hoa va qua, nga ra mep luong
+            a = (0 if x0 > 0 else math.pi) + (j - 1) * .75 + R.uniform(-.2, .2)
+            e = np.array([math.cos(a), 0, math.sin(a)])
+            st = bend(base + e * .012 + UP * .02, UP * .9 + e * 1.0, R.uniform(.17, .22), 1.0, 8)
+            g.stem(st, .0015, .0011, stalk, 4)
+            for m in range(3 if j != 1 else 2):
+                t = .62 + .19 * m
+                p, w = along(st, min(1, t))
+                s = unit(np.cross(UP, w)) * (1 if m % 2 else -1)
+                ped = bend(p, w * .6 + s * .7 + UP * (.6 if j == 1 else .1), R.uniform(.030, .045), .3 if j == 1 else 2.6, 6)
+                tip = ped[-1]
+                if j == 1:
+                    g.stem(ped, .0010, .0009, stalk, 4)
+                    flower(tip, UP * .8 + e * .5, R.uniform(.0125, .0150))
+                else:
+                    ripe = [.95, .9, .5, .1][min(3, m + (R.random() < .35))]
+                    size = {0: R.uniform(.028, .036), 1: .024, 2: .017}[0 if ripe > .7 else 1 if ripe > .3 else 2]
+                    over = float(soil_y(kind, tip[0], tip[2])) + size + .004 - tip[1]
+                    if over > 0:
+                        ped = ped + UP * np.linspace(0, over, 6)[:, None]; tip = ped[-1]
+                    g.stem(ped, .0010, .0009, stalk, 4)
+                    berry(tip, unit(ped[-1] - ped[-2]) * .4 - UP, size, ripe)
+    # Nga bo: than do nau bo sat dat, giua va ngon co cay con ba la
+    for n, (sx, z0, dz) in enumerate(((-1, -.12, .22), (1, .30, -.20), (1, -.56, .24), (-1, .66, -.18))):
+        z = np.linspace(0, 1, 16)
+        px = sx * (.21 - .21 * z * (.9 + .1 * np.sin(z * 9))) + .010 * np.sin(z * 11 + n)
+        pz = z0 + dz * z + .012 * np.sin(z * 8 + n)
+        y = soil_y(kind, px, pz) + .0028 + .012 * np.sin(np.pi * z) ** 2
+        y[0] += .02
+        st = np.stack([px, y, pz], 1)
+        g.stem(st, .0016, .0014, red * R.uniform(.9, 1.1), 5, 225)
+        p = st[-1]
+        g.stem([p - UP * .004, p + UP * .010], .0045, .0035, red * .8, 6)
+        for j in range(3):
+            a = 2.1 * j + n
+            e = np.array([math.cos(a), 0, math.sin(a)])
+            s2 = bend(p + UP * .008, UP + e * .7, R.uniform(.025, .045), .5, 5)
+            g.stem(s2, .0010, .0008, stalk, 4)
+            tri(s2[-1], e + UP * .25, R.uniform(.018, .026), np.array([1.2, 1.2, 1.0]), 240)
+    # Rom lot duoi goc cho qua khoi cham dat
+    nr = random.Random(5)
+    for _ in range(900):
+        x, z = nr.uniform(-IN_X + .02, IN_X - .02), nr.uniform(-.74, .74)
+        if any((x - a) ** 2 + (z - c) ** 2 < .0009 for a, c in spots):
+            continue
+        a, l = nr.uniform(0, math.pi), nr.uniform(.04, .13)
+        t = np.linspace(-.5, .5, 4)
+        px, pz = np.clip(x + math.cos(a) * l * t, -IN_X + .01, IN_X - .01), z + math.sin(a) * l * t
+        y = soil_y(kind, px, pz) + .003 + nr.uniform(0, .007) + nr.uniform(-.004, .006) * t
+        g.stem(np.stack([px, y, pz], 1), .0014, .0011, np.array([206., 178, 118]) * nr.uniform(.68, 1.08), 3, nr.randint(150, 235))
+    return g.prune()
+
+
+# ---------------------------------------------------------------- Ly chua den
+def currant():
+    g = Plant(303); R = g.rng
+    bark, shoot, green = np.array([116., 98, 80]), np.array([150., 126, 90]), np.array([128., 146, 84])
+
+    def leaf(p, e, size, t, ao):
+        pet = bend(p, e, size * R.uniform(.50, .72), R.uniform(.3, .8), 5)
+        w = unit(pet[-1] - pet[-2])
+        d = unit(np.array([w[0], 0, w[2]]) + UP * R.uniform(-.55, .05))
+        side = unit(np.cross(UP, d)); up = np.cross(d, side)
+        up = unit(up + side * R.uniform(-.25, .25))
+        g.stem(pet, .0011, .0009, green, 4, ao)
+        tone = np.array([1.0, 1.0, .95]) * R.uniform(.85, 1.12) * (1 + .18 * t)
+        if R.random() < .05:
+            tone = np.array([1.35, 1.1, .75])
+        g.leaf("currant", pet[-1], d, up, size * 1.2, size * 1.2, R.uniform(.25, .7), R.uniform(.12, .35), .02, tone, (5, 6), ao, start=.20)
+
+    def raceme(p, e):
+        st = bend(p, e + UP * .1, R.uniform(.045, .075), 2.8, 8)
+        g.stem(st, .0010, .0007, green, 4)
+        n = R.randint(5, 8)
+        for k in range(n):
+            t = .25 + .75 * k / (n - 1)
+            q, w = along(st, t)
+            a = k * 2.4
+            o = unit(np.cross(w, [math.cos(a), .2, math.sin(a)]))
+            size = .0056 * (1.12 - .40 * t) * R.uniform(.92, 1.08)
+            c = q + o * (size + .0032)
+            g.stem([q, c], .0005, .0005, green, 3)
+            late = t + R.uniform(-.1, .1)
+            col = (24, 18, 30) if late < .85 else (96, 26, 36) if late < .96 else (126, 150, 72)
+            g.ball(c, size, col, 1)
+            g.fruit.append((c, size + .0015))
+            # Dai kho con dinh o day qua
+            g.stem([c - UP * size * .92, c - UP * (size + .0030)], .0012, .0005, (92, 72, 54), 4)
+
+    for cx, cz in CURRANTS:
+        y0 = float(soil_y("currant", cx, cz))
+        canes = 14
+        for k in range(canes):
+            yaw = 2 * math.pi * (k + R.uniform(-.3, .3)) / canes
+            out = np.array([math.cos(yaw) * .85, 0, math.sin(yaw)])
+            old = k % 3 != 0
+            h = R.uniform(.62, .86) if old else R.uniform(.50, .74)
+            foot = np.array([cx, y0 - .03, cz]) + out * R.uniform(.02, .055)
+            st = bend(foot, UP + out * R.uniform(.12, .55), h, R.uniform(.0, .35), 11, out * .10)
+            st[:, 0] = np.clip(st[:, 0], -.52, .52)
+            g.stem(st, .0072 if old else .0052, .0024, np.linspace(bark if old else shoot, shoot, 11), 7, 215, "BarkTwig")
+            twigs = [(st, 1.0, .34)]
+            if old:
+                for j in range(R.randint(3, 4)):
+                    p, w = along(st, .38 + .15 * j)
+                    a = yaw + j * 2.4 + R.uniform(-.4, .4)
+                    e = np.array([math.cos(a), R.uniform(.7, 1.2), math.sin(a)])
+                    tw = bend(p, e, R.uniform(.12, .22), .2, 6)
+                    g.stem(tw, .0030, .0018, shoot, 5, 220, "BarkTwig")
+                    twigs.append((tw, .8, .12))
+            for tw, big, start in twigs:
+                length = np.linalg.norm(np.diff(tw, axis=0), axis=1).sum()
+                n = max(4, int((1 - start) * length / .030))
+                for j in range(n):
+                    t = start + (1 - start) * (j + .5) / n
+                    p, w = along(tw, t)
+                    size = R.uniform(.054, .076) * big * (1 - .30 * smooth(.75, 1, t))
+                    a = j * 2.399 + yaw
+                    for _ in range(9):
+                        e = np.array([math.cos(a), R.uniform(.05, .7), math.sin(a)])
+                        c = p + unit(e) * size * 1.1
+                        if g.room(c, size * .80) and abs(c[0]) < .66:
+                            break
+                        a += R.uniform(.5, 1.2)
+                    else:
+                        continue
+                    g.at.append((*c, size * .80))
+                    leaf(p, e, size, t, 150 + 95 * smooth(.45, 1.0, (p[1] - y0) / .8 * .6 + np.linalg.norm((p - [cx, 0, cz])[[0, 2]]) * 1.6))
+                    if old and .15 < t < .85 and R.random() < .34 and p[1] > y0 + .16:
+                        b2 = a + math.pi * R.uniform(.7, 1.3)
+                        raceme(p, np.array([math.cos(b2), .1, math.sin(b2)]))
+    return g.prune()
+
+
+# ---------------------------------------------------------------- Dau Ha Lan
+def pea():
+    g = Plant(404); R = g.rng
+    green, pale = np.array([140., 168, 112]), np.array([158., 184, 126])
+    # Hang canh bach duong cam xuong dat cho dau leo
+    sticks = []
+    for k in range(13):
+        z = -.70 + 1.40 * k / 12 + R.uniform(-.02, .02)
+        x = R.uniform(-.025, .025)
+        foot = np.array([x, SOIL - .10, z])
+        st = bend(foot, UP + np.array([R.uniform(-.06, .06), 0, R.uniform(-.10, .10)]), R.uniform(1.22, 1.42), 0, 12, (R.uniform(-.1, .1), 0, R.uniform(-.1, .1)))
+        g.stem(st, .0068, .0022, np.array([128., 104, 82]) * R.uniform(.85, 1.1), 7, 225, "BarkTwig")
+        sticks.append(st)
+        for j in range(7):
+            p, w = along(st, .26 + .10 * j)
+            a = (0 if j % 2 else math.pi) + math.pi / 2 + R.uniform(-.55, .55)
+            e = np.array([math.cos(a) * .8, R.uniform(.9, 1.5), math.sin(a)])
+            tw = bend(p, e, R.uniform(.14, .26), -.2, 6)
+            g.stem(tw, .0028, .0009, np.array([124., 92, 72]) * R.uniform(.85, 1.1), 4, 225, "BarkTwig")
+            sticks.append(tw)
+
+    def tendril(p, d, size):
+        """Tua cuon: ngon la bien thanh soi, cuon lo xo o dau."""
+        q = np.linspace(0, 1, 22)
+        side = unit(np.cross(d, [.2, 1, .1])); up = np.cross(side, d)
+        a = 15 * np.clip(q - .45, 0, 1) ** 1.2
+        r = size * .11 * smooth(.45, .75, q) * (1.15 - q * .6)
+        pts = np.asarray(p) + d * (size * (q * .9 - .10 * smooth(.6, 1, q)))[:, None] + side * (np.sin(a) * r)[:, None] + up * ((1 - np.cos(a)) * r + .10 * size * q ** 2)[:, None]
+        g.stem(pts, .0008, .0004, pale, 3)
+
+    def pod(p, size, fat):
+        """Qua dau treo, thanh qua nhu theo tung hat ben trong."""
+        n, m = 15, 9
+        q = np.linspace(0, 1, n); th = np.linspace(0, 2 * math.pi, m)
+        Q, TH = np.meshgrid(q, th, indexing="ij")
+        a = R.uniform(0, 6.28)
+        o, s = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)])
+        w = np.sin(np.pi * np.clip(Q, 0, 1) ** .9) ** .45 * .092 * size
+        bump = 1 + .16 * fat * np.cos(Q * 2 * math.pi * 7) * smooth(.10, .2, Q) * smooth(.92, .8, Q)
+        thick = w * (.30 + .55 * fat) * bump
+        c = np.asarray(p) - UP * (Q * size)[..., None] + o * (.10 * size * np.sin(np.pi * Q) + .05 * size * Q ** 6)[..., None]
+        P = c + o * (np.cos(TH) * w)[..., None] + s * (np.sin(TH) * thick)[..., None]
+        i = np.arange(n * m).reshape(n, m)
+        f = np.concatenate([np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 3)])
+        N = unit(o * np.cos(TH)[..., None] * .7 + s * np.sin(TH)[..., None] * 1.3)
+        seam = np.abs(np.cos(TH))[..., None] ** 12
+        col = np.array([126., 160, 78]) * R.uniform(.92, 1.1) * (1 + .16 * seam) * (.94 + .10 * (bump - 1) / .16)[..., None]
+        g.b.add(P, N.reshape(-1, 3), np.concatenate([np.clip(col, 0, 255), np.full((n, m, 1), 240.)], -1).reshape(-1, 4), f, None, "Fruit")
+        for v in np.linspace(.1, .9, 9):
+            g.fruit.append((np.asarray(p) - UP * v * size + o * .10 * size * math.sin(math.pi * v), size * .07))
+        for k in range(5):
+            b2 = 2 * math.pi * k / 5
+            e = np.array([math.cos(b2), -.25, math.sin(b2)])
+            g.leaf("pea", np.asarray(p) + UP * .001, e, UP, .010, .005, .6, .2, 0, np.array([1.1, 1.1, 1.0]), (2, 1), 240)
+
+    def flower(p, face, size):
+        """Hoa canh buom trang: mot canh co rong dung sau, hai canh ben om canh long."""
+        face = unit(face); side = unit(np.cross(UP, face)); up = np.cross(face, side)
+        white = np.array([246., 246, 236]) / 128
+        g.leaf("petal", p, up + face * .10, face, size, size * 1.25, -.55, -.35, .03, white, (4, 4), 250, soft=.15)
+        for s in (-1, 1):
+            g.leaf("petal", p + side * s * size * .07, face + up * .32 + side * s * .22, side * s, size * .66, size * .50, .5, .15, 0, white * .97, (3, 2), 250, soft=.15)
+        g.leaf("petal", p, face + up * .05, side, size * .52, size * .30, .0, .1, 0, np.array([1.72, 1.85, 1.45]), (2, 2), 250, soft=.15)
+        for k in range(5):
+            b2 = 2 * math.pi * k / 5
+            g.leaf("pea", p, face * .5 + side * math.cos(b2) + up * math.sin(b2), face, size * .38, size * .20, -.6, .2, 0, np.array([1.0, 1.0, .95]), (2, 1), 245)
+
+    from scipy.spatial import cKDTree
+    wood = cKDTree(np.concatenate([np.stack([along(s, t)[0] for t in np.linspace(0, 1, 24)]) for s in sticks]))
+    for row in (-1, 1):
+        for k in range(12):
+            z0 = -.68 + 1.36 * k / 11 + R.uniform(-.02, .02)
+            x0 = row * (.095 + R.uniform(-.012, .012))
+            h = R.uniform(.88, 1.14)
+            n = R.randint(16, 18)
+            t = np.linspace(0, 1, n * 3)
+            first = R.uniform(.02, .10)
+            nodes = first + (1 - first) * np.cumsum([0] + [R.uniform(.7, 1.3) for _ in range(n - 1)]) / (n - 1) / 1.02
+            nodes = np.clip(nodes / max(1, nodes[-1]), 0, 1)
+            px = x0 * (1 - .42 * smooth(.05, .5, t)) + row * .016 * np.sin(t * 7 + k)
+            pz = z0 + .035 * np.sin(t * 5 + k * 1.7)
+            zig = np.where(np.arange(n * 3) // 3 % 2 == 0, 1, -1) * .0045
+            y0 = float(soil_y("pea", x0, z0))
+            st = np.stack([px, y0 - .01 + h * t, pz + zig], 1)
+            g.stem(st, .0024, .0016, green * R.uniform(.93, 1.07), 5, 225)
+            for j in range(n):
+                u = float(nodes[j])
+                p = along(st, u)[0]
+                a = (0 if j % 2 else math.pi) + math.pi / 2 + (row > 0) * 0 + R.uniform(-.35, .35)
+                e = np.array([row * abs(math.cos(a)) * .9 + row * R.uniform(.15, .75), 0, math.sin(a)])
+                e = unit(e)
+                big = (.55 + .45 * math.sin(math.pi * min(1, .22 + u * .72))) * R.uniform(.9, 1.08)
+                tone = np.array([1.0, 1.0, 1.0]) * R.uniform(.90, 1.10) * (1 + .14 * smooth(.75, 1, u))
+                tone = tone * [.88, .90, .80]
+                if u < .13 and R.random() < .45:
+                    tone = np.array([1.35, 1.02, .75]) * R.uniform(.75, 1)
+                ao = 190 + 55 * u
+                side = np.cross(UP, e)
+                for s in (-1, 1):      # la kem to om quanh than
+                    g.leaf("stipule", p, e * .65 + side * s * .75 + UP * .35, UP + e * -.2, R.uniform(.055, .066) * big, .040 * big, .45, .30, .02, tone, (3, 2), ao, mirror=s < 0)
+                leafstalk = bend(p, e + UP * R.uniform(.15, 1.1), .095 * big + .02, R.uniform(.5, 1.6), 7)
+                g.stem(leafstalk, .0013, .0008, pale, 4, ao)
+                for q in (.42, .80):
+                    c, w = along(leafstalk, q)
+                    sd = unit(np.cross(UP, w)); up = np.cross(w, sd)
+                    for s in (-1, 1):
+                        d = unit(sd * s + w * .35 + up * R.uniform(-.35, .45))
+                        l = .052 * big * R.uniform(.92, 1.08)
+                        g.leaf("pea", c + d * .002, d, up, l, l * .58, R.uniform(.2, .6), R.uniform(.15, .4), .02, tone * R.uniform(.95, 1.05), (3, 2), ao)
+                w = unit(leafstalk[-1] - leafstalk[-2])
+                if u > .15:
+                    tendril(leafstalk[-1], w, .075 * big)
+                    if j % 2:
+                        tendril(along(leafstalk, .95)[0], unit(w + np.cross(UP, w) * .8 + UP * .2), .055 * big)
+                if .30 < u < .97 and (j + k) % 2 == 0:
+                    b2 = unit(e * .8 + side * R.choice([-1, 1]) * .9 + UP * .5)
+                    if u > .68:        # tren cao con hoa
+                        ped = bend(p, b2, R.uniform(.045, .07), .2, 5)
+                        g.stem(ped, .0012, .0009, pale, 4)
+                        flower(ped[-1], b2 * [1, 0, 1] + UP * .1, R.uniform(.019, .023))
+                    else:              # duoi thap da ket qua, qua duoi cung to va cang nhat
+                        ped = bend(p, b2, R.uniform(.035, .05), 1.6, 6)
+                        g.stem(ped, .0013, .0011, pale, 4)
+                        pod(ped[-1], R.uniform(.058, .074) * (1.08 - .5 * max(0, u - .45)), float(np.clip(1.15 - u * 1.3, .15, .85)))
+    return g.prune()
+
+
+def outside_logs(b, kind):
+    """La, qua khong dam vao go khung luong; khong nhanh nao vuot xuong duoi mat dat."""
+    solids.LOGS.clear(); solids.STONES.clear(); solids.TRUNKS.clear()
+    s = PLOTS[kind][1]
+    x, z = HALF_X - LOG_R, HALF_Z - LOG_R
+    for y in (.058, .168):
+        for q in (-1, 1):
+            solids.LOGS.append((np.array([q * x, y, -HALF_Z - .07 - s * PLOT_Z]), np.array([q * x, y, HALF_Z + .06 - s * PLOT_Z]), LOG_R * 1.05, LOG_R * 1.05))
+            solids.LOGS.append((np.array([-HALF_X - .06, y + .055, q * z - s * PLOT_Z]), np.array([HALF_X + .07, y + .055, q * z - s * PLOT_Z]), LOG_R * 1.05, LOG_R * 1.05))
+    return solids.clear(b, ["Crop", "Fruit"], .002)
+
+
+def main():
+    out = sys.argv[sys.argv.index("--") + 1]
+    for n in BEDS:
+        bed(n).write(os.path.join(out, "garden_bed_%s.lmesh" % n.lower()))
+    for kind, build in (("potato", potato), ("strawberry", strawberry), ("currant", currant), ("pea", pea)):
+        outside_logs(build(), kind).write(os.path.join(out, "crop_%s.lmesh" % kind))
+    for k, (q, s) in PLOTS.items():
+        print(k, BEDS[q][0], BEDS[q][1] + s * PLOT_Z)
+    print("LUCENT_GARDEN_OK")
+
+
+if __name__ == "__main__":
+    main()

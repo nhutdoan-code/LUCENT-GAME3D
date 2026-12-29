@@ -1,5 +1,5 @@
 """Anh mat dat that: dung tham co ngan, dat, soi bang hinh khoi roi chup thang tu tren xuong, lap lai duoc.
-python3 build_ground_textures.py -- THU_MUC_RA [turf] [path]
+python3 build_ground_textures.py -- THU_MUC_RA [turf] [path] [soil]
 Kem anh do loi lom (_N). Khong dung anh cua ai."""
 import math
 import os
@@ -11,7 +11,7 @@ import numpy as np
 from mathutils import Vector
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
-OUT, ONLY = ARGS[0], ARGS[1:] or ["turf", "path"]
+OUT, ONLY = ARGS[0], ARGS[1:] or ["turf", "path", "soil"]
 N = 2048
 
 
@@ -186,6 +186,42 @@ def path(m, size):
             blade(m, a, b, at(x, y) + 0.0025, yaw, l, rng.uniform(0.0008, 0.0018), 0.04, 0.05, c, c, 2)
 
 
+def crumb(m, rng, x, y, z, r, tone):
+    """Vien dat vo: be mat lon nhon, khong tron nhan nhu soi."""
+    k = (6, 5) if r < 0.0022 else (11, 8)
+    u, v = np.meshgrid(np.linspace(0, 2 * math.pi, k[0] + 1), np.linspace(0.05, math.pi - 0.05, k[1]), indexing="ij")
+    d = rng.uniform(0.70, 1.22, u.shape)
+    d[-1] = d[0]
+    d[:, 0], d[:, -1] = d[0, 0], d[0, -1]
+    p = np.stack([np.cos(u) * np.sin(v) * rng.uniform(0.7, 1), np.sin(u) * np.sin(v), np.cos(v) * rng.uniform(0.6, 0.9)], -1) * (r * d)[..., None]
+    a = rng.uniform(0, 6.28)
+    p = np.stack([p[..., 0] * math.cos(a) - p[..., 1] * math.sin(a), p[..., 0] * math.sin(a) + p[..., 1] * math.cos(a), p[..., 2]], -1) + np.array([x, y, z])
+    i = np.arange((k[0] + 1) * k[1]).reshape(k[0] + 1, k[1])
+    f = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+    m.add(p, (np.asarray(tone) * rng.uniform(0.82, 1.15, u.shape + (1,))).reshape(-1, 3), f)
+
+
+def soil(m, size):
+    """Dat vuon da xoi: mun nau den, vien dat vun lan voi it soi rom."""
+    rng = np.random.default_rng(29)
+    at = floor(m, size, 0.020, 23, ((0.30, 0.225, 0.165), (0.42, 0.32, 0.235)))
+    for _ in range(26000):
+        x, y = rng.uniform(0, size, 2)
+        r = 0.0008 + 0.0085 * rng.random() ** 8
+        tone = np.array([[0.39, 0.295, 0.215], [0.31, 0.235, 0.175], [0.45, 0.345, 0.255], [0.35, 0.270, 0.205]][rng.integers(4)]) * rng.uniform(0.8, 1.15)
+        for a, b in wrapped(x, y, size, 0.02):
+            crumb(m, rng, a, b, at(x, y) + r * rng.uniform(-0.3, 0.4), r, tone)
+    for _ in range(14):
+        x, y, r = *rng.uniform(0, size, 2), rng.uniform(0.002, 0.005)
+        for a, b in wrapped(x, y, size, 0.02):
+            pebble(m, rng, a, b, at(x, y) + r * 0.3, r, np.array([0.47, 0.42, 0.36]) * rng.uniform(0.7, 1.0))
+    for _ in range(500):
+        x, y = rng.uniform(0, size, 2)
+        yaw, l, c = rng.uniform(0, 6.28), rng.uniform(0.006, 0.028), np.array([0.52, 0.42, 0.28]) * rng.uniform(0.6, 1.05)
+        for a, b in wrapped(x, y, size, 0.05):
+            blade(m, a, b, at(x, y) + 0.003, yaw, l, rng.uniform(0.0006, 0.0014), 0.04, 0.05, c, c, 2)
+
+
 def material(name, normal):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -203,7 +239,7 @@ def material(name, normal):
     return m
 
 
-for name, build, size in (("turf", turf, 1.1), ("path", path, 1.0)):
+for name, build, size in (("turf", turf, 1.1), ("path", path, 1.0), ("soil", soil, 0.7)):
     if name not in ONLY:
         continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -231,4 +267,9 @@ for name, build, size in (("turf", turf, 1.1), ("path", path, 1.0)):
     im[..., 2] = np.maximum(np.abs(im[..., 2]), 0.35)
     im /= np.linalg.norm(im, axis=-1, keepdims=True)
     cv2.imwrite(f, ((im * 0.5 + 0.5)[..., ::-1] * 255 + 0.5).astype(np.uint8))
+    if name == "soil":   # dat vuon kho rao: nang do sang trung binh len dung muc, giu tuong phan
+        f = os.path.join(OUT, "T_Soil.png")
+        im = (cv2.imread(f).astype(np.float32) / 255) ** 2.2
+        im *= np.array([.034, .050, .074]) / im.mean((0, 1))
+        cv2.imwrite(f, (np.clip(im, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8))
     print("LUCENT_GROUND", name, m.n, flush=True)
