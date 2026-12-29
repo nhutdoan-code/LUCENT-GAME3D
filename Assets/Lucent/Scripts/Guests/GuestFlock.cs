@@ -74,7 +74,7 @@ namespace Lucent
             song.loop = true;
             song.volume = 0f;
             song.Play();
-            bee = Source(new GameObject("TiengOng").transform, buzz, 0.35f, 5f);
+            bee = Source(new GameObject("TiengOng").transform, buzz, 0.35f, 4f);
             bee.transform.SetParent(transform, false);
             bee.loop = true;
             bee.volume = 0f;
@@ -233,7 +233,7 @@ namespace Lucent
                 best = d;
                 nearest = b;
             }
-            float loud = nearest == null || hush ? 0f : nearest.State == InsectMind.Doing.Flying ? 0.34f : 0.05f;
+            float loud = nearest == null || hush ? 0f : nearest.State == InsectMind.Doing.Flying ? 0.12f : 0.02f;
             bee.volume = Mathf.MoveTowards(bee.volume, loud, dt * 1.2f);
             if (nearest == null) return;
             bee.transform.position = new Vector3(nearest.Position.x, nearest.Position.y, nearest.Position.z);

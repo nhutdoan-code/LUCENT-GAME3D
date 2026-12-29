@@ -129,7 +129,7 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
      để đứng nhìn xuống vẫn thấy. Độ nhám lòng suối 0,030 (sỏi sạch).
    - Nền phẳng phải khoét cả khi tính bóng (ShadowCaster), nếu không sẽ che nắng cả lòng suối.
    - Mực nước, tốc độ, độ đục tính theo lượng mưa (công thức Manning). Hình lòng suối viết ở ba chỗ, phải khớp nhau: Brook.cs, LucentBrook.hlsl, build_brook.py.
-6. Đôi tay (menu M5.10, build_hands.py, Hands.cs, LucentSkin.shader, LucentWool.shader): đã dựng, chờ duyệt.
+6. Đôi tay (menu M5.10, build_hands.py, Hands.cs, LucentSkin.shader, LucentWool.shader): đã duyệt 2026-12-28.
    - Người dùng chọn cách A: tay chỉ hiện khi đang làm việc. Làm bản gọn trước, sau này thêm việc (trồng trọt...) thì thêm tư thế.
    - Có bốn việc: cầm bình tưới, múc nước, cầm món đồ trên lòng bàn tay, chạm vào cầu hạt trước khi hạt bay. Chưa có tay cầm sổ, đặt đồ, mở cổng.
    - Bản đầu bị chê: tay nhỏ, không có khuỷu, cầm bình ngang ngược. Người dùng yêu cầu cánh tay, cơ, cách cầm nắm phải đúng người thật và đúng biên độ khớp.
