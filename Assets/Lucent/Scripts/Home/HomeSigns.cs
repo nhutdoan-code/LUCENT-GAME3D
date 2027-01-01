@@ -34,15 +34,16 @@ namespace Lucent
         public GameController game;
         public Transform stool;
         public GuestPart[] things;       // 8 món nhặt được, rồi 8 thứ được trả lại
+        public GuestPart[] seeds;        // cây giống: 8 cây con dâu tây, khoai tây, cành lý chua, rồi 1..4 hạt đậu
         public GameObject[] tracks;      // theo HomeRules.LastApproach
         public GameObject ring;
         public Transform fernFlower;
         public Vector3 ledgeFrom, ledgeStep;
 
         // Các ngón khép lại chừng nào thì vừa ôm món đồ, đo trên từng model bằng build_hands.py.
-        private static readonly float[] Curls = { 0.30f, 0.27f, 0.51f, 0.51f, 0.30f, 0.30f, 0.12f, 0.51f, 0.30f, 0.33f, 0.42f, 0.51f, 0.18f, 0.30f, 0.51f, 0.51f };
+        private static readonly float[] Curls = { 0.30f, 0.27f, 0.51f, 0.51f, 0.30f, 0.30f, 0.12f, 0.51f, 0.30f, 0.33f, 0.42f, 0.51f, 0.18f, 0.30f, 0.51f, 0.51f, 0.42f, 0.48f, 0.60f, 0.36f };
         // Từng món phải hạ thêm chừng này về phía lòng bàn tay thì mới chạm da, đo trên lưới bàn tay thật. Không có nó thì lá nhỏ và sỏi lơ lửng.
-        private static readonly float[] Sinks = { 0.014f, 0f, 0f, 0f, 0f, 0.003f, 0f, 0.014f, 0.015f, 0f, 0f, 0.015f, 0f, 0.003f, 0f, 0.014f };
+        private static readonly float[] Sinks = { 0.014f, 0f, 0f, 0f, 0f, 0.003f, 0f, 0.014f, 0.015f, 0f, 0f, 0.015f, 0f, 0.003f, 0f, 0.014f, 0.010f, 0.018f, -0.008f, 0.017f };
         private const int MostLaid = 6;
 
         private Transform[] inHand, onLedge;
@@ -81,10 +82,11 @@ namespace Lucent
         private Transform[] Spread(Transform parent)
         {
             parent.SetParent(transform, false);
-            Transform[] all = new Transform[things.Length];
+            int extra = seeds != null ? seeds.Length : 0;
+            Transform[] all = new Transform[things.Length + extra];
             for (int i = 0; i < all.Length; i++)
             {
-                all[i] = things[i].Place(parent, "Mon_" + (i + 1), true);
+                all[i] = (i < things.Length ? things[i] : seeds[i - things.Length]).Place(parent, "Mon_" + (i + 1), true);
                 all[i].gameObject.SetActive(false);
             }
             return all;
@@ -93,6 +95,8 @@ namespace Lucent
         /// <summary>Vừa nạp game: thứ để lại trên đá từ lần trước đã bị đổi.</summary>
         public void Restore()
         {
+            PeasLeft = 4;
+            if (HomeRules.IsSeed(State.held) && (game.table == null || seeds == null || seeds.Length == 0)) State.held = 0;
             HomeRules.MoveFromStool(State);
             HomeRules.Swap(State, random);
             if (State.answer != 0) HomeRules.Answer(State);
@@ -136,8 +140,12 @@ namespace Lucent
             bool busy = game.story.notebook.IsOpen;
             FollowHand(eye, busy);
             if (busy) { target = 0; cup = -1; return; }
-            cup = FindCup(eye);
-            target = FindTarget(eye);
+            if (game.table != null && game.table.Look(eye)) { target = 0; cup = laidTarget = -1; }
+            else
+            {
+                cup = FindCup(eye);
+                target = FindTarget(eye);
+            }
             if (Input.GetKeyDown(KeyCode.G)) PutDown(eye);
             if (Input.GetKeyDown(KeyCode.E) && !HandBusy && !game.player.IsSeated && (!game.player.IsNearPlant || laidTarget >= 0) && !AtBarrel) Use(eye);
             TellOnce(eye);
@@ -168,10 +176,7 @@ namespace Lucent
 
         private void Show()
         {
-            for (int i = 0; i < things.Length; i++)
-            {
-                inHand[i].gameObject.SetActive(State.held == i + 1);
-            }
+            ShowHeld();
             for (int i = 0; i < onLedge.Length; i++) onLedge[i].gameObject.SetActive((State.ledge & (1 << i)) != 0);
             for (int i = 0; i < tracks.Length; i++) tracks[i].SetActive(State.approach > i);
             ring.SetActive(State.ring);
@@ -183,6 +188,30 @@ namespace Lucent
             ShowOnStone();
             ShowLaid();
             game.meadow.LeanToForest(State.homeSign == (int)HomeSign.FlowersLean);
+        }
+
+        /// <summary>Còn mấy hạt đậu giữa các ngón tay.</summary>
+        public int PeasLeft { get; set; }
+
+        /// <summary>Cây giống đang cầm là model thứ mấy trong seeds, -1 nếu không phải cây giống.</summary>
+        public int SeedModel
+        {
+            get
+            {
+                if (!HomeRules.IsSeed(State.held)) return -1;
+                int crop = State.held - HomeRules.Items * 2 - 1;
+                return crop == 0 ? Mathf.Clamp(State.seedling, 0, 7) : crop < 3 ? 7 + crop : 9 + Mathf.Clamp(PeasLeft, 1, 4);
+            }
+        }
+
+        /// <summary>Cách cầm món đang cầm, null nếu không phải cây giống.</summary>
+        public Hands.SeedGrip HeldGrip { get { return game.table != null && HomeRules.IsSeed(State.held) ? PlantingTable.Grips[State.held - HomeRules.Items * 2 - 1] : null; } }
+
+        /// <summary>Hiện đúng món đang cầm trong tay.</summary>
+        public void ShowHeld()
+        {
+            int seed = SeedModel;
+            for (int i = 0; i < inHand.Length; i++) inHand[i].gameObject.SetActive(seed >= 0 ? i == things.Length + seed : State.held == i + 1);
         }
 
         // Từ xa thấy trong nhà sáng đèn giữa ban ngày. Tới gần hiên thì đèn tắt.
@@ -227,10 +256,10 @@ namespace Lucent
         public float Sink { get { return State.held > 0 ? Sinks[Mathf.Min(State.held, Sinks.Length) - 1] : 0f; } }
 
         // Món đồ cao bao nhiêu mét, đo trên mesh keep_*: lòng bàn tay phải ở trên đỉnh nó.
-        private static readonly float[] Talls = { 0.008f, 0.021f, 0.032f, 0.044f, 0.030f, 0.004f, 0.016f, 0.026f, 0.008f, 0.018f, 0.018f, 0.072f, 0.014f, 0.004f, 0.026f, 0.056f };
+        private static readonly float[] Talls = { 0.008f, 0.021f, 0.032f, 0.044f, 0.030f, 0.004f, 0.016f, 0.026f, 0.008f, 0.018f, 0.018f, 0.072f, 0.014f, 0.004f, 0.026f, 0.056f, 0.05f, 0.067f, 0.23f, 0.015f };
 
         // Nhón món đồ bằng đầu ngón thì khép ngón chừng nào: lá và cuống mỏng thì khép gần kín, quả thông và sỏi thì mở rộng.
-        private static readonly float[] Pinches = { 0.74f, 0.74f, 0.38f, 0.22f, 0.74f, 0.74f, 0.74f, 0.22f, 0.74f, 0.74f, 0.50f, 0.74f, 0.62f, 0.74f, 0.74f, 0.22f };
+        private static readonly float[] Pinches = { 0.74f, 0.74f, 0.38f, 0.22f, 0.74f, 0.74f, 0.74f, 0.22f, 0.74f, 0.74f, 0.50f, 0.74f, 0.62f, 0.74f, 0.74f, 0.22f, 0.66f, 0.22f, 0.74f, 0.74f };
 
         private static float Pinch(int thing) { return thing > 0 ? Pinches[Mathf.Min(thing, Pinches.Length) - 1] : 0f; }
 
@@ -276,7 +305,7 @@ namespace Lucent
         // Hõm gần hướng nhìn nhất: tay không thì tìm hõm có đồ, tay đang cầm món gì để lại được thì tìm hõm trống. -1 nếu không có.
         private int FindCup(Transform eye)
         {
-            if (game.player.IsSeated || !State.hasNotebook || HomeRules.IsGift(State.held)) return -1;
+            if (game.player.IsSeated || !State.hasNotebook || State.held > HomeRules.Items) return -1;
             int best = -1;
             float nearest = 20f;
             for (int i = 0; i < onStone.Length; i++)
@@ -338,7 +367,7 @@ namespace Lucent
             return !game.player.IsSeated && eye.position.z < -7.7f && Mathf.Abs(to.x) < 1.5f && Vector3.Angle(eye.forward, to) < 48f;
         }
 
-        private bool HandBusy { get { return game.hands != null && game.hands.IsLaying || game.can != null && game.can.IsBusy; } }
+        public bool HandBusy { get { return game.hands != null && game.hands.IsLaying || game.can != null && game.can.IsBusy; } }
 
         // Có đôi tay thì tay đưa món đồ tới nơi rồi mọi thứ mới đổi. Đang bận xách bình thì đổi luôn.
         private void Lay(Vector3 at, Quaternion turn, Step step, bool tips = false)
@@ -353,13 +382,13 @@ namespace Lucent
             else game.hands.Fetch(at, turn, Tall(thing), delegate { Change(step); }, TooFar, tips ? Pinch(thing) : 0f);
         }
 
-        private void TooFar() { game.Say("Chỗ này không với tới. Thử đứng gần hơn một chút."); }
+        public void TooFar() { game.Say("Chỗ này không với tới. Thử đứng gần hơn một chút."); }
 
         // Tay bận thì không nhặt được gì thêm.
-        private bool HandFull()
+        public bool HandFull()
         {
             if (game.can != null && game.can.NeedsHand) { game.Say("Tay đang xách bình tưới."); return true; }
-            if (State.held > 0) { game.Say("Tay đang cầm " + NameOf(State.held) + ". Nhấn G để đặt xuống trước."); return true; }
+            if (State.held > 0) { game.Say("Tay đang cầm " + NameOf(State.held) + (HomeRules.IsSeed(State.held) ? ". Trồng xuống luống hoặc đặt lại lên bàn đã." : ". Nhấn G để đặt xuống trước.")); return true; }
             return false;
         }
 
@@ -380,6 +409,7 @@ namespace Lucent
         private void PutDown(Transform eye)
         {
             if (State.held == 0 || game.player.IsSeated || HandBusy) return;
+            if (HomeRules.IsSeed(State.held)) { game.Say("Cây giống thì trồng xuống luống, hoặc đặt lại lên bàn ngoài hiên."); return; }
             Vector3 at;
             if (!FindGround(eye, out at)) { game.Say("Chỗ này không đặt đồ xuống được. Thử bước sang bên một chút."); return; }
             float yaw = Mathf.Repeat(eye.eulerAngles.y + 40f, 360f);
@@ -431,6 +461,7 @@ namespace Lucent
 
         private void Use(Transform eye)
         {
+            if (game.table != null && game.table.Use()) return;
             if (HomeRules.IsGift(State.held) && NearLedge(eye) && !(game.can != null && game.can.NeedsHand))
             {
                 Transform spot = onLedge[HomeRules.IndexOf(State.held)];
@@ -523,10 +554,10 @@ namespace Lucent
             return null;
         }
 
-        private static string NameOf(int thing) { return HomeRules.IsGift(thing) ? "thứ rừng trả lại" : Names[thing - 1]; }
+        private static string NameOf(int thing) { return HomeRules.IsSeed(thing) ? PlantingTable.Names[thing - HomeRules.Items * 2 - 1] : HomeRules.IsGift(thing) ? "thứ rừng trả lại" : Names[thing - 1]; }
 
         /// <summary>Đang cầm gì đó và có thể đặt xuống, để bảng thông tin nhắc phím G.</summary>
-        public bool CanPutDown { get { return game.story != null && State.held > 0 && !game.player.IsSeated; } }
+        public bool CanPutDown { get { return game.story != null && State.held > 0 && !HomeRules.IsSeed(State.held) && !game.player.IsSeated; } }
 
         private void TellOnce(Transform eye)
         {

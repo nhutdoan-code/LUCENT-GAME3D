@@ -163,12 +163,15 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
 8. Tảng đá lõm (menu M5.12, build_offering.py, OfferingStone.cs, OfferingView.cs): người dùng chọn 2026-12-29, hình đã duyệt cùng ngày ("pass đá").
    - Lý do: ghế đẩu mờ nhạt và ngoài đời không ai đặt đồ lên đó. Đá lõm (älvkvarn) có thật ở Thụy Điển, dân gian từng đặt lễ vật vào hõm. Không giải thích trong game.
    - Nằm cạnh lối đi giữa ụ hoa và cổng, năm hõm đọng nước mưa theo WeatherState.puddle. Bảng hõm viết ở hai chỗ: OfferingStone.cs và build_offering.py.
-   - Trao đổi với rừng đã chuyển từ ghế sang đá (đã làm, chờ duyệt): mỗi hõm một món; qua đêm hoặc lần sau mở game luôn có ít nhất một món được đổi, món khác có thể mất (HomeRules.Swap).
+   - Trao đổi với rừng đã chuyển từ ghế sang đá (đã duyệt 2026-12-29): mỗi hõm một món; qua đêm hoặc lần sau mở game luôn có ít nhất một món được đổi, món khác có thể mất (HomeRules.Swap).
      Chỗ nằm của từng món tính bằng build_rests.py, đổi hình đá thì chạy lại. Nhấc và đặt bằng đầu ngón (Hands, pinching), bàn tay đi từ trên xuống, không xuyên đá, không quá biên độ khớp.
      Đêm đầu dấu chân chỉ tới tảng đá rồi quay ra, các đêm sau mới đi quá về phía nhà.
    - Tay bắt đầu làm việc thì góc nhìn tự thôi phóng to (FreeLookCamera.Widen), nếu không người không cúi được và với không tới. Thử tay thì thử cả lúc đang lăn chuột phóng to.
    - Món đồ trên lòng bàn tay phải chạm da thật (HomeSigns.Sinks đo trên lưới bàn tay), không lơ lửng.
-   - Ghế chỉ còn để ngồi, để sổ, thỉnh thoảng tự dời chỗ. Đồ của mình (hũ, hạt giống, rổ) để trên bàn gỗ dài ngoài hiên, chưa làm.
+   - Ghế chỉ còn để ngồi, để sổ, thỉnh thoảng tự dời chỗ. Đồ của mình để trên bàn gỗ dài ngoài hiên.
+   - Phần 3b (đã dựng, chờ duyệt, menu M5.13, build_table.py, PlantingTable.cs, GardenSoil.cs): bàn gieo trồng trên hiên. Cầm cây giống bằng phím E, ra luống nhấn E để trồng.
+     Tay hạ thẳng xuống hốc rồi gạt đất lấp lại; mặt đất chỉ đổi hình ở chỗ các ngón đang đi qua. Số cây giống trên bàn luôn bằng số chỗ còn trống. Mỗi gốc có tuổi riêng (_GrowA, _GrowB).
+     Vị trí gốc, hạt, chỗ để giống chép từ kết quả in ra (SPOTS, SEEDS, CHO). Đang trồng thì người quỳ xuống nhiều hơn chồm tới, để luôn thấy tay mình.
 9. Các bước sau, làm lần lượt:
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,
    đổi theo sự kiện và mùa. Rồi tới chương 4.
@@ -211,6 +214,8 @@ Hai loại nền gặp nhau phải tan dần vào nhau theo mảng loang, không
 - Bán chân thực: đúng hình dáng thực vật, vật liệu và ánh sáng tự nhiên.
 - Mọi bề mặt nhìn thấy rõ phải có ảnh chi tiết và độ lồi lõm (Tools/Blender/build_textures.py),
   không dùng màu trơn.
+- Gỗ phải nhìn ra loại gỗ (người dùng nhắc 2026-12-29: vân và màu theo một công thức thì không ra gỗ gì). build_wood.py dựng thân cây ảo có vòng năm, lõi, giác, mắt gỗ
+  rồi xẻ ván: thông đỏ (T_Pine), vân sam (T_Spruce), bạch dương (T_Birch), gỗ ngoài trời (T_WoodOld, T_Log, T_EndGrain). Mỗi món mới phải chọn một loài có thật.
 - Cỏ: nền là ảnh thảm cỏ dựng thật (T_Turf, build_ground_textures.py), trên đó là bụi cỏ mảnh, ngắn, cong,
   vài đám cỏ ba lá. Không dùng lá to bản cắm rời từng chiếc.
 - Không để vật này xuyên qua vật khác. Mọi bụi cây phải qua solids.clear() trước khi ghi; vật mới đặt trong cảnh phải kiểm tra

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Lucent
@@ -19,11 +20,16 @@ namespace Lucent
         [Header("Do menu Lucent > M5.11 gán, thứ tự theo GardenBeds.Crop")]
         public MeshRenderer[] crops;
         public MeshRenderer[] beds;
+        public MeshRenderer[] grounds; // mặt đất riêng của từng luống, tay vun được
 
-        private static readonly int GrowthId = Shader.PropertyToID("_Growth"), DroopId = Shader.PropertyToID("_Droop"),
+        private static readonly int GrowAId = Shader.PropertyToID("_GrowA"), GrowBId = Shader.PropertyToID("_GrowB"), DroopId = Shader.PropertyToID("_Droop"),
             FrontId = Shader.PropertyToID("_Front"), PeakId = Shader.PropertyToID("_Peak"), DampId = Shader.PropertyToID("_PlotDamp");
 
         private Material[][] skins, soils;
+        private GardenSoil[] soil;
+        // Cây vừa trồng: vẫn là chính vật người chơi đã cầm, tới khi không ai nhìn thì mới nhường chỗ cho cây biết lớn.
+        private readonly Transform[] loose = new Transform[GardenSim.Count * GardenSim.Most];
+        private bool dirty;
         private Vector4[] shown;
         private float[] damp;
 
@@ -52,8 +58,21 @@ namespace Lucent
                         m.SetFloat("_Soft", Soft[i]);
                     }
                 }
-                for (int i = 0; i < beds.Length; i++) soils[i] = beds[i].materials;
+                for (int i = 0; i < beds.Length; i++)
+                {
+                    List<Material> all = new List<Material>(beds[i].materials);
+                    if (grounds != null && i < grounds.Length) all.AddRange(grounds[i].materials);
+                    soils[i] = all.ToArray();
+                }
+                soil = new GardenSoil[grounds != null ? grounds.Length : 0];
+                for (int i = 0; i < soil.Length; i++) soil[i] = new GardenSoil(grounds[i].GetComponent<MeshFilter>().mesh, i == 0 ? 0 : 2, i == 0 ? 1 : 3);
             }
+            for (int i = 0; i < loose.Length; i++)
+            {
+                if (loose[i] != null) Destroy(loose[i].gameObject);
+                loose[i] = null;
+            }
+            for (int i = 0; i < GardenSim.Count; i++) LevelSoil(i);
             for (int i = 0; i < crops.Length; i++) { shown[i] = Vector4.one * 99f; damp[i] = Sim.State.water[i]; }
             Show(0f);
         }
@@ -62,18 +81,114 @@ namespace Lucent
         {
             if (Sim == null) return;
             Sim.Tick(dt, sunlight, rain);
+            Settle();
             Show(dt);
         }
 
-        /// <summary>Phím thử: lớn thêm một nấc, trưởng thành rồi thì trồng lại từ đầu.</summary>
+        private GardenSoil SoilOf(int crop) { return soil != null && soil.Length > crop / 2 ? soil[crop / 2] : null; }
+
+        /// <summary>Hốc nào đã trồng thì đất phẳng, chưa trồng thì còn mở.</summary>
+        private void LevelSoil(int crop)
+        {
+            GardenSoil s = SoilOf(crop);
+            if (s == null) return;
+            for (int k = 0; k < GardenSim.Places[crop]; k++) s.Set(crop, k, Sim.Plant(crop, k) >= 0f);
+            s.Flush();
+        }
+
+        /// <summary>Nhổ hết cây trong nửa luống, hốc trống trở lại.</summary>
+        public void Clear(int crop)
+        {
+            for (int k = 0; k < GardenSim.Most; k++)
+            {
+                int i = crop * GardenSim.Most + k;
+                if (loose[i] != null) Destroy(loose[i].gameObject);
+                loose[i] = null;
+            }
+            Sim.Clear(crop);
+            LevelSoil(crop);
+        }
+
+        /// <summary>Tay vừa đặt cây xuống hốc: từ đây nó đứng yên ở đó.</summary>
+        public void Drop(int crop, int place, Transform thing)
+        {
+            int i = crop * GardenSim.Most + place;
+            if (loose[i] != null) thing.SetParent(loose[i], true);
+            else loose[i] = thing;
+        }
+
+        /// <summary>Các ngón tay đang vun đất ở điểm tip.</summary>
+        public void Push(int crop, int place, Vector3 tip, float dt)
+        {
+            GardenSoil s = SoilOf(crop);
+            if (s == null) return;
+            s.Push(crop, place, tip, dt);
+            s.Flush();
+        }
+
+        public float SoilHeight(int crop, int place, Vector3 at)
+        {
+            GardenSoil s = SoilOf(crop);
+            return s != null ? s.HeightAt(crop, place, at) : at.y;
+        }
+
+        /// <summary>Đã lấp xong: từ giờ cây bắt đầu lớn. Củ và hạt nằm dưới đất nên không cần giữ hình nữa.</summary>
+        public void Planted(int crop, int place)
+        {
+            GardenSoil s = SoilOf(crop);
+            if (s != null) { s.Set(crop, place, true); s.Flush(); }
+            Sim.Set(crop, place);
+            int i = crop * GardenSim.Most + place;
+            if (loose[i] != null && (crop == (int)GardenBeds.Crop.Potato || crop == (int)GardenBeds.Crop.Pea)) { Destroy(loose[i].gameObject); loose[i] = null; }
+            dirty = true;
+        }
+
+        /// <summary>Bỏ dở giữa chừng: cây chưa lấp đất thì coi như chưa trồng.</summary>
+        public void Abandon(int crop, int place)
+        {
+            int i = crop * GardenSim.Most + place;
+            if (loose[i] != null) Destroy(loose[i].gameObject);
+            loose[i] = null;
+            LevelSoil(crop);
+        }
+
+        private void Settle()
+        {
+            Transform eye = null;
+            for (int i = 0; i < loose.Length; i++)
+            {
+                if (loose[i] == null || Sim.State.plants[i] < 0f) continue;
+                if (eye == null) eye = Camera.main.transform;
+                Vector3 to = loose[i].position - eye.position;
+                if (to.magnitude < 14f && Vector3.Angle(eye.forward, to) < 62f) continue;
+                Destroy(loose[i].gameObject);
+                loose[i] = null;
+                dirty = true;
+            }
+        }
+
+        private Vector4 Ages(int crop, int from)
+        {
+            return new Vector4(Age(crop, from), Age(crop, from + 1), Age(crop, from + 2), Age(crop, from + 3));
+        }
+
+        private float Age(int crop, int place) { return loose[crop * GardenSim.Most + place] != null ? -1f : Sim.Plant(crop, place); }
+
+        /// <summary>Phím thử: lớn thêm một nấc, luống trống thì trồng kín, trưởng thành rồi thì về lại luống trống.</summary>
         public float Skip()
         {
-            float next = Sim.State.growth[0] > 0.999f ? 0f : Mathf.Min(1f, Mathf.Floor(Sim.State.growth[0] * 10f + 1.001f) / 10f);
+            float oldest = 0f, next;
+            bool empty = true;
+            for (int i = 0; i < GardenSim.Count; i++) { oldest = Mathf.Max(oldest, Sim.State.growth[i]); empty &= Sim.IsEmpty(i); }
+            next = empty ? 0f : oldest > 0.999f ? -1f : Mathf.Min(1f, Mathf.Floor(oldest * 10f + 1.001f) / 10f);
             for (int i = 0; i < GardenSim.Count; i++)
             {
-                if (next == 0f) Sim.Replant(i);
-                Sim.State.growth[i] = next;
+                if (next <= 0f) Clear(i);
+                for (int k = 0; next >= 0f && k < GardenSim.Places[i]; k++) Sim.State.plants[i * GardenSim.Most + k] = next;
+                Sim.State.growth[i] = Mathf.Max(0f, next);
+                LevelSoil(i);
             }
+            dirty = true;
             return next;
         }
 
@@ -90,17 +205,19 @@ namespace Lucent
             for (int i = 0; i < crops.Length; i++)
             {
                 damp[i] = Mathf.MoveTowards(damp[i], s.water[i], dt * 0.35f); // nước ngấm vào đất chứ không sẫm lại ngay
-                Vector4 now = new Vector4(s.growth[i], s.droop[i], s.front[i], s.peak[i]);
-                if ((now - shown[i]).sqrMagnitude < 0.0000001f) continue;
+                Vector4 now = new Vector4(s.growth[i] + 10f * Sim.Free(i), s.droop[i], s.front[i], s.peak[i]);
+                if (!dirty && (now - shown[i]).sqrMagnitude < 0.0000001f) continue;
                 shown[i] = now;
                 foreach (Material m in skins[i])
                 {
-                    m.SetFloat(GrowthId, now.x);
+                    m.SetVector(GrowAId, Ages(i, 0));
+                    m.SetVector(GrowBId, Ages(i, 4));
                     m.SetFloat(DroopId, Mathf.SmoothStep(0f, 1f, now.y));
                     m.SetFloat(FrontId, now.z);
                     m.SetFloat(PeakId, now.w);
                 }
             }
+            dirty = false;
             for (int b = 0; b < soils.Length; b++)
             {
                 GardenBeds.Crop low = b == 0 ? GardenBeds.Crop.Strawberry : GardenBeds.Crop.Currant, high = b == 0 ? GardenBeds.Crop.Potato : GardenBeds.Crop.Pea;
@@ -178,7 +295,8 @@ namespace Lucent
             if (i < 0 || game.can != null && game.can.IsBusy) return null;
             GardenState s = Sim.State;
             string name = Names[i];
-            if (Sim.IsDead(i)) return name + " đã chết khô. Nhấn E để nhổ bỏ và trồng lại.";
+            if (Sim.IsDead(i)) return name + " đã chết khô. Nhấn E để nhổ bỏ.";
+            if (Sim.IsEmpty(i)) return "Chỗ trồng " + name.ToLower() + " còn trống. Cây giống để trên bàn ngoài hiên.";
             if (s.fate[i] == 1) return name + ": rễ đã hỏng, cây không gượng lại nữa.";
             if (s.water[i] >= 0.40f) return name + (s.droop[i] > 0.05f ? ": đất đã ẩm, lá đang tươi lại." : ": đất còn ẩm.");
             string how = Sim.Lost(i, false) > 0.08f && s.droop[i] > 0.5f ? ": lá gốc đang khô dần lên. " : s.droop[i] > 0.25f ? ": lá rũ xuống vì khát. " : ": đất đã khô. ";

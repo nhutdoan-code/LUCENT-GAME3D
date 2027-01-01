@@ -100,7 +100,11 @@ namespace Lucent.EditorTools
             ok &= Surface(surface, "Leather", "T_Stone", 0.5f, 0.28f);
             Materials["Leather"].SetFloat("_Triplanar", 1f);
             Materials["Leather"].SetFloat("_Tiling", 14f);
-            ok &= Surface(surface, "Paper", "T_WoodOld", 0.4f, 0.05f);
+            ok &= Surface(surface, "Paper", "T_PaperFibre", 0.4f, 0.05f);
+            // Gỗ xẻ có loài rõ ràng, màu thật nằm trong ảnh (build_wood.py): thông đỏ, vân sam, bạch dương.
+            ok &= Surface(surface, "Pine", "T_Pine", 1.0f, 0.24f);
+            ok &= Surface(surface, "Spruce", "T_Spruce", 1.0f, 0.12f);
+            ok &= Surface(surface, "Birch", "T_Birch", 1.0f, 0.30f);
             if (File.Exists("Assets/Lucent/Art/Textures/T_Metal.png")) // có từ gói mưa trở đi
             {
                 ok &= Surface(surface, "Metal", "T_Metal", 0.5f, 0.42f);

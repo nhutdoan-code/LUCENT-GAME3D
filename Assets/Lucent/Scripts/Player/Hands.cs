@@ -112,14 +112,41 @@ namespace Lucent
         // Điểm giữa đầu ngón cái và đầu ngón trỏ khi các ngón khép chừng c, đo trên lưới bàn tay.
         private static Vector3 PinchPoint(float c) { return new Vector3(0.0458f - 0.038f * c, -0.0405f - 0.0235f * c, 0.1405f - 0.047f * c); }
 
-        private int laying; // 1 đang đặt xuống, -1 đang đưa lên, 2 đang với tới để nhặt
+        private int laying; // 1 đang đặt xuống, -1 đang đưa lên, 2 đang với tới để nhặt; cây giống: 3 làm tiếp bằng đầu ngón, 4 hạ thẳng xuống hốc, 5 nhấc thẳng lên
+
+        /// <summary>Cách cầm một cây giống: các ngón giữ ở độ cao nào, nhấc hay hạ thẳng đứng bao nhiêu, ngón khép chừng nào.</summary>
+        public class SeedGrip
+        {
+            public float high, dip, curl;
+            public bool across; // cành dài thì nằm vắt ngang lòng bàn tay
+        }
+
+        /// <summary>Việc làm tiếp bằng đầu ngón ngay sau khi hạ tay: rải hạt, vun đất.</summary>
+        public class Trail
+        {
+            public float seconds, curl;
+            public Func<float, Vector3> at;           // các đầu ngón ở đâu, theo phần thời gian đã qua
+            public Action<Vector3, float> during;     // các đầu ngón đang thật sự ở đâu, và thời gian của khung hình
+            public Func<bool> enough;                 // null là hết giờ thì xong
+            public Action done;
+        }
+
+        private SeedGrip seed;                        // null là món đồ thường
+        private readonly System.Collections.Generic.List<Trail> trails = new System.Collections.Generic.List<Trail>();
+        private Vector3 standAt;                      // chỗ người đứng gần lại, khi tay còn đi dọc rãnh
+        private float down, trailTime, lift, fromCurl;
+        private Action given;                         // bỏ dở giữa chừng
+        private const float LiftSeconds = 0.30f;
 
         private const float TouchReach = 0.55f, TouchHold = 0.35f;
 
         public bool IsTouching { get { return touchTime >= 0f; } }
 
         /// <summary>Đang cúi đặt đồ hoặc nhặt đồ.</summary>
-        public bool IsLaying { get { return laying == 1 || laying == 2; } }
+        public bool IsLaying { get { return laying > 0; } }
+
+        /// <summary>Đang trồng hoặc lấy cây giống: chưa làm việc khác được.</summary>
+        public bool IsPlanting { get { return laying > 0 && seed != null; } }
 
         private void Awake()
         {
@@ -147,6 +174,8 @@ namespace Lucent
             then = null;
             laying = 0;
             lay = 0f;
+            seed = null;
+            trails.Clear();
         }
 
         /// <summary>Tay đã nắm chắc quai chưa.</summary>
@@ -172,7 +201,8 @@ namespace Lucent
         public void Lay(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null, float grip = 0f)
         {
             if (IsLaying) return;
-            layAt = at;
+            seed = null;
+            standAt = layAt = at;
             layTurn = turn;
             pinching = grip > 0f;
             pinchCurl = grip;
@@ -189,7 +219,8 @@ namespace Lucent
         public void Fetch(Vector3 at, Quaternion turn, float tall, Action done, Action missed = null, float grip = 0f)
         {
             if (IsLaying) return;
-            layAt = at;
+            seed = null;
+            standAt = layAt = at;
             layTurn = turn;
             pinching = grip > 0f;
             pinchCurl = grip;
@@ -200,6 +231,92 @@ namespace Lucent
             wait = 0f;
             then = done;
             orElse = missed;
+        }
+
+        /// <summary>Lấy một cây giống: khép ngón quanh nó, nhấc thẳng lên rồi mới đưa về trước ngực.</summary>
+        public void FetchSeed(Vector3 at, Quaternion turn, SeedGrip how, Action done, Action missed)
+        {
+            if (IsLaying) return;
+            Fetch(at, turn, how.high, done, missed, how.curl);
+            Take(how, at);
+            down = 1f;
+        }
+
+        /// <summary>Đặt cây giống xuống theo đường thẳng đứng, buông ra rồi làm tiếp các việc trong next. Bỏ dở thì gọi abandoned.</summary>
+        public void LaySeed(Vector3 at, Quaternion turn, SeedGrip how, Vector3 stand, Action done, Action missed, Action abandoned, params Trail[] next)
+        {
+            if (IsLaying) return;
+            Lay(at, turn, how.high, done, missed, how.curl);
+            Take(how, stand);
+            given = abandoned;
+            trails.AddRange(next);
+            down = 0f;
+        }
+
+        private void Take(SeedGrip how, Vector3 stand)
+        {
+            seed = how;
+            standAt = stand;
+            layHigh = how.high;
+            tuckIn = 0f;
+            trailTime = 0f;
+            trails.Clear();
+            given = null;
+        }
+
+        // Hạ thẳng, buông, làm tiếp, hoặc nhấc thẳng lên. Tay chưa tới đúng chỗ thì đợi, không bỏ qua bước nào.
+        private void Plant(float dt)
+        {
+            bool there = right.pose.gap < 0.010f;
+            trailTime += there ? 0f : dt;
+            if (!there && trailTime < 4f) return;
+            if (laying == 5)
+            {
+                down = Mathf.MoveTowards(down, 0f, dt / (LiftSeconds + seed.dip * 1.5f));
+                if (down <= 0f) laying = -1;
+                return;
+            }
+            if (laying == 4)
+            {
+                down = Mathf.MoveTowards(down, 1f, dt / (LiftSeconds + seed.dip * 2.5f));
+                if (down < 1f) return;
+                Finish();
+                laying = 3;
+                lift = 0f;
+                fromCurl = pinchCurl;
+            }
+            if (trails.Count == 0) { Release(); return; }
+            Trail now = trails[0];
+            lift += dt;
+            float t = Mathf.Clamp01(lift / now.seconds);
+            pinchCurl = Mathf.Lerp(fromCurl, now.curl, Mathf.SmoothStep(0f, 1f, lift / 0.25f));
+            layHigh = Mathf.MoveTowards(layHigh, 0f, dt * 0.35f);
+            layAt = now.at(t) - Vector3.up * (seed.dip * (1f - down));
+            if (now.during != null) now.during(eyeAt + Out(right, right.pose.wrist + right.pose.hand * PinchPoint(pinchCurl)), dt);
+            if (t < 1f || now.enough != null && !now.enough() && lift < now.seconds + 2f) return;
+            trails.RemoveAt(0);
+            lift = 0f;
+            fromCurl = pinchCurl;
+            if (now.done != null) now.done();
+        }
+
+        private Vector3 eyeAt;
+
+        // Trồng cây thì quỳ xuống nhiều hơn chồm tới: mắt luôn ở phía sau chỗ đang làm, nhìn thấy tay mình.
+        private float OverBed()
+        {
+            Vector3 to = standAt - game.player.BaseEye;
+            to.y = 0f;
+            return Mathf.Clamp(to.magnitude - 0.27f, 0f, 0.62f);
+        }
+
+        private void Release()
+        {
+            right.close = pinchCurl;
+            laying = 0;
+            lay = 0f;
+            job = Job.Away;
+            given = null;
         }
 
         // ---------------------------------------------------------------- Mỗi khung hình
@@ -220,7 +337,14 @@ namespace Lucent
                 else if (job != Job.Away) job = Job.Away;
             }
             // Đang nhặt hay đặt mà tay phải chuyển sang cầm bình thì bỏ việc kia, món đồ ở đâu vẫn ở đó.
-            if (IsLaying && next == Job.Can) { laying = 0; lay = 0f; Miss(); }
+            if (IsLaying && next == Job.Can)
+            {
+                laying = 0;
+                lay = 0f;
+                trails.Clear();
+                Miss();
+                if (given != null) { Action stop = given; given = null; stop(); }
+            }
             if (game.can != null && game.can.IsBusy && !game.player.IsSeated) game.player.Look.Widen();
             TurnBody(eye, dt);
             left.Show(false, false);
@@ -446,16 +570,24 @@ namespace Lucent
             // Món đồ ở xa thì bước lại gần. Quá ba giây vẫn chưa với tới thì thôi, món đồ nằm yên chỗ cũ chứ không tự bay vào tay.
             if (laying > 0)
             {
-                wait += dt;
-                game.player.StepCloser(layAt, 0.58f);
+                if (laying <= 2) wait += dt;
+                game.player.StepCloser(standAt, 0.58f);
+                if (seed != null) game.player.Look.Glance(layAt + Vector3.up * 0.05f, 9f);
                 game.player.Look.Widen();
             }
+            eyeAt = eye.position;
             bool late = wait > (pinching ? 4.5f : 3f); // ở tảng đá có khi phải men theo mép đá mới tới gần
             if (late && laying == 2) { laying = 0; lay = 0f; job = Job.Away; Miss(); return Retreat(eye, dt); }
             if (late && laying == 1 && lay < 1f) { laying = -1; Miss(); }
             if (laying == 1 && right.pose.gap < 0.004f) lay = Mathf.MoveTowards(lay, 1f, dt / CarryItemSeconds);
             if (laying == -1) { lay = Mathf.MoveTowards(lay, 0f, dt / CarryItemSeconds); if (lay <= 0f) laying = 0; }
-            if (laying == 2 && right.near >= 1f && right.close >= 1f && right.pose.gap < 0.006f) { Finish(); laying = -1; }
+            if (laying == 2 && right.near >= 1f && right.close >= 1f && right.pose.gap < 0.006f) { Finish(); laying = seed != null ? 5 : -1; }
+            if (laying == 1 && lay >= 1f && seed != null) { laying = 4; trailTime = 0f; }
+            if (laying >= 3)
+            {
+                Plant(dt);
+                if (laying == 0) return Retreat(eye, dt);
+            }
             if (laying == 1 && lay >= 1f)
             {
                 right.close = pinching ? pinchCurl : 0.5f;
@@ -476,9 +608,10 @@ namespace Lucent
             Vector3 over = new Vector3(0.35f, -0.94f, 0f).normalized;
             if (pinching) over = Vector3.Slerp(over, new Vector3(0.08f, -0.93f, 0.36f).normalized, Mathf.SmoothStep(0f, 1f, lay * 2.4f - 1.4f));
             Vector3 ground = Point(right, eye.position, layAt) - over * layHigh;
+            if (seed != null) ground = Point(right, eye.position, layAt + Vector3.up * (layHigh + seed.dip * (1f - down))); // nhấc và hạ thẳng đứng
             Vector3 at = Vector3.Lerp(shown, ground, t), up = Vector3.Slerp(palm.normalized, over, Mathf.SmoothStep(0f, 1f, lay * 1.25f)).normalized;
             at += Vector3.up * (0.10f * 4f * t * (1f - t));
-            if (lay > 0f) Lean(Vector3.Lerp(eye.position + Out(right, shown), layAt + Vector3.up * 0.10f, Mathf.Clamp01(lay * 1.6f)), pinching ? Mathf.Lerp(0.42f, 0.20f, wait - 0.8f) : 0.28f); // mãi chưa tới thì rướn thêm
+            if (lay > 0f) Lean(Vector3.Lerp(eye.position + Out(right, shown), layAt + Vector3.up * 0.10f, Mathf.Clamp01(lay * 1.6f)), seed != null ? Mathf.Lerp(0.36f, 0.16f, wait - 0.5f) : pinching ? Mathf.Lerp(0.42f, 0.20f, wait - 0.8f) : 0.28f, seed != null ? OverBed() : 0.44f, seed != null ? 0.36f : 0.42f); // mãi chưa tới thì rướn thêm
 
             float size = Mathf.Lerp(HomeSigns.HandScale, 1f, t);
             // Món đồ đi từ lòng bàn tay ra đầu ngón khi nhón.
@@ -504,7 +637,16 @@ namespace Lucent
                 // Lúc úp tay, món đồ đứng dưới đầu các ngón đúng chỗ nó nằm; ngửa tay lên thì nó lăn dần vào lòng bàn tay.
                 float pinch = Mathf.SmoothStep(0f, 1f, lay * 2.5f - 1.5f);
                 turn = Quaternion.Slerp(turn, layTurn, pinch);
-                home.PlaceHeld(eye.position + Out(right, centre + hand * (facing * (layHigh * pinch) + Vector3.up * (home.Sink * (1f - pinch) + tuckIn * 4f * pinch * (1f - pinch)))) * size, turn, size);
+                if (seed != null || home.HeldGrip != null)
+                {
+                    // Cây giống được giữ ở lưng chừng thân, nên xoay quanh chỗ các ngón đang giữ.
+                    SeedGrip how = seed ?? home.HeldGrip;
+                    Quaternion flat = how.across ? Quaternion.LookRotation(ahead, worldUp) * Quaternion.Euler(0f, 0f, -90f) : Quaternion.LookRotation(ahead, worldUp);
+                    turn = Quaternion.Slerp(flat, layTurn, pinch);
+                    float grip = (how.across ? 1f : pinch) * how.high;
+                    home.PlaceHeld(eye.position + (Out(right, centre + hand * (Vector3.up * (home.Sink * (1f - pinch)))) - turn * Vector3.up * grip) * size, turn, size);
+                }
+                else home.PlaceHeld(eye.position + Out(right, centre + hand * (facing * (layHigh * pinch) + Vector3.up * (home.Sink * (1f - pinch) + tuckIn * 4f * pinch * (1f - pinch)))) * size, turn, size);
             }
             return true;
         }

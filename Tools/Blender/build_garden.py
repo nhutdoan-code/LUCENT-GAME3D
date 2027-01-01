@@ -4,6 +4,7 @@ Moi cay la mot model rieng, goc o tam nua luong, y = 0 la mat san. Vi tri luong 
 import math
 import os
 import random
+import struct
 import sys
 
 import numpy as np
@@ -47,6 +48,9 @@ def soil_y(kind, x, z):
 CURRANTS = ((-.02, -.36), (.04, .40))
 
 
+# Tam cac hoc trong cay, chep tu bang SPOTS in ra boi finish()
+HOLES = {"strawberry": ((-.197, -.551), (.230, -.644), (-.222, -.138), (.214, -.191), (-.201, .336), (.198, .252), (-.227, .685), (.215, .664)),
+         "potato": ((-.212, -.524), (-.213, -.031), (-.201, .495), (.230, -.417), (.198, .055), (.203, .588)), "currant": CURRANTS}
 RELIEF = None
 
 
@@ -159,7 +163,9 @@ def bed(name):
         np.add.at(N, f[:, a], g)
     N = unit(N)
     assert N[:, 1].mean() > 0
-    b.add(P, N, np.concatenate([np.full((len(P), 3), 128.), ao.reshape(-1, 1)], 1), f, P[:, [0, 2]], "Soil")
+    # Mat dat la luoi rieng: trong game tay nguoi choi vun dat len lap hoc (GardenSoil.cs), luoi phai giu dung thu tu n x m
+    b.ground = env.Builder()
+    b.ground.add(P, N, np.concatenate([np.full((len(P), 3), 128.), ao.reshape(-1, 1)], 1), f, P[:, [0, 2]], "Soil")
     # Vach dat ben trong, de khe giua hai lop go khong nhin xuyen qua
     for sx, sz, l in ((1, 0, IN_Z), (-1, 0, IN_Z), (0, 1, IN_X), (0, -1, IN_X)):
         n = np.array([sx, 0, sz], float); a = np.array([sz, 0, sx], float)
@@ -174,6 +180,9 @@ def bed(name):
         kind = low if pz < 0 else high
         if kind == "strawberry":
             r = min(r, .008)
+        lz = pz + (PLOT_Z if pz < 0 else -PLOT_Z)          # cho se dao hoc thi khong co cuc dat nao treo ben tren
+        if kind == "pea" and abs(abs(px) - .095) < .085 + r or any(math.hypot(px - a, lz - c) < .135 + r for a, c in HOLES.get(kind, ())):
+            continue
         py = float(soil_y(kind, px, pz + (PLOT_Z if pz < 0 else -PLOT_Z)))
         v, tri = env.ICO[2]
         cut = unit(nr.normal(0, 1, (9, 3)))                      # vat bang cac mat phang ngau nhien
@@ -810,7 +819,7 @@ def currant():
             g.still()
             low = np.array([cx, y0 - .08, cz])
             t = np.linspace(0, 1, 14)[:, None]
-            g.stem(low + (top - low) * t + np.array([.004, 0, .002]) * np.sin(t * 9), .0052, .0050, bark, 11, 225, "BarkTwig", flat=True)
+            g.stem(low + (top - low) * t + np.array([.0009, 0, .0005]) * np.sin(t * 9), .0052, .0050, bark, 11, 225, "BarkTwig", flat=True)
             # Vet cat xeo: go non trang vang, loi nau, vien vo xanh
             w = unit(top - low); e1 = unit(np.cross(w, [0, 0, 1.0])); e2 = np.cross(w, e1)
             for rr, col, up in ((.0051, (120, 128, 74), .0001), (.0043, (214, 200, 152), .0003), (.0011, (150, 116, 76), .0005)):
@@ -1052,17 +1061,90 @@ def outside_logs(b, kind):
     return b
 
 
+def number(kind, G2, order=None):
+    """Danh so tung cho trong: cong 100 * so thu tu vao G2.w. Coc, rom luon co mat thi mang so 99. Tra ve (G2 moi, tam tung cho)."""
+    G2 = G2.copy(); w = G2[:, 3] % 100
+    G2[:, 3] = w; still = (np.floor(w * .1 + .001) == GrowBuilder.STATIC)
+    keys, first, back = np.unique(np.round(G2[:, :3], 4), axis=0, return_index=True, return_inverse=True)
+    back = back.ravel(); idx = np.zeros(len(keys), int); spots = {}
+    if kind == "strawberry":            # cay con o dau ngo thuoc ve cay me: goc cua no ghi ngay sau goc cua ngo
+        mothers = []
+        seen = sorted((f, k) for k, f in enumerate(first) if not still[np.nonzero(back == k)[0]].all())
+        last = 0
+        for f, k in seen:
+            x, _, z = keys[k]
+            if abs(x) < .09:
+                idx[k] = last; continue
+            near = [m for m, (a, c) in enumerate(mothers) if math.hypot(a - x, c - z) < .13]
+            if not near:
+                mothers.append((x, z)); near = [len(mothers) - 1]; spots[near[0]] = keys[k]
+            idx[k] = last = near[0]
+    else:
+        live = [k for k in range(len(keys)) if not still[back == k].all()]
+        if kind == "currant":
+            group = lambda x, z: int(z > 0)
+        elif kind == "pea":
+            group = lambda x, z: int(x > 0) * 3 + min(2, max(0, int((z + .72) / .48)))
+        else:
+            rows = sorted(live, key=lambda k: (keys[k][0] > 0, keys[k][2]))
+            group = lambda x, z: min(range(len(rows)), key=lambda i: math.hypot(keys[rows[i]][0] - x, keys[rows[i]][2] - z))
+        for k in live:
+            idx[k] = group(keys[k][0], keys[k][2]); spots.setdefault(idx[k], []).append(keys[k])
+        spots = {i: (np.mean(v, 0) if kind != "currant" else min(v, key=lambda q: q[1])) for i, v in spots.items()}
+    n = idx[back]
+    if kind == "currant":               # canh giam dung yen nhung chi co khi da cam xuong
+        z = np.array([c[1] for c in CURRANTS])
+        n = np.where(still, order, n) if order is not None else n
+    else:
+        n = np.where(still, 99, n)
+    G2[:, 3] = w + 100 * n
+    return G2, [spots[i] for i in sorted(spots)]
+
+
+def finish(path, kind):
+    """Danh so cac cho trong ngay tren file da ghi, in ra bang toa do cho GardenBeds.cs."""
+    d = bytearray(open(path, "rb").read()); v, nv, ns = struct.unpack("<iii", d[4:16]); o = 16
+    for _ in range(ns):
+        o += 8 + struct.unpack("<i", d[o:o + 4])[0]
+    P = np.frombuffer(bytes(d[o:o + nv * 12]), "<f4").reshape(-1, 3)
+    at = o + nv * (12 + 12 + 4 + 8 + 16)
+    G2 = np.frombuffer(bytes(d[at:at + nv * 16]), "<f4").reshape(-1, 4).astype(float)
+    near = np.argmin([np.hypot(P[:, 0] - a, P[:, 2] - c) for a, c in CURRANTS], 0)
+    G2, spots = number(kind, G2, near)
+    if kind == "strawberry":            # rom sat goc chi phu len sau khi cay da xuong dat
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        F = np.frombuffer(bytes(d[at + nv * 16:]), "<i4").reshape(-1, 3)
+        _, part = connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(nv, nv)), directed=False)
+        straw = G2[:, 3] > 9000; best = np.full(part.max() + 1, 9.0); whose = np.zeros(part.max() + 1, int)
+        for i, (x, _, z) in enumerate(spots):
+            r = np.full(part.max() + 1, 9.0); np.minimum.at(r, part, np.hypot(P[:, 0] - x, P[:, 2] - z))
+            whose = np.where(r < best, i, whose); best = np.minimum(best, r)
+        k = straw & (best[part] < .115)
+        G2[k, 3] = G2[k, 3] % 100 + 100 * whose[part[k]]; G2[k, :3] = np.array(spots)[whose[part[k]]]
+    if kind == "pea":
+        w = G2[:, 3] % 100; live = (np.floor(w * .1 + .001) != GrowBuilder.STATIC)
+        keys = np.unique(np.round(np.c_[np.floor(G2[live, 3] * .01 + 1e-4), G2[live, 2], G2[live, 0]], 3), axis=0)
+        print("SEEDS", ", ".join("{ " + ", ".join("%.3ff, %.3ff" % (x, z) for q, z, x in keys if q == i) + " }" for i in range(6)))
+    d[at:at + nv * 16] = G2.astype("<f4").tobytes(); open(path, "wb").write(d)
+    print("SPOTS", kind, ", ".join("{ %.3ff, %.3ff, %.3ff }" % (x, float(soil_y(kind, x, z)), z) for x, _, z in spots))
+
+
 def main():
     global TEXTURES
     args = sys.argv[sys.argv.index("--") + 1:]
     out, TEXTURES = args[0], args[1]
     only = args[2:]
     for n in BEDS if not only else ():
-        bed(n).write(os.path.join(out, "garden_bed_%s.lmesh" % n.lower()))
+        b = bed(n)
+        b.write(os.path.join(out, "garden_bed_%s.lmesh" % n.lower()))
+        b.ground.write(os.path.join(out, "garden_soil_%s.lmesh" % n.lower()))
     for kind, build in (("potato", potato), ("strawberry", strawberry), ("currant", currant), ("pea", pea)):
         if only and kind not in only:
             continue
-        outside_logs(build(), kind).write(os.path.join(out, "crop_%s.lmesh" % kind))
+        path = os.path.join(out, "crop_%s.lmesh" % kind)
+        outside_logs(build(), kind).write(path)
+        finish(path, kind)
     for k, (q, s) in PLOTS.items():
         print(k, BEDS[q][0], BEDS[q][1] + s * PLOT_Z)
     print("LUCENT_GARDEN_OK")

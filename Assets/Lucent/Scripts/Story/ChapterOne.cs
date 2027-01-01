@@ -229,6 +229,8 @@ namespace Lucent
         public string Hint()
         {
             if (IsNearBook) return "Nhấn E để cầm cuốn sổ lên.";
+            string planting = game.table != null ? game.table.Hint() : null;
+            if (planting != null) return planting;
             string home = game.home != null ? game.home.Hint() : null;
             if (home != null) return home;
             string can = game.can != null ? game.can.Hint() : null;

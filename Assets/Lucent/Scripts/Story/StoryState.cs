@@ -40,7 +40,8 @@ namespace Lucent
         public int birdSeedGeneration; // đời cây mà con chim đã tha đi một hạt
 
         // Dấu hiệu ở nhà, xem HomeRules
-        public int held;       // món đang cầm: 0 là không, 1..8 là đồ nhặt được, 9..16 là thứ được trả lại
+        public int held;       // món đang cầm: 0 là không, 1..8 là đồ nhặt được, 9..16 là thứ được trả lại, 17..20 là cây giống
+        public int seedling;   // đang cầm cây con thứ mấy trong khay dâu
         public List<LaidThing> laid = new List<LaidThing>(); // những món đã đặt xuống đất
         public int[] onStone = new int[5]; // món nằm trong từng hõm đá, cùng cách đánh số
         public bool stoneDue;  // đã qua một đêm, chờ lúc người chơi không nhìn thì đổi

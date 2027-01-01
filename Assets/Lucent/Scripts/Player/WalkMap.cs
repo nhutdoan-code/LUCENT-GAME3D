@@ -77,7 +77,7 @@ namespace Lucent
             inside |= unlocked[(int)WalkArea.Glade] && Glade.CanWalk(x, z);
             inside |= unlocked[(int)WalkArea.Creek] && Creek.CanWalk(x, z);
             return inside && !(BrookFlows && Hits(Brook.Boulders, x, z)) && !Hits(Obstacles, x, z) && !Hits(trunks, x, z)
-                && !GardenBeds.Covers(x, z, BodyRadius - 0.001f);
+                && !GardenBeds.Covers(x, z, BodyRadius - 0.001f) && !HitsTable(x, z);
         }
 
         /// <summary>Chiếc ghế không phải lúc nào cũng ở yên một chỗ.</summary>
@@ -157,6 +157,17 @@ namespace Lucent
             tx = bx;
             tz = bz;
             return true;
+        }
+
+        // Bàn gieo trồng kê sát lan can trên hiên: nửa bề dài, nửa bề ngang.
+        private const float TableX = 0.15f, TableZ = -7.76f, TableHalfX = 0.71f, TableHalfZ = 0.21f;
+
+        /// <summary>Có bàn gieo trồng trên hiên chưa.</summary>
+        public static bool TableStands;
+
+        private static bool HitsTable(float x, float z)
+        {
+            return TableStands && Math.Abs(x - TableX) < TableHalfX + BodyRadius - 0.05f && Math.Abs(z - TableZ) < TableHalfZ + BodyRadius - 0.03f && z < -7.4f;
         }
 
         /// <summary>Độ cao mặt đất, bậc thang hoặc sàn hiên dưới chân.</summary>

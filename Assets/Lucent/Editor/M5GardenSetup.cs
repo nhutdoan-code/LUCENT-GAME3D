@@ -33,6 +33,7 @@ namespace Lucent.EditorTools
             Transform root = new GameObject(RootName).transform;
 
             bool ok = Add(root, "Khung_A", "garden_bed_a") & Add(root, "Khung_B", "garden_bed_b");
+            ok &= Add(root, "Dat_A", "garden_soil_a") & Add(root, "Dat_B", "garden_soil_b");
             MeshRenderer[] crops = new MeshRenderer[4];
             ok &= AddCrop(crops, root, "DauTay", "crop_strawberry", GardenBeds.Crop.Strawberry);
             ok &= AddCrop(crops, root, "KhoaiTay", "crop_potato", GardenBeds.Crop.Potato);
@@ -43,6 +44,7 @@ namespace Lucent.EditorTools
                 game.garden = root.gameObject.AddComponent<GardenView>();
                 game.garden.crops = crops;
                 game.garden.beds = new[] { root.Find("Khung_A").GetComponent<MeshRenderer>(), root.Find("Khung_B").GetComponent<MeshRenderer>() };
+                game.garden.grounds = new[] { root.Find("Dat_A").GetComponent<MeshRenderer>(), root.Find("Dat_B").GetComponent<MeshRenderer>() };
             }
             else Object.DestroyImmediate(root.gameObject);
             EditorUtility.SetDirty(game);

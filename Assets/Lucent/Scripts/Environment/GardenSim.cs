@@ -6,7 +6,8 @@ namespace Lucent
     [Serializable]
     public class GardenState
     {
-        public float[] growth = new float[0]; // 0 vừa trồng, 1 trưởng thành
+        public float[] growth = new float[0]; // gốc lớn nhất trong nửa luống: 0 vừa trồng, 1 trưởng thành
+        public float[] plants = new float[0]; // tuổi từng gốc, mỗi nửa luống tám ô; âm là chỗ còn trống
         public float[] water = new float[0];  // độ ẩm đất, 0 khô cong, 1 vừa tưới đẫm
         public float[] droop = new float[0];  // lá rũ, tưới là đứng lại được
         public float[] front = new float[0];  // đợt khô đã lan tới lá mọc vào lúc nào
@@ -21,7 +22,9 @@ namespace Lucent
     /// </summary>
     public class GardenSim
     {
-        public const int Count = 4;
+        public const int Count = 4, Most = 8;
+        /// <summary>Mỗi nửa luống có mấy chỗ trồng: dâu tây, khoai tây, lý chua đen, đậu Hà Lan (mỗi chỗ một nhúm hạt).</summary>
+        public static readonly int[] Places = { 8, 6, 2, 6 };
         public const float Thirsty = 0.22f; // đất khô hơn mức này thì cây bắt đầu rũ
         // Giây có đủ nắng: từ lúc trồng tới trưởng thành, và từ lúc tưới đẫm tới khi đất khô cong.
         private static readonly float[] GrowSeconds = { 900f, 1000f, 1300f, 900f }, DrySeconds = { 380f, 460f, 600f, 350f };
@@ -39,7 +42,14 @@ namespace Lucent
         {
             random = new Random(seed);
             State = state ?? new GardenState();
+            bool old = State.growth != null && State.growth.Length == Count && (State.plants == null || State.plants.Length != Count * Most);
             State.growth = Fit(State.growth, 0f);
+            if (State.plants == null || State.plants.Length != Count * Most)
+            {
+                // Bản lưu trước khi có tay trồng cây: cả nửa luống cùng một tuổi. Vườn mới thì luống còn trống.
+                State.plants = new float[Count * Most];
+                for (int i = 0; i < State.plants.Length; i++) State.plants[i] = old && i % Most < Places[i / Most] ? State.growth[i / Most] : -1f;
+            }
             State.water = Fit(State.water, 0.85f);
             State.droop = Fit(State.droop, 0f);
             if (State.front == null || State.front.Length != Count) State.front = (float[])First.Clone();
@@ -48,6 +58,25 @@ namespace Lucent
         }
 
         public bool IsDead(int i) { return State.fate[i] == 2; }
+
+        public float Plant(int crop, int place) { return State.plants[crop * Most + place]; }
+
+        /// <summary>Còn bao nhiêu chỗ chưa trồng.</summary>
+        public int Free(int crop)
+        {
+            int n = 0;
+            for (int k = 0; k < Places[crop]; k++) if (Plant(crop, k) < 0f) n++;
+            return n;
+        }
+
+        public bool IsEmpty(int crop) { return Free(crop) == Places[crop]; }
+
+        /// <summary>Trồng một gốc mới vào chỗ còn trống.</summary>
+        public void Set(int crop, int place)
+        {
+            if (IsEmpty(crop)) Clear(crop);
+            State.plants[crop * Most + place] = 0f;
+        }
 
         /// <summary>Phần lá đã khô, 0..1: theo lần khô nặng nhất từng có (ever) hoặc theo đợt khô lúc này.</summary>
         public float Lost(int i, bool ever)
@@ -73,7 +102,7 @@ namespace Lucent
             GardenState s = State;
             // Cây càng lớn càng uống nhiều; trời nắng đất mau khô.
             s.water[i] = Clamp01(s.water[i] + rain * dt / RainSoaks - dt * (0.35f + 0.65f * sunlight) * (0.6f + 0.4f * s.growth[i]) / DrySeconds[i]);
-            if (s.fate[i] == 2) return;
+            if (s.fate[i] == 2 || IsEmpty(i)) return;
             float want = s.fate[i] == 1 ? 1f : s.water[i] < Thirsty ? 1f - s.water[i] / Thirsty : 0f;
             s.droop[i] = Toward(s.droop[i], want, dt / (want > s.droop[i] ? WiltSeconds : PerkSeconds));
             float end = End(i), all = end - First[i];
@@ -85,7 +114,16 @@ namespace Lucent
             }
             else if (s.droop[i] < 0.5f) s.front[i] = Math.Max(First[i], s.front[i] - all * dt / EaseSeconds);
             if (s.fate[i] == 0 && s.droop[i] < 0.35f)
-                s.growth[i] = Math.Min(1f, s.growth[i] + dt / GrowSeconds[i] * (0.45f + 0.55f * sunlight) * (1f - 0.7f * Lost(i, true)));
+            {
+                float more = dt / GrowSeconds[i] * (0.45f + 0.55f * sunlight) * (1f - 0.7f * Lost(i, true));
+                s.growth[i] = 0f;
+                for (int k = i * Most; k < i * Most + Places[i]; k++)
+                {
+                    if (s.plants[k] < 0f) continue;
+                    s.plants[k] = Math.Min(1f, s.plants[k] + more);
+                    s.growth[i] = Math.Max(s.growth[i], s.plants[k]);
+                }
+            }
         }
 
         /// <summary>Tưới một bình. Cây đã mất hơn nửa số lá thì có khi không gượng lại được nữa.</summary>
@@ -96,8 +134,10 @@ namespace Lucent
             if (State.fate[i] == 0 && lost > 0.55f && random.NextDouble() < (lost - 0.55f) / 0.45f * 0.75f) State.fate[i] = 1;
         }
 
-        public void Replant(int i)
+        /// <summary>Nhổ hết, để lại luống trống.</summary>
+        public void Clear(int i)
         {
+            for (int k = i * Most; k < i * Most + Most; k++) State.plants[k] = -1f;
             State.growth[i] = State.droop[i] = 0f;
             State.front[i] = State.peak[i] = First[i];
             State.fate[i] = 0;

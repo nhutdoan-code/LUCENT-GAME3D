@@ -113,7 +113,7 @@ namespace Lucent
             { "Q", "Tưới bồ công anh, hoặc luống đang nhìn vào" }, { "C", "Xách bình tưới lên, hoặc đặt lại chỗ cũ" }, { "Space", "Thả hạt, khi cầu hạt đã trắng và trời khô" },
             { "F", "Ngắm gần cây" }, { "R", "Nhìn thẳng lại về phía cây, khi đang ngồi" }, { "T", "Tua nhanh thời gian" },
             { "ĐỒ VẬT", null },
-            { "E", "Nhặt lên; đặt vào hõm đá hoặc lên bậu cửa sổ" }, { "G", "Đặt món đang cầm xuống đất" },
+            { "E", "Nhặt lên; đặt vào hõm đá, lên bậu cửa sổ; lấy cây giống và trồng" }, { "G", "Đặt món đang cầm xuống đất" },
             { "E", "Múc nước đầy bình, khi đứng ở thùng hoặc suối" },
             { "CUỐN SỔ", null },
             { "N", "Mở hoặc đóng sổ" }, { "A D", "Lật trang" }, { "W S", "Sang vùng khác" },

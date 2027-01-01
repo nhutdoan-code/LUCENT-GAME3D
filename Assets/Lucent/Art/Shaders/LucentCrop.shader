@@ -1,5 +1,5 @@
 // Cây trong luống: mỗi lá, hoa, quả nhớ chỗ mọc, ngày sinh và ngày rụng (build_garden.py ghi sẵn trong model).
-// _Growth đi từ 0 (vừa trồng) tới 1 (trưởng thành), cây lớn liên tục trên card đồ họa, không tráo model và không tốn CPU.
+// _GrowA, _GrowB giữ tuổi từng gốc, đi từ 0 (vừa trồng) tới 1 (trưởng thành), cây lớn liên tục trên card đồ họa, không tráo model và không tốn CPU.
 // Phần ánh sáng giống LucentFoliage; thêm độ bóng cho vỏ quả.
 Shader "Lucent/Crop"
 {
@@ -12,7 +12,8 @@ Shader "Lucent/Crop"
         _Translucency ("Anh sang xuyen la", Range(0, 1)) = 0.6
         _Sway ("Do dung dua", Range(0, 2)) = 1
         _Gloss ("Vo qua bong", Range(0, 1)) = 0
-        _Growth ("Da lon toi dau", Range(0, 1)) = 1
+        _GrowA ("Goc 1-4 da lon toi dau, am la chua trong", Vector) = (1, 1, 1, 1)
+        _GrowB ("Goc 5-8", Vector) = (1, 1, 1, 1)
         _Small ("Co cay luc moi moc", Range(0.05, 1)) = 0.3
         _Full ("Lon het co luc", Range(0.1, 1)) = 0.7
         _Aging ("La vang di luc cuoi vu", Range(0, 1)) = 0
@@ -39,7 +40,8 @@ Shader "Lucent/Crop"
             half _Translucency;
             float _Sway;
             half _Gloss;
-            float _Growth;
+            float4 _GrowA;
+            float4 _GrowB;
             float _Small;
             float _Full;
             float _Aging;
@@ -66,11 +68,11 @@ Shader "Lucent/Crop"
             half4 color : COLOR;
             float2 uv : TEXCOORD0;
             float4 pivotBirth : TEXCOORD1; // xyz: chỗ mọc ra, w: ngày sinh + 10 * độ rung (mỗi nấc 0,25 mm)
-            float4 rootEnd : TEXCOORD2;    // xyz: gốc cây, w: ngày rụng + 10 * loại
+            float4 rootEnd : TEXCOORD2;    // xyz: gốc cây, w: ngày rụng + 10 * loại + 100 * số thứ tự gốc (99: luôn có mặt)
         };
 
         // Loại: 0 lá, 1 thân dài dần, 2 quả dâu, 3 quả lý chua, 4 hoa và cuống, 5 đứng yên (cọc, rơm), 6 quả đậu, 7 đài quả, 8 lá sẽ ngả vàng khi già, 9 hạt trên quả dâu.
-        struct Organ { float3 p; float size; float kind; float age; float birth; float flex; float limp; float dry; };
+        struct Organ { float3 p; float size; float kind; float age; float birth; float flex; float limp; float dry; float grown; };
 
         // Khô từ lá mọc trước tới lá mọc sau, mỗi lá sớm muộn khác nhau một chút.
         float Parched(float front, float birth, float h) { return saturate((front - birth - 0.08 * h) / 0.14); }
@@ -79,17 +81,23 @@ Shader "Lucent/Crop"
         {
             Organ o;
             o.p = v.positionOS.xyz;
-            o.kind = floor(v.rootEnd.w * 0.1 + 0.001);
+            float plant = floor(v.rootEnd.w * 0.01 + 0.0001), tag = v.rootEnd.w - plant * 100.0;
+            o.kind = floor(tag * 0.1 + 0.001);
+            // Mỗi gốc một tuổi riêng, tính từ lúc nó được trồng.
+            o.grown = plant > 50.0 ? 1.0 : plant < 4.0 ? _GrowA[(int)plant] : _GrowB[(int)plant - 4];
+            bool absent = o.grown < 0.0;
+            o.grown = max(o.grown, 0.0);
             o.size = 1.0;
             float loose = floor((v.pivotBirth.w + 1.0) * 0.1);
             o.birth = v.pivotBirth.w - loose * 10.0;
-            o.age = _Growth - o.birth;
+            o.age = o.grown - o.birth;
             o.flex = o.limp = o.dry = 0.0;
+            if (absent) { o.p = v.rootEnd.xyz; o.size = 0.0; return o; }
             if (o.kind > 4.5 && o.kind < 5.5) return o;
-            float end = v.rootEnd.w - o.kind * 10.0;
+            float end = tag - o.kind * 10.0;
             float span = o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5) ? 0.14 : o.kind < 1.5 ? 0.018 : o.kind > 3.5 && o.kind < 4.5 ? 0.05 : 0.22;
-            float whole = lerp(_Small, 1.0, smoothstep(0.0, _Full, _Growth));
-            float own = smoothstep(0.0, span, o.age) * (1.0 - smoothstep(end - 0.04, end, _Growth));
+            float whole = lerp(_Small, 1.0, smoothstep(0.0, _Full, o.grown));
+            float own = smoothstep(0.0, span, o.age) * (1.0 - smoothstep(end - 0.04, end, o.grown));
             if (o.kind > 0.5 && o.kind < 1.5) own *= lerp(_Translucency < 0.01 ? 0.38 : 0.80, 1.0, smoothstep(0.0, 0.35, o.age)); // chồi non mảnh, già thì to ra
             float3 arm = (o.p - v.pivotBirth.xyz) * own;
             bool blade = o.kind < 0.5 || (o.kind > 7.5 && o.kind < 8.5), stalk = o.kind > 0.5 && o.kind < 1.5;
@@ -154,8 +162,8 @@ Shader "Lucent/Crop"
                 // Lá mọc trước tàn trước; mỗi lá sớm muộn khác nhau, vàng xỉn rồi nâu ở gần gốc.
                 float own = frac(sin(o.birth * 913.7) * 437.58);
                 float turn = 0.78 + 0.22 * o.birth + 0.16 * own;
-                float old = _Aging * smoothstep(turn, turn + 0.16, _Growth);
-                half3 dry = lerp(half3(2.15, 1.12, 0.62), half3(1.35, 0.60, 0.42), smoothstep(turn + 0.14, turn + 0.24, _Growth));
+                float old = _Aging * smoothstep(turn, turn + 0.16, o.grown);
+                half3 dry = lerp(half3(2.15, 1.12, 0.62), half3(1.35, 0.60, 0.42), smoothstep(turn + 0.14, turn + 0.24, o.grown));
                 c *= lerp(half3(1, 1, 1), dry, old * (o.kind < 0.5 ? 1.0 : 0.5));
             }
             if (o.kind > 0.5 && o.kind < 1.5) c *= lerp(half3(0.80, 1.25, 0.55), half3(1, 1, 1), smoothstep(0.02, 0.16, o.age)); // chồi non còn xanh

@@ -17,7 +17,10 @@ namespace Lucent
         public const int LastApproach = 5;
         private const float HealthyFrom = 45f;
 
-        public static bool IsGift(int thing) { return thing > Items; }
+        public static bool IsGift(int thing) { return thing > Items && thing <= Items * 2; }
+
+        /// <summary>Cây giống: 17 dâu tây, 18 khoai tây, 19 lý chua đen, 20 đậu Hà Lan (thứ tự theo GardenBeds.Crop).</summary>
+        public static bool IsSeed(int thing) { return thing > Items * 2; }
 
         /// <summary>Số thứ tự của món, 0..7, dù là đồ để lại hay thứ được trả.</summary>
         public static int IndexOf(int thing) { return (thing - 1) % Items; }

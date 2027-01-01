@@ -26,6 +26,7 @@ namespace Lucent
         public YardBrook brook;
         public Hands hands;
         public GardenView garden;
+        public PlantingTable table;
 
         private float saveTimer, messageUntil;
         private GardenState keptGarden = new GardenState();
@@ -123,7 +124,7 @@ namespace Lucent
         {
             int crop = garden != null && can != null ? garden.Facing(player) : -1;
             if (crop < 0) return false;
-            if (can.IsBusy) return true;
+            if (can.IsBusy || hands != null && hands.IsPlanting) return true;
             string name = GardenView.Name(crop);
             if (garden.Sim.IsDead(crop)) Say(name + " đã chết khô, tưới cũng không sống lại.");
             else if (!can.IsCarried) Say("Bình tưới để cạnh cây bồ công anh. Lại đó, nhấn C để xách.");
@@ -142,12 +143,12 @@ namespace Lucent
             return true;
         }
 
-        private void Replant()
+        private void PullDead()
         {
             int crop = garden != null ? garden.Facing(player) : -1;
             if (crop < 0 || !garden.Sim.IsDead(crop)) return;
-            garden.Sim.Replant(crop);
-            Say("Đã nhổ cây khô và trồng lại " + GardenView.Name(crop).ToLower() + ".");
+            garden.Clear(crop);
+            Say("Đã nhổ hết cây khô. Cây giống mới để trên bàn ngoài hiên.");
             SaveNow();
         }
 
@@ -227,13 +228,13 @@ namespace Lucent
         {
             if (story != null && story.notebook.IsOpen) return;
             if (Input.GetKeyDown(KeyCode.Q) && !WaterBed()) WaterPlant();
-            if (can != null && Input.GetKeyDown(KeyCode.C)) can.PickOrPut();
-            if (Input.GetKeyDown(KeyCode.E)) Replant();
+            if (can != null && Input.GetKeyDown(KeyCode.C) && !(hands != null && hands.IsPlanting)) can.PickOrPut();
+            if (Input.GetKeyDown(KeyCode.E)) PullDead();
             if (Input.GetKeyDown(KeyCode.Space)) ReleaseSeeds();
             if (Input.GetKeyDown(KeyCode.T)) ToggleFastForward();
             if (rain != null && Input.GetKeyDown(KeyCode.F4)) Weather.Toggle(); // phím thử, bỏ đi khi xuất bản
             if (brook != null && Input.GetKeyDown(KeyCode.F6)) brook.Toggle(); // phím thử, bỏ đi khi xuất bản
-            if (garden != null && Input.GetKeyDown(KeyCode.F7)) Say("Phím thử: cây trong luống lớn tới " + Mathf.RoundToInt(garden.Skip() * 100f) + "%."); // bỏ đi khi xuất bản
+            if (garden != null && Input.GetKeyDown(KeyCode.F7)) { float grown = garden.Skip(); Say(grown < 0f ? "Phím thử: cả hai luống đã trống." : "Phím thử: cây trong luống lớn tới " + Mathf.RoundToInt(grown * 100f) + "%."); if (table != null) table.Restore(); } // bỏ đi khi xuất bản
             if (garden != null && Input.GetKeyDown(KeyCode.F8)) { garden.Parch(90f); Say("Phím thử: bỏ khát thêm 90 giây."); } // bỏ đi khi xuất bản
             if (Input.GetKeyDown(KeyCode.F)) ToggleCloseLook();
 
@@ -287,6 +288,7 @@ namespace Lucent
             if (brook != null && story != null) brook.Restore();
             keptGarden = data.garden;
             if (garden != null) garden.Restore(data.garden);
+            if (table != null) table.Restore();
         }
 
         public void SaveNow()
