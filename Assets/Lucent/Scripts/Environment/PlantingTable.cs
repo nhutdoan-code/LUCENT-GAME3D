@@ -4,27 +4,25 @@ using UnityEngine;
 namespace Lucent
 {
     /// <summary>
-    /// Bàn gỗ trên hiên, nơi để cây giống. Lấy ở đây, mang ra luống, tay hạ cây xuống hốc rồi vun đất lấp lại.
-    /// Bốn loại trồng bốn cách: cây con tách từ ngó, củ nhú mầm, cành giâm cắm thẳng, hạt rải theo rãnh.
-    /// Trên bàn luôn còn đúng số cây giống mà luống đang thiếu.
+    /// Trồng cây trong luống. Cây giống nằm trong rổ trên bàn ngoài hiên; xách rổ ra đặt cạnh luống một lần,
+    /// rồi mỗi lần nhấn E tay lấy một cây trong rổ, hạ xuống hốc và vun đất lấp lại. Giữ E thì trồng tiếp cây sau.
+    /// Trong rổ luôn còn đúng số cây giống mà luống đang thiếu.
     /// </summary>
     public class PlantingTable : MonoBehaviour
     {
         // Bàn kê sát lan can, bên phải lối lên hiên. Phải khớp với WalkMap.
         public const float X = 0.15f, Y = 0.515f, Z = -7.76f;
 
-        // Chỗ để từng cây giống trên bàn: x, y, z, xoay. In ra từ build_table.py (dòng CHO).
+        // Chỗ của từng cây giống trong rổ: x, y, z, xoay, so với đáy rổ. In ra từ build_table.py (dòng CHO).
         private static readonly float[][,] Places =
         {
-            new[,] { { -0.5870f, 0.7850f, -0.0825f, 0f }, { -0.4890f, 0.7850f, -0.0825f, 36f }, { -0.3910f, 0.7850f, -0.0825f, 0f }, { -0.2930f, 0.7850f, -0.0825f, 48f }, { -0.5870f, 0.7850f, 0.0425f, 156f }, { -0.4890f, 0.7850f, 0.0425f, 0f }, { -0.3910f, 0.7850f, 0.0425f, 108f }, { -0.2930f, 0.7850f, 0.0425f, 36f } },
-            new[,] { { -0.1130f, 0.7960f, -0.0740f, 0f }, { -0.0300f, 0.7960f, -0.0740f, 94f }, { 0.0530f, 0.7960f, -0.0740f, 188f }, { -0.1130f, 0.7960f, 0.0140f, 47f }, { -0.0300f, 0.7960f, 0.0140f, 141f }, { 0.0530f, 0.7960f, 0.0140f, 235f } },
-            new[,] { { 0.3520f, 0.7925f, 0.0110f, 0f }, { 0.3780f, 0.7925f, 0.0190f, 150f } },
-            new[,] { { 0.2398f, 0.8055f, -0.0773f, 17f }, { 0.2209f, 0.8055f, -0.0587f, 77f }, { 0.1958f, 0.8055f, -0.0674f, 137f }, { 0.1893f, 0.8055f, -0.0932f, 197f }, { 0.2095f, 0.8055f, -0.1104f, 256f }, { 0.2351f, 0.8055f, -0.1031f, 316f } }
+            new[,] { { -0.1099f, 0.0740f, 0.0038f, 270f }, { -0.0136f, 0.0830f, -0.0970f, 210f }, { 0.0482f, 0.0740f, 0.0989f, 10f }, { 0.0367f, 0.0740f, -0.0909f, 350f }, { -0.0640f, 0.0830f, -0.0820f, 10f }, { 0.0038f, 0.0740f, 0.1099f, 340f }, { -0.0895f, 0.0740f, -0.0399f, 180f }, { 0.0820f, 0.0740f, -0.0640f, 150f } },
+            new[,] { { 0.0576f, 0.0300f, 0.0332f, 90f }, { 0.0000f, 0.0300f, 0.0665f, 270f }, { -0.0576f, 0.0300f, 0.0332f, 90f }, { -0.0576f, 0.0300f, -0.0333f, 270f }, { -0.0000f, 0.0300f, -0.0665f, 90f }, { 0.0576f, 0.0300f, -0.0333f, 270f } },
+            new[,] { { 0.1142f, 0.0300f, 0.0201f, 40f }, { 0.0938f, 0.0300f, 0.0682f, 40f } },
+            new[,] { { 0.0148f, 0.0620f, 0.0046f, 37f }, { -0.0114f, 0.0620f, 0.0105f, 174f }, { -0.0034f, 0.0620f, -0.0151f, 69f }, { 0.0034f, 0.0690f, 0.0151f, 142f }, { -0.0148f, 0.0690f, -0.0046f, 338f }, { 0.0114f, 0.0690f, -0.0105f, 294f } }
         };
 
         public static readonly string[] Names = { "một cây con dâu tây", "một củ khoai giống", "một cành lý chua đen", "một nhúm hạt đậu Hà Lan" };
-        private static readonly string[] How = { "Nhấn E để trồng cây con xuống hốc.", "Nhấn E để đặt củ xuống hốc.", "Nhấn E để cắm cành xuống đất.", "Nhấn E để rải hạt xuống rãnh." };
-
         public static readonly Hands.SeedGrip[] Grips =
         {
             new Hands.SeedGrip { high = 0.054f, dip = 0.065f, curl = 0.66f },
@@ -40,11 +38,13 @@ namespace Lucent
 
         [Header("Do menu Lucent > M5.13 gán")]
         public GameController game;
+        public SeedBasket basket;
 
         private Transform[][] stock;
-        private int crop = -1, slot = -1, place = -1; // đang nhìn vào cây giống nào trên bàn, hoặc chỗ trồng nào
-        private bool putBack;
+        private int crop = -1, slot = -1, place = -1; // sắp trồng cây gì vào chỗ nào, hoặc trả cây đang cầm về chỗ nào trong rổ
+        private bool putBack, lift;
         private string note;
+        private int nextCrop = -1, nextPlace = -1; // tay đang lấy cây trong rổ, lấy xong thì trồng vào đây
 
         private StoryState State { get { return game.story.State; } }
         private int Held { get { return HomeRules.IsSeed(State.held) ? State.held - HomeRules.Items * 2 - 1 : -1; } }
@@ -56,7 +56,11 @@ namespace Lucent
 
         public void Restore()
         {
-            if (game.garden == null || game.garden.Sim == null || game.home == null || game.home.seeds == null) return;
+            if (game.garden == null || game.garden.Sim == null || game.home == null || game.home.seeds == null || basket == null) return;
+            nextCrop = nextPlace = busy = -1;
+            if (HomeRules.IsSeed(State.held)) State.held = 0; // cây đang cầm lúc thoát game nằm lại trong rổ
+            game.home.ShowHeld();
+            basket.Restore();
             if (stock == null)
             {
                 stock = new Transform[Places.Length][];
@@ -65,18 +69,26 @@ namespace Lucent
                     stock[c] = new Transform[GardenSim.Places[c]];
                     for (int k = 0; k < stock[c].Length; k++)
                     {
-                        stock[c][k] = game.home.seeds[Model(c, k)].Place(transform, "Giong_" + c + "_" + (k + 1), true);
-                        stock[c][k].SetPositionAndRotation(PlaceOf(c, k), TurnOf(c, k));
+                        stock[c][k] = game.home.seeds[Model(c, k)].Place(basket.body, "Giong_" + c + "_" + (k + 1), true);
+                        stock[c][k].localPosition = new Vector3(Places[c][k, 0], Places[c][k, 1], Places[c][k, 2]);
+                        stock[c][k].localRotation = Quaternion.Euler(0f, Places[c][k, 3], 0f);
                     }
                 }
             }
+            Refill();
+        }
+
+        /// <summary>Xếp lại rổ cho khớp với số chỗ trống trong luống.</summary>
+        public void Refill()
+        {
+            if (stock == null) return;
             for (int c = 0; c < stock.Length; c++)
                 for (int k = 0; k < stock[c].Length; k++) stock[c][k].gameObject.SetActive(true);
             Match();
         }
 
-        private static Vector3 PlaceOf(int c, int k) { return new Vector3(X + Places[c][k, 0], Y + Places[c][k, 1], Z + Places[c][k, 2]); }
-        private static Quaternion TurnOf(int c, int k) { return Quaternion.Euler(0f, Places[c][k, 3], 0f); }
+        private Vector3 PlaceOf(int c, int k) { return stock[c][k].position; }
+        private Quaternion TurnOf(int c, int k) { return stock[c][k].rotation; }
 
         // Bớt hoặc thêm cho đủ số cây giống còn thiếu. Bình thường đã khớp sẵn, chỉ đổi khi nạp game hoặc vừa nhổ cây chết.
         private void Match()
@@ -98,66 +110,83 @@ namespace Lucent
 
         private int busy = -1; // loại cây đang được lấp đất: đã rời tay nhưng chưa tính là đã trồng
 
-        /// <summary>Tìm xem người chơi đang nhìn vào cây giống nào, hoặc hốc nào. Gọi mỗi khung hình.</summary>
+        /// <summary>Tìm xem người chơi đang nhìn vào rổ, hay vào hốc trống nào. Gọi mỗi khung hình.</summary>
         public bool Look(Transform eye)
         {
             crop = slot = place = -1;
-            putBack = false;
+            putBack = lift = false;
             note = null;
-            if (stock == null || game.player.IsSeated) return false;
-            if (game.hands != null && game.hands.IsPlanting) return true;
+            if (stock == null || game.hands == null) return false;
+            if (nextCrop >= 0 && game.hands.IsStill) PlantNext();
+            if (game.player.IsSeated) return false;
+            if (game.hands.IsPlanting || nextCrop >= 0) return true;
             Match();
-            bool found = LookAtTable(eye) || LookAtBed(eye);
+            bool found = basket.NeedsHand || (Held >= 0 ? LookInto(eye) || LookAtBed(eye) : LookAtBasket(eye) || LookAtBed(eye));
             if (found) game.player.ClaimE();
             return found;
         }
 
-        private bool LookAtTable(Transform eye)
+        private static float Away(Vector3 eye, Vector3 at)
         {
-            Vector3 e = eye.position;
-            if (e.z > -7.7f || Mathf.Abs(e.x - X) > 1.7f || State.held > 0 && Held < 0) return false;
-            float nearest = Held >= 0 ? 32f : 15f; // đặt lại thì chỉ cần nhìn về phía bàn
-            for (int c = 0; c < stock.Length; c++)
-                for (int k = 0; k < stock[c].Length; k++)
-                {
-                    if (stock[c][k].gameObject.activeSelf == Held >= 0 || Held >= 0 && Held != c) continue;
-                    Vector3 to = PlaceOf(c, k) + Vector3.up * Grips[c].high - e;
-                    float angle = Vector3.Angle(eye.forward, to);
-                    to.y = 0f;
-                    if (angle >= nearest || to.magnitude > 1.35f) continue;
-                    nearest = angle;
-                    crop = c;
-                    slot = k;
-                }
-            putBack = Held >= 0 && slot >= 0;
-            return slot >= 0;
+            at -= eye;
+            at.y = 0f;
+            return at.magnitude;
         }
+
+        private bool LookAtBasket(Transform eye)
+        {
+            Vector3 at = basket.Position + Vector3.up * 0.12f;
+            lift = Away(eye.position, at) < 1.45f && Vector3.Angle(eye.forward, at - eye.position) < 15f;
+            return lift;
+        }
+
+        // Đang cầm một cây giống (tay với không tới hốc nên còn trên tay): nhìn vào rổ thì trả lại được.
+        private bool LookInto(Transform eye)
+        {
+            Vector3 at = basket.Position + Vector3.up * 0.12f;
+            if (Away(eye.position, at) > 1.45f || Vector3.Angle(eye.forward, at - eye.position) > 18f) return false;
+            crop = Held;
+            slot = Array.FindIndex(stock[crop], delegate(Transform t) { return !t.gameObject.activeSelf; });
+            putBack = slot >= 0;
+            return putBack;
+        }
+
+        private bool BasketIsNear { get { return !basket.NeedsHand && State.basketOut && Away(game.player.BaseEye, basket.Position) < 2.1f; } }
 
         private bool LookAtBed(Transform eye)
         {
-            if (Held < 0) return false;
             int facing = game.garden.Facing(game.player);
             if (facing < 0) return false;
             GardenSim sim = game.garden.Sim;
-            string mine = GardenView.Name(Held).ToLower();
-            if (facing != Held) { note = "Nửa luống này dành cho " + GardenView.Name(facing).ToLower() + "."; return true; }
-            if (sim.IsDead(Held)) return false; // phải nhổ cây khô trước
-            if (sim.Free(Held) == 0) { note = "Chỗ trồng " + mine + " đã kín."; return true; }
-            if (sim.State.growth[Held] > Late) { note = "Cây ở đây đã lớn, trồng xen lúc này sẽ bị che hết nắng."; return true; }
+            if (Held >= 0 && facing != Held) { note = "Nửa luống này dành cho " + GardenView.Name(facing).ToLower() + "."; return true; }
+            if (sim.IsDead(facing) || sim.Free(facing) == 0) return false;
+            if (sim.State.growth[facing] > Late)
+            {
+                if (Held < 0) return false;
+                note = "Cây ở đây đã lớn, trồng xen lúc này sẽ bị che hết nắng.";
+                return true;
+            }
+            if (Held < 0 && !BasketIsNear) { note = "Chỗ trồng " + GardenView.Name(facing).ToLower() + " còn trống. Xách rổ cây giống ra đặt cạnh luống."; return true; }
+            place = FindPlace(facing, eye);
+            if (place < 0) note = "Hốc trống ở mép bên kia, đi vòng sang đó mới với tới.";
+            else crop = facing;
+            return true;
+        }
+
+        // Hốc trống gần chỗ đang nhìn nhất mà tay với tới được.
+        private int FindPlace(int c, Transform eye)
+        {
             Vector3 look = eye.position + eye.forward * Mathf.Clamp((eye.position.y - 0.25f) / Mathf.Max(0.12f, -eye.forward.y), 0f, 3f);
             float nearest = float.MaxValue;
-            for (int k = 0; k < GardenSim.Places[Held]; k++)
+            int found = -1;
+            for (int k = 0; k < GardenSim.Places[c]; k++)
             {
-                if (sim.Plant(Held, k) >= 0f) continue;
-                Vector3 at = GardenSoil.Spot(Held, k), from = game.player.BaseEye - at, to = look - at;
-                from.y = to.y = 0f;
-                if (Nearest(Held, at) > Across || to.magnitude >= nearest) continue;
-                nearest = to.magnitude;
-                place = k;
+                Vector3 at = GardenSoil.Spot(c, k);
+                if (game.garden.Sim.Plant(c, k) >= 0f || Nearest(c, at) > Across || Away(look, at) >= nearest) continue;
+                nearest = Away(look, at);
+                found = k;
             }
-            if (place < 0) note = "Hốc trống ở mép bên kia, đi vòng sang đó mới với tới.";
-            else crop = Held;
-            return true;
+            return found;
         }
 
         // Đứng ở phía đang đứng, sát vào khung luống thì cách hốc bao xa.
@@ -170,38 +199,95 @@ namespace Lucent
             return GardenBeds.HalfX + out_ - Mathf.Sign(dx) * (at.x - bed[0]);
         }
 
-        public string Hint()
+        /// <summary>Đang lấy cây trong rổ hoặc đang trồng.</summary>
+        public bool IsWorking { get { return nextCrop >= 0 || again >= 0 || game.hands != null && game.hands.IsPlanting; } }
+
+        private bool AtTable
         {
-            if (stock == null || game.player.IsSeated || game.hands != null && game.hands.IsPlanting) return null;
-            if (note != null) return note;
-            if (crop < 0 || game.can != null && game.can.NeedsHand && Held < 0) return null;
-            if (place >= 0) return How[crop];
-            return putBack ? "Nhấn E để đặt lại lên bàn." : "Nhấn E để lấy " + Names[crop] + ".";
+            get
+            {
+                Vector3 e = game.player.BaseEye;
+                return e.z < -7.9f && e.z > -9.3f && Mathf.Abs(e.x - X) < 1.5f && Camera.main.transform.forward.z > 0.2f;
+            }
         }
 
-        /// <summary>Phím E.</summary>
-        /// <returns>false nếu không phải chuyện của bàn hay luống.</returns>
-        public bool Use()
+        public string Hint()
         {
-            if (stock == null || crop < 0 && note == null) return false;
-            if (crop < 0 || game.hands == null) return true;
-            if (game.can != null && game.can.NeedsHand) { game.Say("Tay đang xách bình tưới."); return true; }
-            if (place >= 0) Plant(crop, place);
-            else if (putBack) PutBack(crop, slot);
-            else if (!game.home.HandFull()) Take(crop, slot);
+            if (stock == null || game.player.IsSeated || game.hands == null || game.hands.IsPlanting || nextCrop >= 0) return null;
+            if (basket.NeedsHand)
+                return basket.IsBusy ? null : AtTable ? "Nhấn G để đặt rổ lên bàn." : game.garden.Facing(game.player) >= 0 ? "Nhấn G để đặt rổ xuống cạnh luống." : null;
+            if (note != null) return note;
+            if (lift) return State.held > 0 || game.IsCarrying ? null : "Nhấn E để xách rổ cây giống.";
+            if (crop < 0 || game.IsCarrying) return null;
+            if (putBack) return "Nhấn E để đặt lại vào rổ.";
+            return "Nhấn E để trồng " + Names[crop] + ". Còn " + game.garden.Sim.Free(crop) + " chỗ, giữ E để trồng liên tiếp.";
+        }
+
+        /// <summary>Phím G khi đang xách rổ.</summary>
+        /// <returns>false nếu tay không xách rổ.</returns>
+        public bool PutBasket()
+        {
+            if (stock == null || !basket.NeedsHand) return false;
+            basket.Put(AtTable);
             return true;
         }
 
-        private void Take(int c, int k)
+        /// <summary>Phím E.</summary>
+        /// <returns>false nếu không phải chuyện của rổ hay luống.</returns>
+        public bool Use()
         {
-            game.hands.FetchSeed(PlaceOf(c, k), TurnOf(c, k), Grips[c], delegate
+            if (stock == null || game.hands == null || game.player.IsSeated) return false;
+            if (game.hands.IsPlanting || nextCrop >= 0) return true;
+            if (basket.NeedsHand) { if (!PutDownForWork()) game.Say("Tay đang xách rổ. Nhấn G để đặt rổ xuống."); return true; }
+            if (crop < 0 && !lift) return note != null;
+            if (game.IsCarrying) { game.Say(game.CarryText); return true; }
+            if (lift) { if (!game.home.HandFull()) basket.Lift(); }
+            else if (putBack) PutBack(crop, slot);
+            else if (Held >= 0) Plant(crop, place);
+            else if (!game.home.HandFull()) TakeFor(crop, place);
+            return true;
+        }
+
+        // Đang xách rổ mà nhấn E ở luống hay ở bàn thì hiểu là muốn đặt rổ xuống để làm việc.
+        private bool PutDownForWork()
+        {
+            if (!AtTable && game.garden.Facing(game.player) < 0) return false;
+            basket.Put(AtTable);
+            return true;
+        }
+
+        // Lấy một cây trong rổ, rồi trồng vào chỗ đã chọn.
+        private void TakeFor(int c, int k)
+        {
+            int from = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < stock[c].Length; i++)
             {
-                stock[c][k].gameObject.SetActive(false);
+                if (!stock[c][i].gameObject.activeSelf) continue;
+                // Hạt thì bốc ở lớp trên trước; cây và củ thì lấy chỗ gần mình nhất.
+                float cost = Away(game.player.BaseEye, PlaceOf(c, i)) - 20f * (c == 3 ? Places[c][i, 1] : 0f);
+                if (cost >= best) continue;
+                best = cost;
+                from = i;
+            }
+            if (from < 0) return;
+            nextCrop = c;
+            nextPlace = k;
+            game.hands.FetchSeed(PlaceOf(c, from), TurnOf(c, from), Grips[c], basket.StandToTake, delegate
+            {
+                stock[c][from].gameObject.SetActive(false);
                 State.held = HomeRules.Items * 2 + 1 + c;
-                State.seedling = c == 0 ? k : 0;
+                State.seedling = c == 0 ? from : 0;
                 game.home.PeasLeft = 4;
                 game.home.ShowHeld();
-            }, game.home.TooFar);
+            }, delegate { nextCrop = -1; game.home.TooFar(); });
+        }
+
+        private void PlantNext()
+        {
+            int c = nextCrop, k = nextPlace;
+            nextCrop = nextPlace = -1;
+            if (Held == c && game.garden.Sim.Plant(c, k) < 0f) Plant(c, k);
         }
 
         private void PutBack(int c, int k)
@@ -244,6 +330,21 @@ namespace Lucent
             int left = game.garden.Sim.Free(c);
             game.Say(left > 0 ? "Đã trồng. Còn " + left + " chỗ trống." : "Đã trồng kín chỗ của " + GardenView.Name(c).ToLower() + ". Tưới cho đất ẩm để cây bén rễ.");
             game.SaveNow();
+            again = left > 0 && Input.GetKey(KeyCode.E) ? c : -1;
+        }
+
+        private int again = -1; // còn giữ phím E: trồng tiếp loại này
+
+        private void Update()
+        {
+            if (again < 0 || game.hands == null || !game.hands.IsStill || nextCrop >= 0) return;
+            int c = again;
+            again = -1;
+            if (!Input.GetKey(KeyCode.E) || !BasketIsNear || game.IsCarrying || State.held > 0) return;
+            Match();
+            int k = FindPlace(c, Camera.main.transform);
+            if (k >= 0) TakeFor(c, k);
+            else if (game.garden.Sim.Free(c) > 0) game.Say("Hốc trống còn lại ở mép bên kia, đi vòng sang đó mới với tới.");
         }
 
         // Tay đi trên mặt đất: đất cao tới đâu, đầu ngón ở ngay trên đó.
@@ -297,7 +398,7 @@ namespace Lucent
             };
             return new Hands.Trail
             {
-                seconds = stick ? 2.4f : 4.2f, curl = 0.50f, at = path,
+                seconds = stick ? 1.6f : 2.7f, curl = 0.50f, at = path,
                 during = delegate(Vector3 tip, float dt) { if (tip.y < game.garden.SoilHeight(c, k, tip) + 0.020f) game.garden.Push(c, k, tip, dt); },
                 done = delegate { Done(c, k); }
             };
@@ -330,7 +431,7 @@ namespace Lucent
             };
             Hands.Trail sow = new Hands.Trail
             {
-                seconds = 2.3f, curl = grip.curl,
+                seconds = 1.7f, curl = grip.curl,
                 at = delegate(float t)
                 {
                     float s = t * 3.15f;
@@ -364,7 +465,7 @@ namespace Lucent
             };
             Hands.Trail cover = new Hands.Trail
             {
-                seconds = 4.6f, curl = 0.50f, at = back,
+                seconds = 3.2f, curl = 0.50f, at = back,
                 during = delegate(Vector3 tip, float dt) { if (tip.y < game.garden.SoilHeight(c, k, tip) + 0.020f) game.garden.Push(c, k, tip, dt); },
                 done = delegate { Done(c, k); }
             };

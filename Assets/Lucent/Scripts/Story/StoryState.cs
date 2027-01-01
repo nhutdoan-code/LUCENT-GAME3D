@@ -41,6 +41,8 @@ namespace Lucent
 
         // Dấu hiệu ở nhà, xem HomeRules
         public int held;       // món đang cầm: 0 là không, 1..8 là đồ nhặt được, 9..16 là thứ được trả lại, 17..20 là cây giống
+        public bool basketOut; // rổ cây giống đang nằm ngoài sân, không ở trên bàn
+        public float basketX, basketZ, basketYaw;
         public int seedling;   // đang cầm cây con thứ mấy trong khay dâu
         public List<LaidThing> laid = new List<LaidThing>(); // những món đã đặt xuống đất
         public int[] onStone = new int[5]; // món nằm trong từng hõm đá, cùng cách đánh số

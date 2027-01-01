@@ -286,7 +286,7 @@ namespace Lucent
             Transform hand = inHand[0].parent;
             if (game.hands == null) FollowEye(eye);
             // Đang cầm bình hay chạm cầu hạt thì món đồ nằm trong túi áo.
-            bool busy = game.can != null && game.can.NeedsHand || game.hands != null && game.hands.IsTouching;
+            bool busy = game.IsCarrying || game.hands != null && game.hands.IsTouching;
             bool show = !hide && !busy && (!game.player.IsSeated || game.hands != null && game.hands.IsLaying);
             if (hand.gameObject.activeSelf != show) hand.gameObject.SetActive(show);
         }
@@ -367,7 +367,7 @@ namespace Lucent
             return !game.player.IsSeated && eye.position.z < -7.7f && Mathf.Abs(to.x) < 1.5f && Vector3.Angle(eye.forward, to) < 48f;
         }
 
-        public bool HandBusy { get { return game.hands != null && game.hands.IsLaying || game.can != null && game.can.IsBusy; } }
+        public bool HandBusy { get { return game.hands != null && game.hands.IsLaying || game.can != null && game.can.IsBusy || game.Basket != null && game.Basket.IsBusy; } }
 
         // Có đôi tay thì tay đưa món đồ tới nơi rồi mọi thứ mới đổi. Đang bận xách bình thì đổi luôn.
         private void Lay(Vector3 at, Quaternion turn, Step step, bool tips = false)
@@ -387,8 +387,8 @@ namespace Lucent
         // Tay bận thì không nhặt được gì thêm.
         public bool HandFull()
         {
-            if (game.can != null && game.can.NeedsHand) { game.Say("Tay đang xách bình tưới."); return true; }
-            if (State.held > 0) { game.Say("Tay đang cầm " + NameOf(State.held) + (HomeRules.IsSeed(State.held) ? ". Trồng xuống luống hoặc đặt lại lên bàn đã." : ". Nhấn G để đặt xuống trước.")); return true; }
+            if (game.IsCarrying) { game.Say(game.CarryText); return true; }
+            if (State.held > 0) { game.Say("Tay đang cầm " + NameOf(State.held) + (HomeRules.IsSeed(State.held) ? ". Trồng xuống luống hoặc đặt lại vào rổ đã." : ". Nhấn G để đặt xuống trước.")); return true; }
             return false;
         }
 
@@ -408,8 +408,9 @@ namespace Lucent
         /// <summary>Phím G: đặt món đang cầm xuống đất. Nó nằm lại đó tới khi được nhặt lên.</summary>
         private void PutDown(Transform eye)
         {
+            if (game.table != null && game.table.PutBasket()) return;
             if (State.held == 0 || game.player.IsSeated || HandBusy) return;
-            if (HomeRules.IsSeed(State.held)) { game.Say("Cây giống thì trồng xuống luống, hoặc đặt lại lên bàn ngoài hiên."); return; }
+            if (HomeRules.IsSeed(State.held)) { game.Say("Cây giống thì trồng xuống luống, hoặc đặt lại vào rổ."); return; }
             Vector3 at;
             if (!FindGround(eye, out at)) { game.Say("Chỗ này không đặt đồ xuống được. Thử bước sang bên một chút."); return; }
             float yaw = Mathf.Repeat(eye.eulerAngles.y + 40f, 360f);
@@ -462,7 +463,7 @@ namespace Lucent
         private void Use(Transform eye)
         {
             if (game.table != null && game.table.Use()) return;
-            if (HomeRules.IsGift(State.held) && NearLedge(eye) && !(game.can != null && game.can.NeedsHand))
+            if (HomeRules.IsGift(State.held) && NearLedge(eye) && !game.IsCarrying)
             {
                 Transform spot = onLedge[HomeRules.IndexOf(State.held)];
                 Lay(spot.position, spot.rotation, delegate { HomeRules.PutOnLedge(State); });
@@ -470,7 +471,7 @@ namespace Lucent
             }
             if (cup >= 0)
             {
-                if (game.can != null && game.can.NeedsHand) { game.Say("Tay đang xách bình tưới."); return; }
+                if (game.IsCarrying) { game.Say(game.CarryText); return; }
                 int i = cup;
                 Vector3 at;
                 Quaternion turn;

@@ -296,7 +296,7 @@ namespace Lucent
             GardenState s = Sim.State;
             string name = Names[i];
             if (Sim.IsDead(i)) return name + " đã chết khô. Nhấn E để nhổ bỏ.";
-            if (Sim.IsEmpty(i)) return "Chỗ trồng " + name.ToLower() + " còn trống. Cây giống để trên bàn ngoài hiên.";
+            if (Sim.IsEmpty(i)) return "Chỗ trồng " + name.ToLower() + " còn trống. Xách rổ cây giống ra đặt cạnh luống.";
             if (s.fate[i] == 1) return name + ": rễ đã hỏng, cây không gượng lại nữa.";
             if (s.water[i] >= 0.40f) return name + (s.droop[i] > 0.05f ? ": đất đã ẩm, lá đang tươi lại." : ": đất còn ẩm.");
             string how = Sim.Lost(i, false) > 0.08f && s.droop[i] > 0.5f ? ": lá gốc đang khô dần lên. " : s.droop[i] > 0.25f ? ": lá rũ xuống vì khát. " : ": đất đã khô. ";

@@ -169,8 +169,10 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Tay bắt đầu làm việc thì góc nhìn tự thôi phóng to (FreeLookCamera.Widen), nếu không người không cúi được và với không tới. Thử tay thì thử cả lúc đang lăn chuột phóng to.
    - Món đồ trên lòng bàn tay phải chạm da thật (HomeSigns.Sinks đo trên lưới bàn tay), không lơ lửng.
    - Ghế chỉ còn để ngồi, để sổ, thỉnh thoảng tự dời chỗ. Đồ của mình để trên bàn gỗ dài ngoài hiên.
-   - Phần 3b (đã dựng, chờ duyệt, menu M5.13, build_table.py, PlantingTable.cs, GardenSoil.cs): bàn gieo trồng trên hiên. Cầm cây giống bằng phím E, ra luống nhấn E để trồng.
-     Tay hạ thẳng xuống hốc rồi gạt đất lấp lại; mặt đất chỉ đổi hình ở chỗ các ngón đang đi qua. Số cây giống trên bàn luôn bằng số chỗ còn trống. Mỗi gốc có tuổi riêng (_GrowA, _GrowB).
+   - Phần 3b (đã dựng, chờ duyệt, menu M5.13, build_table.py, PlantingTable.cs, SeedBasket.cs, GardenSoil.cs): cây giống nằm trong rổ trên bàn ngoài hiên. Người dùng chê phải đi ra đi vào lấy từng cây (2027-01-01):
+     xách rổ (E) ra đặt cạnh luống (G hoặc E), đứng tại chỗ trồng hết; giữ E thì trồng liên tiếp. Việc lặp lại nhiều lần không được bắt người chơi đi tới đi lui.
+     Tay hạ thẳng xuống hốc rồi gạt đất lấp lại; mặt đất chỉ đổi hình ở chỗ các ngón đang đi qua. Số cây trong rổ luôn bằng số chỗ còn trống. Mỗi gốc có tuổi riêng (_GrowA, _GrowB).
+     Rổ: phía trước chừa trống cho cánh tay thò vào, cành giâm cắm bên trái, quai ngả về phía xa. Đứng lệch thì người bước về trước rổ rồi mới với tay.
      Vị trí gốc, hạt, chỗ để giống chép từ kết quả in ra (SPOTS, SEEDS, CHO). Đang trồng thì người quỳ xuống nhiều hơn chồm tới, để luôn thấy tay mình.
 9. Các bước sau, làm lần lượt:
    nấm châu Âu (4 loài, mọc đúng loài cây chủ, ghi rõ độc hay không); thân người và trang phục Bắc Âu dùng chung cho mọi giới,

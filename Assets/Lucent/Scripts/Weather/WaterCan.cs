@@ -447,7 +447,7 @@ namespace Lucent
             {
                 case Doing.Resting:
                     // Đứng dậy với chiếc bình cạn thì xách nó theo.
-                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && game.player.IsSettled && Time.unscaledTime > tryAgain && !(game.hands != null && game.hands.IsLaying) && IsNearSpot(1.0f)) Begin(Doing.Carried);
+                    if (!game.player.IsSeated && Weather.State.can == 0 && !game.player.IsOutsideGate && game.player.IsSettled && Time.unscaledTime > tryAgain && !(game.hands != null && game.hands.IsLaying) && game.Basket == null && IsNearSpot(1.0f)) Begin(Doing.Carried);
                     break;
                 case Doing.Pouring: Pouring(); break;
                 case Doing.Filling: if (atBrook) Dipping(); else Filling(); break;

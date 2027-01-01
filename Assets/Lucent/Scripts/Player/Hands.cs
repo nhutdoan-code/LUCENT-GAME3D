@@ -86,7 +86,7 @@ namespace Lucent
             private static void Set(Transform t, bool on) { if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); }
         }
 
-        private enum Job { None, Can, Touch, Item, Away } // Away: tay không, đang rút về
+        private enum Job { None, Can, Basket, Touch, Item, Away } // Away: tay không, đang rút về
 
         [Header("Do menu Lucent > M5.10 gán")]
         public GameController game;
@@ -134,6 +134,8 @@ namespace Lucent
         private SeedGrip seed;                        // null là món đồ thường
         private readonly System.Collections.Generic.List<Trail> trails = new System.Collections.Generic.List<Trail>();
         private Vector3 standAt;                      // chỗ người đứng gần lại, khi tay còn đi dọc rãnh
+        private bool coming;
+        private bool standThere;                      // phải đứng đúng chỗ đó, không chỉ gần đó
         private float down, trailTime, lift, fromCurl;
         private Action given;                         // bỏ dở giữa chừng
         private const float LiftSeconds = 0.30f;
@@ -147,6 +149,12 @@ namespace Lucent
 
         /// <summary>Đang trồng hoặc lấy cây giống: chưa làm việc khác được.</summary>
         public bool IsPlanting { get { return laying > 0 && seed != null; } }
+
+        /// <summary>Tay không đang đưa món gì lên hay xuống.</summary>
+        public bool IsStill { get { return laying == 0; } }
+
+        /// <summary>Tay đã nắm chặt quai rổ.</summary>
+        public bool HasBasket { get { return job == Job.Basket && right.close >= 1f && right.force > 0.4f; } }
 
         private void Awake()
         {
@@ -234,11 +242,12 @@ namespace Lucent
         }
 
         /// <summary>Lấy một cây giống: khép ngón quanh nó, nhấc thẳng lên rồi mới đưa về trước ngực.</summary>
-        public void FetchSeed(Vector3 at, Quaternion turn, SeedGrip how, Action done, Action missed)
+        public void FetchSeed(Vector3 at, Quaternion turn, SeedGrip how, Vector3? stand, Action done, Action missed)
         {
             if (IsLaying) return;
             Fetch(at, turn, how.high, done, missed, how.curl);
-            Take(how, at);
+            Take(how, stand ?? at);
+            standThere = stand.HasValue;
             down = 1f;
         }
 
@@ -256,6 +265,7 @@ namespace Lucent
         private void Take(SeedGrip how, Vector3 stand)
         {
             seed = how;
+            standThere = false;
             standAt = stand;
             layHigh = how.high;
             tuckIn = 0f;
@@ -305,7 +315,7 @@ namespace Lucent
         // Trồng cây thì quỳ xuống nhiều hơn chồm tới: mắt luôn ở phía sau chỗ đang làm, nhìn thấy tay mình.
         private float OverBed()
         {
-            Vector3 to = standAt - game.player.BaseEye;
+            Vector3 to = (standThere ? layAt : standAt) - game.player.BaseEye;
             to.y = 0f;
             return Mathf.Clamp(to.magnitude - 0.27f, 0f, 0.62f);
         }
@@ -329,6 +339,7 @@ namespace Lucent
             Job next = reading ? Job.None
                 : IsTouching ? Job.Touch
                 : game.can != null && game.can.NeedsHand ? Job.Can
+                : game.Basket != null ? Job.Basket
                 : laying != 0 || HoldsItem ? Job.Item : Job.None;
             // Đổi việc thì buông việc cũ, rút tay về rồi mới làm việc mới.
             if (next != job)
@@ -337,7 +348,7 @@ namespace Lucent
                 else if (job != Job.Away) job = Job.Away;
             }
             // Đang nhặt hay đặt mà tay phải chuyển sang cầm bình thì bỏ việc kia, món đồ ở đâu vẫn ở đó.
-            if (IsLaying && next == Job.Can)
+            if (IsLaying && (next == Job.Can || next == Job.Basket))
             {
                 laying = 0;
                 lay = 0f;
@@ -346,6 +357,7 @@ namespace Lucent
                 if (given != null) { Action stop = given; given = null; stop(); }
             }
             if (game.can != null && game.can.IsBusy && !game.player.IsSeated) game.player.Look.Widen();
+            if (game.Basket != null && game.Basket.IsBusy) game.player.Look.Widen();
             TurnBody(eye, dt);
             left.Show(false, false);
             if (reading) { right.Hide(); job = Job.None; return; }
@@ -354,6 +366,7 @@ namespace Lucent
             switch (job)
             {
                 case Job.Can: on = HoldCan(eye, dt); break;
+                case Job.Basket: on = HoldBasket(eye, dt); break;
                 case Job.Touch: on = TouchHead(eye, dt); break;
                 case Job.Item: on = HoldItem(eye, dt); break;
                 case Job.Away: on = Retreat(eye, dt); break;
@@ -372,12 +385,12 @@ namespace Lucent
                 bodyYaw += Mathf.DeltaAngle(bodyYaw, yaw) * (1f - Mathf.Exp(-14f * dt));
                 return;
             }
-            Vector3 focus = IsTouching ? touchAt : IsLaying ? layAt : game.can.WorkPoint;
+            Vector3 focus = IsTouching ? touchAt : IsLaying ? layAt : game.Basket != null ? game.Basket.WorkPoint : game.can.WorkPoint;
             Vector3 to = focus - game.player.BaseEye;
             to.y = 0f;
             if (to.sqrMagnitude < 0.04f) return;
-            float facing = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + (IsTouching || IsLaying ? 0f : game.can.SideOn);
-            float turn = game.can != null && game.can.NeedsHand && game.can.SideOn != 0f ? 0f : 25f; // đã quỳ nghiêng thì người giữ yên, chỉ mắt nhìn theo
+            float facing = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + (IsTouching || IsLaying || game.Basket != null ? 0f : game.can.SideOn);
+            float turn = game.can != null && game.can.NeedsHand && game.can.SideOn != 0f ? 0f : IsPlanting ? 8f : 25f; // đã quỳ nghiêng thì người giữ yên, chỉ mắt nhìn theo
             float want = facing + Mathf.Clamp(Mathf.DeltaAngle(facing, yaw), -turn, turn);
             bodyYaw += Mathf.DeltaAngle(bodyYaw, want) * (1f - Mathf.Exp(-6f * dt));
         }
@@ -480,6 +493,42 @@ namespace Lucent
             return true;
         }
 
+        // ---------------------------------------------------------------- Rổ cây giống
+        private bool HoldBasket(Transform eye, float dt)
+        {
+            SeedBasket basket = game.table.basket;
+            Vector3 bar, way, ahead;
+            basket.Handle(out bar, out way);
+            if (basket.LeansTo(bar, out ahead))
+            {
+                Vector3 back = game.player.BaseEye - ahead;
+                back.y = 0f;
+                Lean(ahead + Vector3.up * 0.07f + back.normalized * 0.05f, 0.40f);
+            }
+            if (basket.IsBusy) game.player.Look.Glance(bar, 15f);
+            Vector3 at = Point(right, eye.position, bar);
+            float radial = right.pose.radial, off = radial < -27f ? radial + 27f : radial > 17f ? radial - 17f : 0f;
+            if (right.near < 0.5f) right.give = 0f;
+            else right.give = Mathf.Clamp(right.give * Mathf.Exp(-0.5f * dt) + Mathf.Clamp(off * 7f, -110f, 110f) * dt, -24f, 24f);
+            right.hold = new ArmSolver.Hold { localPoint = BarAt, localAxis = Quaternion.AngleAxis(right.give, Vector3.up) * BarWay, point = at, axis = Way(right, way).normalized };
+            bool reach = (at - Shoulder(eye.position - game.player.BaseEye, at)).magnitude < ArmSolver.Upper + ArmSolver.Fore + 0.10f;
+            Grab(right, reach || right.close >= 1f, dt);
+            // Rổ nặng chừng ký rưỡi.
+            float load = right.close >= 1f ? 0.45f : 0f;
+            right.squeeze = Mathf.MoveTowards(right.squeeze, 0.25f + 0.75f * load, dt * 3f);
+            right.pull = Mathf.MoveTowards(right.pull, load, dt * 3f);
+            Pose(eye, right, new Vector3(0f, 0.045f, -0.020f) * (1f - right.close), dt, 1f);
+            if (right.near >= 1f && right.close >= 1f && right.pose.gap > 0.0002f)
+            {
+                basket.Follow(right.rig.TransformPoint(right.hand.localPosition + right.hand.localRotation * BarAt) - bar);
+                basket.Pipe(right.rig, right.hand, right.skin, RodIds);
+            }
+            right.skin.SetFloat(CloseId, right.close);
+            Squeeze(right, right.close >= 1f ? 0.70f : 0f, dt);
+            right.Show(true, false);
+            return true;
+        }
+
         // Người chưa cúi tới nơi thì tay đợi ở lưng chừng, không vươn dài ra.
         private static float Reached(Arm arm) { return arm.pose.gap > 0.008f && arm.near > 0.4f ? arm.near : 1f; }
 
@@ -571,7 +620,15 @@ namespace Lucent
             if (laying > 0)
             {
                 if (laying <= 2) wait += dt;
-                game.player.StepCloser(standAt, 0.58f);
+                coming = false;
+                if (seed != null && standThere)
+                {
+                    // Bước tới đúng chỗ đã rồi mới với tay.
+                    coming = laying == 2 && right.near < 0.5f && !game.player.StepCloser(standAt, 0.10f);
+                    if (coming) wait = 0f;
+                }
+                else if (seed != null) game.player.StepRing(standAt, 0.42f, 0.58f); // đứng ngay trên đầu cái rổ thì lùi lại nửa bước
+                else game.player.StepCloser(standAt, 0.58f);
                 if (seed != null) game.player.Look.Glance(layAt + Vector3.up * 0.05f, 9f);
                 game.player.Look.Widen();
             }
@@ -579,8 +636,8 @@ namespace Lucent
             bool late = wait > (pinching ? 4.5f : 3f); // ở tảng đá có khi phải men theo mép đá mới tới gần
             if (late && laying == 2) { laying = 0; lay = 0f; job = Job.Away; Miss(); return Retreat(eye, dt); }
             if (late && laying == 1 && lay < 1f) { laying = -1; Miss(); }
-            if (laying == 1 && right.pose.gap < 0.004f) lay = Mathf.MoveTowards(lay, 1f, dt / CarryItemSeconds);
-            if (laying == -1) { lay = Mathf.MoveTowards(lay, 0f, dt / CarryItemSeconds); if (lay <= 0f) laying = 0; }
+            if (laying == 1 && right.pose.gap < 0.004f) lay = Mathf.MoveTowards(lay, 1f, dt / (seed != null ? 0.85f : CarryItemSeconds));
+            if (laying == -1) { lay = Mathf.MoveTowards(lay, 0f, dt / (seed != null ? 0.80f : CarryItemSeconds)); if (lay <= 0f) laying = 0; }
             if (laying == 2 && right.near >= 1f && right.close >= 1f && right.pose.gap < 0.006f) { Finish(); laying = seed != null ? 5 : -1; }
             if (laying == 1 && lay >= 1f && seed != null) { laying = 4; trailTime = 0f; }
             if (laying >= 3)
@@ -618,7 +675,7 @@ namespace Lucent
             float tips = pinching ? Mathf.SmoothStep(0f, 1f, lay * 2.4f - 1.4f) : 0f; // úp tay xuống trước đã
             Vector3 held = Vector3.Lerp(PalmRest, PinchPoint(pinchCurl), tips), facing = Vector3.Slerp(Vector3.down, PinchAxis, tips);
             right.hold = new ArmSolver.Hold { localPoint = held, localAxis = facing, point = at, axis = up };
-            right.near = Mathf.MoveTowards(right.near, Reached(right), dt / ReachSeconds);
+            if (!coming) right.near = Mathf.MoveTowards(right.near, Reached(right), dt / ReachSeconds);
             if (right.near >= 1f || laying != 2) right.close = Mathf.MoveTowards(right.close, 1f, dt / CloseSeconds);
             right.squeeze = Mathf.MoveTowards(right.squeeze, 0.15f, dt);
             right.pull = Mathf.MoveTowards(right.pull, 0.10f, dt);
@@ -731,9 +788,14 @@ namespace Lucent
             Apply(arm, eye.position, size);
             // Quai bình cứng, thịt mềm: chỗ nào chạm quai thì ép theo mặt quai.
             bool rod = game.can != null && !item;
-            if (rod) game.can.Pipe(arm.rig, arm.hand, arm.skin, RodIds);
+            bool hoop = job == Job.Basket || job == Job.Away && ofBasket;
+            if (job != Job.Away && job != Job.None) ofBasket = job == Job.Basket;
+            if (rod && hoop) game.table.basket.Pipe(arm.rig, arm.hand, arm.skin, RodIds);
+            else if (rod) game.can.Pipe(arm.rig, arm.hand, arm.skin, RodIds);
             arm.skin.SetFloat(HasRodId, rod ? 1f : 0f);
         }
+
+        private bool ofBasket; // việc vừa xong là xách rổ
 
         // Cánh tay lấn vào thành thùng bao nhiêu mét, cộng dồn ở vài điểm từ giữa bắp tay tới cổ tay.
         private float Crowding(ArmPose p, Vector3 eye)

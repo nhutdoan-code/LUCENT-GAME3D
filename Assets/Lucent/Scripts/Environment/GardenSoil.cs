@@ -107,7 +107,7 @@ namespace Lucent
                 if (h.fill[i] >= 1f) continue;
                 Vector3 p = flat[h.at[i]];
                 float d2 = (p.x - tip.x) * (p.x - tip.x) + (p.z - tip.z) * (p.z - tip.z);
-                float rate = 11f * Mathf.Exp(-d2 / (0.034f * 0.034f)) + (d2 < 0.11f * 0.11f ? 0.45f : 0f);
+                float rate = 17f * Mathf.Exp(-d2 / (0.034f * 0.034f)) + (d2 < 0.11f * 0.11f ? 0.70f : 0f);
                 h.fill[i] = Mathf.Min(1f, h.fill[i] + rate * dt);
             }
             Shape(h);

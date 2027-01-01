@@ -10,12 +10,12 @@ UP = np.array([0, 1.0, 0])
 TOP = .780                       # mat ban
 HX, HZ = .71, .21
 SMALL, FULL = dict(strawberry=.45, currant=.30), dict(strawberry=.55, currant=.80)
-TRAY = (-.44, -.02, .205, .135)      # tam x, z, nua rong, nua sau
-CRATE = (-.03, -.03, .135, .098)
-BOWL = (.215, -.085, .078)
-JUG = (.365, .015, .046)
-BASKET = (.56, -.01, .125)
-JARS = ((.225, .125, .043, .115), (.115, .150, .036, .092))
+CRATE = (-.47, -.01, .175, .125)     # tam x, z, nua rong, nua sau
+BOWL = (-.12, -.040, .092)
+# Ro xach: tam tren ban (x, z), ban kinh mieng, cao thanh. Quai la mot vong tre xoay quanh hai chot o mieng ro. Khop voi SeedBasket.cs
+BASKET = (.47, -.020, .165, .125)
+BAIL = (.182, .0095)             # ban kinh vong quai, nua be day soi quai
+JARS = ((.075, .110, .043, .115), (.205, .130, .036, .092))
 STAND = .012                     # day khay, day binh day chung nay
 
 
@@ -190,7 +190,7 @@ def pea(b, at, seed, fine=2):
     b.add(np.asarray(at) + d * s @ R.T, n @ R.T, np.concatenate([c, np.full((len(v), 1), 235.)], 1), tri, mat="Feather")
 
 
-PEAS = ((-.0045, .0040, -.0040), (.0046, .0040, -.0035), (.0002, .0040, .0046), (.0003, .0108, -.0008))
+PEAS = ((-.0046, .0040, -.0044), (.0046, .0040, -.0043), (-.0044, .0041, .0046), (.0047, .0040, .0045))      # nam canh nhau de thay du bon hat
 
 
 ENDS = dict(Pine=(206, 150, 96), Spruce=(222, 190, 142))
@@ -263,28 +263,74 @@ def crate(b, rng, x, z, hx, hz, h, slats, tone):      # van sam xe mong
             plank(b, rng, (x + sx * (hx - .007), y + h / 2 + .002, z + sz * (hz - .007)), (.014, h, .014), 1, "Spruce", tone * .92)
 
 
-def basket(b, rng):
-    x, z, R = BASKET; y = TOP; H = .115; ribs = 26
-    rad = lambda h: R * (.74 + .26 * np.sin(np.clip(h / H, 0, 1) * 1.45))
-    tone = lambda: np.array([158., 118, 74]) * rng.uniform(.72, 1.12)
+PEA_AT = [(math.cos(a) * .0155, y, math.sin(a) * .0155, w) for y, a0, w in ((.0655, .3, 20), (.0725, 1.35, 65)) for a in (a0, a0 + 2.094, a0 + 4.189) for w in (w + a * 57,)]
+STICKS = (10, 36)                # phia tay trai nguoi choi; phia 95..170 do chua trong cho tay phai tho vao
+PLANTS = (64, 88, 178, 204, 232, 262, 292, 322)
+RING, LIFT = .116, .074          # cay con dung trong vong reu am: cach tam, day re cao chung nay
+
+
+def polar(a, q):
+    return math.cos(math.radians(a)) * q, math.sin(math.radians(a)) * q
+
+
+def basket():
+    """Ro dan soi lieu, goc o day ro. Giua ro la coc hat, quanh coc la khoai, sat thanh la reu am giu re cay con."""
+    b = fresh(); rng = random.Random(19); _, _, R, H = BASKET; ribs = 34
+    rad = lambda h: R * (.90 + .10 * np.sin(np.clip(h / H, 0, 1) * 1.5))
+    tone = lambda: np.array([170., 128, 80]) * rng.uniform(.72, 1.10)
     for k in range(ribs):
-        a = 2 * math.pi * k / ribs; h = np.linspace(.002, H + .004, 14)
-        b.tube(np.stack([x + rad(h) * math.cos(a), y + h, z + rad(h) * math.sin(a)], 1), .0021, np.array([126., 90, 56]) * rng.uniform(.85, 1.15), 6)
-    rows = 17
+        a = 2 * math.pi * k / ribs; h = np.linspace(.002, H + .004, 12)
+        b.tube(np.stack([rad(h) * math.cos(a), h, rad(h) * math.sin(a)], 1), .0022, np.array([126., 90, 56]) * rng.uniform(.85, 1.15), 5)
+    rows = 18
     for j in range(rows):        # soi dan luon trong luon ngoai tung nan
-        th = np.linspace(0, 2 * math.pi, ribs * 6 + 1); h = .007 + (H - .010) * j / (rows - 1)
-        w = np.cos(th * ribs / 2 + math.pi * (j % 2)) * .0040
-        q = rad(h) + w; c = tone(); cc = c * (1 + .10 * np.sin(th * 5 + j) + .06 * np.sin(th * 23 + 2 * j))[:, None]
-        b.tube(np.stack([x + q * np.cos(th), y + h + .0006 * np.sin(th * 3 + j), z + q * np.sin(th)], 1), .0032, cc, 6, ao=215 + 30 * j / rows)
+        th = np.linspace(0, 2 * math.pi, ribs * 5 + 1); h = .007 + (H - .010) * j / (rows - 1)
+        q = rad(h) + np.cos(th * ribs / 2 + math.pi * (j % 2)) * .0040; c = tone()
+        cc = c * (1 + .10 * np.sin(th * 5 + j) + .06 * np.sin(th * 23 + 2 * j))[:, None]
+        b.tube(np.stack([q * np.cos(th), h + .0006 * np.sin(th * 3 + j), q * np.sin(th)], 1), .0034, cc, 6, ao=215 + 30 * j / rows)
     for s in (0, 1):             # vien mieng xoan hai soi
-        th = np.linspace(0, 2 * math.pi, 145); ph = th * 24 + s * math.pi; q = rad(H) + .0036 * np.cos(ph)
-        b.tube(np.stack([x + q * np.cos(th), y + H + .004 + .0036 * np.sin(ph), z + q * np.sin(th)], 1), .0036, tone(), 6)
-    q = np.linspace(0, R * .76, 15)
-    for k in range(9):           # day nan cheo
-        o = (k - 4) * R * .165; l = math.sqrt(max(.0001, (R * .745) ** 2 - o * o)); t = np.linspace(-l, l, 20); wv = .0022 * np.cos(t * 150 + k * math.pi)
-        b.tube(np.stack([x + t, y + .005 + wv, np.full(20, z + o)], 1), .0034, tone(), 5, ao=190); b.tube(np.stack([np.full(20, x + o), y + .005 - wv, z + t], 1), .0034, tone(), 5, ao=190)
-    for s in (-1, 1):
-        t = np.linspace(0, math.pi, 22); b.tube(np.stack([x + s * (rad(H) + .004 + .010 * np.sin(t)), y + H + .032 * np.sin(t), z + .040 * np.cos(t)], 1), .0042, tone(), 8)
+        th = np.linspace(0, 2 * math.pi, 169); ph = th * 28 + s * math.pi; q = rad(H) + .0040 * np.cos(ph)
+        b.tube(np.stack([q * np.cos(th), H + .0040 * np.sin(ph), q * np.sin(th)], 1), .0040, tone(), 6)
+    for k in range(13):          # day nan cheo
+        o = (k - 6) * R * .145; l = math.sqrt(max(.0001, (R * .89) ** 2 - o * o)); t = np.linspace(-l, l, 28); wv = .0024 * np.cos(t * 131 + k * math.pi)
+        b.tube(np.stack([t, .006 + wv, np.full(28, o)], 1), .0036, tone(), 5, ao=190); b.tube(np.stack([np.full(28, o), .006 - wv, t], 1), .0036, tone(), 5, ao=190)
+    for s in (-1, 1):            # chot quai: khuyen dan o hai ben mieng
+        t = np.linspace(0, 2 * math.pi, 15); b.tube(np.stack([np.full(15, s * (R + .0095)), H + .0135 * np.sin(t), .0135 * np.cos(t)], 1), .0040, tone(), 6)
+    # Vong reu am: khoi nen sam, tren mat la tung ngon reu
+    th = np.linspace(0, 2 * math.pi, 145); th[-1] = 0; ph = np.linspace(0, math.pi, 11)
+    c = np.stack([.1195 - .0235 * np.cos(ph), .016 + .096 * np.sin(ph) ** .45], 1)
+    X = np.stack([c[:, :1] * np.cos(th), np.repeat(c[:, 1:], 145, 1), c[:, :1] * np.sin(th)], -1); n = noise(X.reshape(-1, 3), 61, 70).reshape(X.shape[:2])
+    X[..., 1] += .0045 * n * (X[..., 1] > .05); g = (1 + .22 * n)[..., None]
+    b.surf(X, np.array([74., 84, 42]) * g, "Feather", None, True, False, 205)
+    for k in range(900):
+        a = rng.uniform(0, 360); q = .1195 + rng.uniform(-.021, .021); px, pz = polar(a, q); u = (q - .1195) / .0235; y = .016 + .096 * max(.05, 1 - u * u) ** .225 - .003
+        if min(math.hypot(px - polar(t, RING)[0], pz - polar(t, RING)[1]) for t in PLANTS + STICKS) < .006:
+            continue
+        l = rng.uniform(.006, .013); d = np.array([rng.uniform(-.5, .5) + .6 * u * math.cos(math.radians(a)), 1, rng.uniform(-.5, .5) + .6 * u * math.sin(math.radians(a))])
+        t = np.linspace(0, 1, 4)[:, None]; b.tube(np.array([px, y, pz]) + d * l * t, (.0016, .0017, .0012, .0003), np.array([118., 132, 62]) * rng.uniform(.65, 1.2) * (.7 + .5 * t), 4)
+    for k in range(150):         # rom lot duoi khoai
+        a, q, l = rng.uniform(0, 6.28), rng.uniform(.040, .090), rng.uniform(.025, .060); d = rng.uniform(0, 3.14); t = np.linspace(-.5, .5, 5)
+        px, pz = math.cos(a) * q + math.cos(d) * l * t, math.sin(a) * q + math.sin(d) * l * t; e = np.hypot(px, pz); f = np.clip(e, .037, .095) / np.maximum(e, 1e-6)
+        b.tube(np.stack([px * f, np.full(5, .012 + .018 * k / 150) + rng.uniform(0, .002), pz * f], 1), .0012, np.array([206., 178, 118]) * rng.uniform(.60, 1.0), 4, ao=150 + 60 * k / 150)
+    w = .0035; r0 = .034         # coc go bach duong, hat vun gan mieng
+    b.turned((0, .010, 0), [(0, 0), (r0 - .004, 0), (r0 - .002, .002), (r0, .030), (r0 + .002, .052), (r0 + .001, .0545), (r0 - w + .001, .054), (r0 - w - .001, .030), (r0 - w - .002, .006), (0, .006)], (124, 122, 118), "Birch", 40, uv=(.3, .2), ao=np.r_[np.full(7, 235), 170, 120, 110])
+    for y, q, fine in ((.0520, .026, 1), (.0585, .028, 2)):
+        for i in range(-5, 6):
+            for j in range(-5, 6):
+                px, pz = (i + .5 * (j % 2)) * .0086 + rng.uniform(-.0006, .0006), j * .0075 + rng.uniform(-.0006, .0006)
+                if math.hypot(px, pz) < q:
+                    pea(b, (px, y + rng.uniform(-.0008, .0008), pz), 900 + i * 40 + j, fine)
+    return b
+
+
+def bail():
+    """Vong quai dung thang, goc o giua truc hai chot."""
+    b = fresh(); R, w = BAIL; t = np.linspace(0, math.pi, 97); P = np.stack([R * np.cos(t), R * np.sin(t), 0 * t], 1); rng = random.Random(8)
+    b.tube(P, w - .0016, (150, 110, 68), 12)
+    th = np.linspace(.20, math.pi - .20, 900); ph = th * 46      # soi lieu quan quanh quai
+    for s in range(2):
+        q = ph + s * math.pi; e = np.stack([np.cos(th), np.sin(th), 0 * th], 1); c = np.array([176., 134, 84]) * (1 - .10 * s)
+        b.tube(e * (R + (w - .0022) * np.cos(q))[:, None] + np.array([0, 0, 1.]) * ((w - .0022) * np.sin(q))[:, None], .0022, c * (1 + .07 * np.sin(th * 30 + s))[:, None], 5)
+    return b
 
 
 def clay(X, base, seed):
@@ -308,18 +354,9 @@ def jar(b, x, z, r, h, seed, base, lid):
 def table():
     b = fresh(); rng = random.Random(77)
     boards(b, rng)
-    x, z, hx, hz = TRAY
-    crate(b, rng, x, z, hx, hz, .062, 2, .84)
-    # Dat am trong khay, cho moi cay con lom xuong mot chut
-    n, m = 60, 40; X, Z = np.meshgrid(np.linspace(-hx, hx, n), np.linspace(-hz, hz, m), indexing="ij")
-    f = np.stack([X.ravel(), np.zeros(n * m), Z.ravel()], 1)
-    Y = TOP + .0555 + .0030 * noise(f, 21, 55).reshape(n, m) + .0022 * noise(f, 22, 170).reshape(n, m)
-    for px, pz in plants():
-        Y -= .003 * np.exp(-((X + x - px) ** 2 + (Z + z - pz) ** 2) / .00030)
-    P = np.stack([X + x, Y, Z + z], -1); b.surf(P, (104, 100, 96), "Soil", P[..., [0, 2]], False, True, 225)
     x, z, hx, hz = CRATE
     crate(b, rng, x, z, hx, hz, .052, 1, .92)
-    for k in range(70):          # rom lot
+    for k in range(95):          # rom lot
         a, l = rng.uniform(0, 3.14), rng.uniform(.03, .08); t = np.linspace(-.5, .5, 5)
         px = np.clip(rng.uniform(-hx, hx) + math.cos(a) * l * t, -hx + .003, hx - .003); pz = np.clip(rng.uniform(-hz, hz) + math.sin(a) * l * t, -hz + .003, hz - .003)
         b.tube(np.stack([x + px, TOP + STAND + .0018 + rng.uniform(0, .004) + .002 * np.sin(t * 5 + k), z + pz], 1), .0011, np.array([206., 178, 118]) * rng.uniform(.70, 1.05), 4, ao=200)
@@ -327,70 +364,62 @@ def table():
     out = [(0, .000), (.030, 0), (.034, .003), (.030, .007)] + [(.030 + (r - .030) * math.sin(t * math.pi / 2) ** .8, .007 + .043 * (1 - math.cos(t * math.pi / 2)) ** .9) for t in np.linspace(.1, 1, 12)]
     inn = [(r - .002, .0525), (r - .006, .050)] + [((r - .006) * math.cos(t * math.pi / 2) ** .75, .050 - .040 * math.sin(t * math.pi / 2)) for t in np.linspace(.08, 1, 12)]
     b.turned((x, TOP, z), out + inn, (124, 122, 118), "Birch", 56, uv=(.7, 1.6), ao=np.r_[np.full(len(out) + 2, 235), np.linspace(225, 165, 12)])
-    for y, R, fine in ((.0145, .040, 1), (.0205, .050, 2)):         # hat con lai trong to
-        for i in range(-8, 9):
-            for j in range(-8, 9):
-                px, pz = (i + .5 * (j % 2)) * .0088 + rng.uniform(-.0008, .0008), j * .0077 + rng.uniform(-.0008, .0008)
-                if math.hypot(px, pz) < R:
-                    pea(b, (x + px, TOP + y + .010 * (math.hypot(px, pz) / R) ** 2 + rng.uniform(-.001, .001), z + pz), 600 + i * 40 + j, fine)
-    basket(b, rng)
-    jar(b, *JUG[:2], JUG[2], .098, 31, (150, 128, 104), False)
-    k = np.linspace(0, 1, 7)[:, None] * JUG[2] * .83; th = np.linspace(0, 2 * math.pi, 33); th[-1] = 0      # mat nuoc toi trong binh
-    b.surf(np.stack([JUG[0] + k * np.cos(th), np.full((7, 33), TOP + .066), JUG[1] + k * np.sin(th)], -1), (52, 54, 46), "Feather", None, True, True, 150)
     jar(b, *JARS[0], 41, (178, 134, 96), True)
     jar(b, *JARS[1], 43, (138, 132, 124), True)
     return b
 
 
-def plants():
-    x, z, hx, hz = TRAY
-    return [(x + (i - 1.5) * .098, z + (j - .5) * .125) for j in range(2) for i in range(4)]
-
-
 def turns(out):
-    """Xoay tung cay con trong khay sao cho la khong cham vach khay, khong chui xuong dat, khong dan vao cay ben canh."""
+    """Xoay tung cay con sao cho la khong cham vanh ro, khong vuong duong quai bap benh, khong che giua ro, khong dan vao nhau."""
     from scipy.spatial import cKDTree
-    x, z, hx, hz = TRAY; pts = []
+    pts = []
     for k in range(8):
-        (P, N, C, U, A, B), F = load3(os.path.join(out, "seed_strawberry_%d.lmesh" % (k + 1)))
-        pts.append(P[P[:, 1] > .056])
-    best, keep = 1e9, None; r = random.Random(5)
+        P = load3(os.path.join(out, "seed_strawberry_%d.lmesh" % (k + 1)))[0][0]; pts.append(P[P[:, 1] > .056])
+    sticks = load3(os.path.join(out, "seed_currant.lmesh"))[0][0]
+    S = cKDTree(np.concatenate([sticks + [polar(a, RING)[0], .030, polar(a, RING)[1]] for a in STICKS]))
 
-    def place(k, yaw):
-        a = math.radians(yaw); c, s_ = math.cos(a), math.sin(a); p = pts[k]; px, pz = plants()[k]
-        return np.stack([px + p[:, 0] * c + p[:, 2] * s_, TOP + STAND - .007 + p[:, 1], pz - p[:, 0] * s_ + p[:, 2] * c], 1)
-    def wall(q):
-        ox, oz = np.abs(q[:, 0] - x), np.abs(q[:, 2] - z)
-        return int((((ox > hx - .016) & (ox < hx + .013) | (oz > hz - .003) & (oz < hz + .013)) & (ox < hx + .016) & (oz < hz + .016) & (q[:, 1] < TOP + .066)).sum())
-    grid_ = {(k, y): place(k, y) for k in range(8) for y in range(0, 360, 12)}
-    W = {q: wall(v) for q, v in grid_.items()}; T = {q: cKDTree(v) for q, v in grid_.items()}
-    memo = {}
+    at = list(range(8))
+
+    def place(k, way):
+        yaw, ring, lift = way; a = math.radians(yaw); c, s_ = math.cos(a), math.sin(a); p = pts[k]; px, pz = polar(PLANTS[at[k]], ring)
+        return np.stack([px + p[:, 0] * c + p[:, 2] * s_, lift + p[:, 1], pz - p[:, 0] * s_ + p[:, 2] * c], 1)
+
+    def bad(q):
+        r = np.hypot(q[:, 0], q[:, 2]); rim = (np.abs(r - BASKET[2] + .004) < .016) & (q[:, 1] < BASKET[3] + .008)
+        far = np.sqrt(r * r + (q[:, 1] - BASKET[3]) ** 2); hoop = (far > BAIL[0] - .016) & (q[:, 2] < .012)
+        return 12 * int(rim.sum()) + 3 * int(hoop.sum()) + .4 * int((r < .085).sum()) + 3 * int((S.query(q, distance_upper_bound=.004)[0] < .004).sum())
+    step = [(y, q, h) for y in range(0, 360, 10) for q in (.098, .104, .110) for h in (LIFT, LIFT + .009)]; from scipy.optimize import linear_sum_assignment
+    cost = np.zeros((8, 8))
+    for q in range(8):           # cay nao hop cho nao nhat
+        at = [q] * 8
+        for k in range(8):
+            cost[k, q] = np.mean(sorted(bad(place(k, y)) for y in step)[:4])
+    at = [int(x) for x in linear_sum_assignment(cost)[1]]
+    G_ = {(k, y): place(k, y) for k in range(8) for y in step}; W = {q: bad(v) for q, v in G_.items()}; T = {q: cKDTree(v) for q, v in G_.items()}; memo = {}
+
     def clash(a, b):
         if (a, b) not in memo:
-            memo[a, b] = int((T[a].query(grid_[b], distance_upper_bound=.0035)[0] < .0035).sum())
+            memo[a, b] = int((T[a].query(G_[b], distance_upper_bound=.0035)[0] < .0035).sum())
         return memo[a, b]
+    best, keep, r = 1e9, None, random.Random(5)
     for start in range(6):
-        yaw = [r.randrange(30) * 12 for _ in range(8)]
+        yaw = [r.choice(step) for _ in range(8)]
         for _ in range(4):
             for k in range(8):
-                cost = lambda y: 4 * W[k, y] + sum(clash((min(k, j), y if k < j else yaw[j]), (max(k, j), yaw[j] if k < j else y)) for j in range(8) if j != k)
-                yaw[k] = min(range(0, 360, 12), key=cost)
-        c = sum(4 * W[k, yaw[k]] for k in range(8)) + sum(clash((i, yaw[i]), (j, yaw[j])) for i in range(8) for j in range(i + 1, 8))
+                yaw[k] = min(step, key=lambda y: W[k, y] + 2 * sum(clash((min(k, j), y if k < j else yaw[j]), (max(k, j), yaw[j] if k < j else y)) for j in range(8) if j != k))
+        c = sum(W[k, yaw[k]] for k in range(8)) + 2 * sum(clash((i, yaw[i]), (j, yaw[j])) for i in range(8) for j in range(i + 1, 8))
         if c < best:
             best, keep = c, list(yaw)
-    print("khay dau: con cham", best)
-    return keep
+    print("cay con trong ro: con cham", best, [W[k, keep[k]] for k in range(8)], "tong dinh", [len(q) for q in pts])
+    return [(PLANTS[at[k]], *keep[k]) for k in range(8)]
 
 
 def spots(out="/tmp/env"):
-    """Cho de giong tren ban, toa do so voi goc ban: x, y, z, xoay. Theo thu tu GardenBeds.Crop."""
-    P = [(px, TOP + STAND - .008 + .001, pz, w) for (px, pz), w in zip(plants(), turns(out))]
-    x, z, _, _ = CRATE
-    K = [(x + (i - 1) * .083, TOP + STAND + .004, z + (j - .5) * .088, 47 * (i * 2 + j)) for j in range(2) for i in range(3)]
-    C = [(JUG[0] + s * .013, TOP + .0125, JUG[1] + s * .004, 0 if s < 0 else 150) for s in (-1, 1)]
-    r = random.Random(12); x, z, R = BOWL
-    B = [(x + math.cos(a) * q, TOP + .0255, z + math.sin(a) * q, a * 57) for a, q in ((0.3, .026), (1.35, .027), (2.4, .026), (3.45, .027), (4.5, .026), (5.55, .027))]
-    return P, K, C, B
+    """Cho cua tung cay giong trong ro, toa do so voi day ro: x, y, z, xoay. Theo thu tu GardenBeds.Crop."""
+    P = [(polar(a, q)[0], h, polar(a, q)[1], w) for a, w, q, h in turns(out)]
+    K = [(*(lambda q: (q[0], .0300, q[1]))(polar(a, .0665)), a * 3 % 360) for a in range(30, 390, 60)]
+    C = [(*(lambda q: (q[0], .030, q[1]))(polar(a, RING)), 40 if a < 90 else 200) for a in STICKS]
+    return P, K, C, [(x, y - .0035, z, w % 360) for x, y, z, w in PEA_AT]
 
 
 def main():
@@ -406,6 +435,8 @@ def main():
             pea(b, PEAS[k], 60 + k)
         b.write(os.path.join(out, "seed_pea_%d.lmesh" % n))
     table().write(os.path.join(out, "porch_table.lmesh"))
+    basket().write(os.path.join(out, "seed_basket.lmesh"))
+    bail().write(os.path.join(out, "seed_basket_bail.lmesh"))
     for row in spots(out):
         print("CHO { " + ", ".join("%.4ff, %.4ff, %.4ff, %.0ff" % q for q in row) + " },")
     print("LUCENT_TABLE_OK")

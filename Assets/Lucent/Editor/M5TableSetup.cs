@@ -41,6 +41,15 @@ namespace Lucent.EditorTools
             Transform table = M4HouseSetup.AddModel(root, "Ban", "porch_table");
             bool ok = table != null;
             if (ok) table.localPosition = new Vector3(PlantingTable.X, PlantingTable.Y, PlantingTable.Z);
+            Transform rack = M4HouseSetup.AddModel(root, "Ro", "seed_basket"), hoop = M4HouseSetup.AddModel(root, "QuaiRo", "seed_basket_bail");
+            ok &= rack != null && hoop != null;
+            if (ok)
+            {
+                hoop.SetParent(rack, false);
+                hoop.localPosition = new Vector3(0f, 0.125f, 0f);
+                hoop.localRotation = Quaternion.Euler(-72f, 0f, 0f);
+                rack.SetPositionAndRotation(new Vector3(PlantingTable.X + 0.47f, PlantingTable.Y + 0.780f, PlantingTable.Z - 0.020f), Quaternion.Euler(0f, 210f, 0f));
+            }
             GuestPart[] seeds = new GuestPart[Files.Length];
             for (int i = 0; ok && i < Files.Length; i++) seeds[i] = M5GuestSetup.Part(root, Files[i], ref ok);
             if (ok)
@@ -48,6 +57,11 @@ namespace Lucent.EditorTools
                 game.home.seeds = seeds;
                 game.table = root.gameObject.AddComponent<PlantingTable>();
                 game.table.game = game;
+                SeedBasket basket = root.gameObject.AddComponent<SeedBasket>();
+                basket.game = game;
+                basket.body = rack;
+                basket.bail = hoop;
+                game.table.basket = basket;
             }
             else Object.DestroyImmediate(root.gameObject);
             EditorUtility.SetDirty(game);

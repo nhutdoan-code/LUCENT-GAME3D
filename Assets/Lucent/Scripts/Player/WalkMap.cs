@@ -57,7 +57,7 @@ namespace Lucent
             new[] { -10.0f, 23.0f, 0.24f }
         };
 
-        private readonly List<float[]> trunks = new List<float[]> { new[] { 0.75f, -9.0f, 0.20f }, new[] { FarAway, FarAway, 0.09f } }; // chiếc ghế, rồi bình tưới
+        private readonly List<float[]> trunks = new List<float[]> { new[] { 0.75f, -9.0f, 0.20f }, new[] { FarAway, FarAway, 0.09f }, new[] { FarAway, FarAway, SeedBasket.Radius } }; // chiếc ghế, bình tưới, rổ cây giống
         /// <summary>Suối đã chảy qua sân chưa.</summary>
         public static bool BrookFlows;
 
@@ -92,6 +92,13 @@ namespace Lucent
         {
             trunks[1][0] = there ? RainSpots.CanX : FarAway;
             trunks[1][1] = there ? RainSpots.CanZ : FarAway;
+        }
+
+        /// <summary>Rổ cây giống có đang nằm dưới đất không.</summary>
+        public void SetBasket(bool there, float x, float z)
+        {
+            trunks[2][0] = there ? x : FarAway;
+            trunks[2][1] = there ? z : FarAway;
         }
 
         /// <summary>Thêm gốc cây trong rừng làm vật cản.</summary>
