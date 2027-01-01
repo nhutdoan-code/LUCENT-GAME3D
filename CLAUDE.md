@@ -166,6 +166,7 @@ Bước 4 của M5, làm trước chương 4, duyệt từng phần:
    - Trao đổi với rừng đã chuyển từ ghế sang đá (đã làm, chờ duyệt): mỗi hõm một món; qua đêm hoặc lần sau mở game luôn có ít nhất một món được đổi, món khác có thể mất (HomeRules.Swap).
      Chỗ nằm của từng món tính bằng build_rests.py, đổi hình đá thì chạy lại. Nhấc và đặt bằng đầu ngón (Hands, pinching), bàn tay đi từ trên xuống, không xuyên đá, không quá biên độ khớp.
      Đêm đầu dấu chân chỉ tới tảng đá rồi quay ra, các đêm sau mới đi quá về phía nhà.
+   - Tay bắt đầu làm việc thì góc nhìn tự thôi phóng to (FreeLookCamera.Widen), nếu không người không cúi được và với không tới. Thử tay thì thử cả lúc đang lăn chuột phóng to.
    - Món đồ trên lòng bàn tay phải chạm da thật (HomeSigns.Sinks đo trên lưới bàn tay), không lơ lửng.
    - Ghế chỉ còn để ngồi, để sổ, thỉnh thoảng tự dời chỗ. Đồ của mình (hũ, hạt giống, rổ) để trên bàn gỗ dài ngoài hiên, chưa làm.
 9. Các bước sau, làm lần lượt:

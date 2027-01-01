@@ -221,6 +221,7 @@ namespace Lucent
             }
             // Đang nhặt hay đặt mà tay phải chuyển sang cầm bình thì bỏ việc kia, món đồ ở đâu vẫn ở đó.
             if (IsLaying && next == Job.Can) { laying = 0; lay = 0f; Miss(); }
+            if (game.can != null && game.can.IsBusy && !game.player.IsSeated) game.player.Look.Widen();
             TurnBody(eye, dt);
             left.Show(false, false);
             if (reading) { right.Hide(); job = Job.None; return; }
@@ -300,7 +301,7 @@ namespace Lucent
         // Với không tới thì nghiêng lưng trước, còn thiếu thì khuỵu gối.
         private void Lean(Vector3 wrist, float over, float most = 0.44f, float lowest = 0.42f)
         {
-            if (Zoomed) return;
+            if (Zoomed && !IsLaying) return;
             bool seated = game.player.IsSeated;
             Vector3 shoulder = game.player.BaseEye + Out(right, new Vector3(-0.19f, -0.22f, -0.14f));
             Vector3 v = wrist - shoulder, flat = new Vector3(v.x, 0f, v.z);
@@ -447,8 +448,9 @@ namespace Lucent
             {
                 wait += dt;
                 game.player.StepCloser(layAt, 0.58f);
+                game.player.Look.Widen();
             }
-            bool late = wait > 3f;
+            bool late = wait > (pinching ? 4.5f : 3f); // ở tảng đá có khi phải men theo mép đá mới tới gần
             if (late && laying == 2) { laying = 0; lay = 0f; job = Job.Away; Miss(); return Retreat(eye, dt); }
             if (late && laying == 1 && lay < 1f) { laying = -1; Miss(); }
             if (laying == 1 && right.pose.gap < 0.004f) lay = Mathf.MoveTowards(lay, 1f, dt / CarryItemSeconds);
@@ -476,7 +478,7 @@ namespace Lucent
             Vector3 ground = Point(right, eye.position, layAt) - over * layHigh;
             Vector3 at = Vector3.Lerp(shown, ground, t), up = Vector3.Slerp(palm.normalized, over, Mathf.SmoothStep(0f, 1f, lay * 1.25f)).normalized;
             at += Vector3.up * (0.10f * 4f * t * (1f - t));
-            if (lay > 0f) Lean(Vector3.Lerp(eye.position + Out(right, shown), layAt + Vector3.up * 0.10f, Mathf.Clamp01(lay * 1.6f)), pinching ? 0.42f : 0.28f);
+            if (lay > 0f) Lean(Vector3.Lerp(eye.position + Out(right, shown), layAt + Vector3.up * 0.10f, Mathf.Clamp01(lay * 1.6f)), pinching ? Mathf.Lerp(0.42f, 0.20f, wait - 0.8f) : 0.28f); // mãi chưa tới thì rướn thêm
 
             float size = Mathf.Lerp(HomeSigns.HandScale, 1f, t);
             // Món đồ đi từ lòng bàn tay ra đầu ngón khi nhón.

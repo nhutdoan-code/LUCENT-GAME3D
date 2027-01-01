@@ -89,6 +89,9 @@ namespace Lucent
             targetPitch = Mathf.Clamp(targetPitch + Mathf.DeltaAngle(targetPitch, Mathf.DeltaAngle(0f, angles.x)) * step, minPitch, maxPitch);
         }
 
+        /// <summary>Tay sắp làm việc thì thôi phóng to: có thấy rộng thì người mới cúi và với tới được. Đang ngắm gần cây bằng phím F thì giữ nguyên.</summary>
+        public void Widen() { if (!focused) targetFov = normalFov; }
+
         /// <summary>Quay ngay sang một hướng, giữ độ ngẩng cúi.</summary>
         public void TurnTo(float newYaw)
         {
